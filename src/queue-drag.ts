@@ -3,32 +3,59 @@ import { drawPatchCables } from "./patch-bay.ts";
 type Drag = {
   pointer: number;
   handle: HTMLElement;
-  row: HTMLElement;
-  hand: boolean;
+  grid: HTMLElement;
+  row: HTMLElement | null;
+  fromHand: boolean;
+  startX: number;
+  startY: number;
   x: number;
   y: number;
-  from: number;
+  from: number | null;
   to: number | null;
   started: boolean;
+  chip?: HTMLElement;
 };
+function clearMarks(board: HTMLElement) {
+  board
+    .querySelectorAll(".drop-before,.drop-after,.insert-here")
+    .forEach((n) =>
+      n.classList.remove("drop-before", "drop-after", "insert-here"),
+    );
+}
+function ghost(source: HTMLElement) {
+  const el = document.createElement("div");
+  el.className = "drag-chip";
+  el.dataset.kind = source.dataset.kind;
+  el.setAttribute("aria-hidden", "true");
+  const thumb = source.querySelector("img");
+  if (thumb) el.appendChild(thumb.cloneNode());
+  el.append(source.querySelector(".window-title strong")?.textContent || "");
+  document.body.appendChild(el);
+  return el;
+}
 export function bindQueueDrag(
   board: HTMLElement,
   move: (from: number, to: number) => void,
+  insert: (uid: number, index: number) => void,
 ) {
-  let drag: Drag | undefined;
-  let suppressClick = false;
+  let drag: Drag | undefined,
+    suppressClick = false,
+    frame = 0;
   function cancel() {
     if (!drag) return;
-    const { handle, row, pointer, started } = drag;
+    const { handle, row, pointer, started, chip, grid } = drag;
     drag = undefined;
+    cancelAnimationFrame(frame);
+    frame = 0;
     if (handle.hasPointerCapture(pointer))
       handle.releasePointerCapture(pointer);
-    row.style.removeProperty("transform");
-    board
-      .querySelectorAll(".dragging,.drop-before,.drop-after")
-      .forEach((el) =>
-        el.classList.remove("dragging", "drop-before", "drop-after"),
-      );
+    chip?.remove();
+    row?.style.removeProperty("transform");
+    row?.classList.remove("dragging");
+    handle.classList.remove("dragging");
+    grid.classList.remove("receiving");
+    grid.style.removeProperty("--inserting");
+    clearMarks(board);
     if (started) {
       suppressClick = true;
       drawPatchCables();
@@ -46,21 +73,27 @@ export function bindQueueDrag(
     true,
   );
   board.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || !e.isPrimary || board.classList.contains("running"))
+    if (
+      e.button !== 0 ||
+      !e.isPrimary ||
+      board.inert ||
+      board.classList.contains("running")
+    )
       return;
     cancel();
     suppressClick = false;
     const node = e.target as HTMLElement;
-    const hand = node.closest<HTMLElement>(".hand .pcard.queued");
+    const hand = node.closest<HTMLElement>(".hand .pcard");
     if (
       hand &&
-      e.pointerType === "touch" &&
-      !node.closest(".order-badge,.window-title")
+      (hand.getAttribute("aria-disabled") === "true" ||
+        (e.pointerType === "touch" &&
+          !node.closest(".window-title,.card-art,.card-flag")))
     )
       return;
     if (
       node.closest(".qcon") ||
-      (!node.closest(".qgrip") && node.closest(".term"))
+      (node.closest(".term") && !node.closest(".window-title,.qgrip"))
     )
       return;
     const row = hand
@@ -68,106 +101,188 @@ export function bindQueueDrag(
           '[data-queue-uid="' + hand.dataset.handUid + '"]',
         )
       : node.closest<HTMLElement>(".qslot.filled");
-    if (!row) return;
-    const handle = hand || row;
+    const handle = hand || row,
+      grid = board.querySelector<HTMLElement>(".queuegrid");
+    if (!handle || !grid) return;
     handle.setPointerCapture(e.pointerId);
     drag = {
       pointer: e.pointerId,
       handle,
+      grid,
       row,
-      hand: !!hand,
+      fromHand: !!hand,
+      startX: e.clientX,
+      startY: e.clientY,
       x: e.clientX,
       y: e.clientY,
-      from: Number(row.dataset.index),
+      from: row ? Number(row.dataset.index) : null,
       to: null,
       started: false,
     };
   });
-  function update(e: PointerEvent) {
-    if (!drag || drag.pointer !== e.pointerId || !drag.row.isConnected) return;
-    if (!drag.started && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6)
+  function scrollToRack() {
+    frame = 0;
+    if (!drag || !drag.started || !drag.fromHand) return;
+    if (!drag.handle.isConnected) {
+      cancel();
       return;
-    const { row, hand, handle, from } = drag;
-    drag.started = true;
-    row.classList.add("dragging");
-    handle.classList.add("dragging");
-    const grid = row.parentElement!,
-      bounds = grid.getBoundingClientRect();
-    const inside =
-      e.clientX >= bounds.left - 8 &&
-      e.clientX <= bounds.right + 12 &&
-      e.clientY >= bounds.top - 8 &&
-      e.clientY <= bounds.bottom + 8;
-    const cards = Array.from(
-      grid.querySelectorAll<HTMLElement>(".qslot.filled"),
-    );
-    const overCard = document
-      .elementFromPoint(e.clientX, e.clientY)
-      ?.closest<HTMLElement>(".hand .pcard.queued");
-    let to = overCard ? Number(overCard.dataset.order) - 1 : null;
-    if (inside)
-      to = Math.min(
-        cards.length - 1,
-        Math.max(
-          0,
-          Math.floor(
-            (e.clientY - bounds.top) / (bounds.height / grid.children.length),
-          ),
-        ),
-      );
-    drag.to = to;
-    board
-      .querySelectorAll(".drop-before,.drop-after")
-      .forEach((el) => el.classList.remove("drop-before", "drop-after"));
-    if (to !== null && from !== to) {
-      const cls = from < to ? "drop-after" : "drop-before";
-      cards[to]?.classList.add(cls);
-      overCard?.classList.add(cls);
     }
-    // The source plug travels with its strip. Its receiver stays seated until drop.
-    const top =
-      inside || !hand
-        ? e.clientY - bounds.top - row.offsetHeight / 2
-        : to !== null
-          ? cards[to].offsetTop
-          : row.offsetTop;
+    const bounds = drag.grid.getBoundingClientRect();
     const dy =
-      Math.max(0, Math.min(bounds.height - row.offsetHeight, top)) -
-      row.offsetTop;
-    row.style.transform = "translateY(" + dy + "px)";
+      drag.y < 48 && bounds.top < 0
+        ? -10
+        : drag.y > innerHeight - 48 && bounds.bottom > innerHeight
+          ? 10
+          : 0;
+    if (dy) {
+      window.scrollBy(0, dy);
+      paint(drag);
+      frame = requestAnimationFrame(scrollToRack);
+    }
+  }
+  function paint(d: Drag) {
+    const { x, y, grid, row, from } = d;
+    const b = grid.getBoundingClientRect(),
+      inputs = board.querySelector(".inputs")!.getBoundingClientRect();
+    const inside =
+      ((x >= b.left - 8 && x <= b.right + 11) ||
+        (x >= inputs.left - 7 && x <= inputs.right + 3)) &&
+      y >= b.top - 6 &&
+      y <= b.bottom + 6;
+    const strips = Array.from(grid.querySelectorAll<HTMLElement>(".qslot")),
+      cards = strips.filter((n) => n.classList.contains("filled"));
+    // Use layout offsets. A dragged strip may be translated, and high-cost strips span two units.
+    let at = strips.findIndex(
+      (n) => y - b.top <= n.offsetTop + n.offsetHeight + 1.5,
+    );
+    if (at < 0) at = strips.length - 1;
+    const ix = strips
+      .slice(0, at)
+      .filter((n) => n.classList.contains("filled")).length;
+    clearMarks(board);
+    if (d.chip) {
+      const width = d.chip.offsetWidth;
+      d.chip.style.transform =
+        "translate(" +
+        Math.max(2, Math.min(innerWidth - width - 2, x + 10)) +
+        "px," +
+        Math.max(1, y - 41) +
+        "px)";
+    }
+    if (!row) {
+      d.to = inside ? ix : null;
+      if (inside) {
+        const slot = strips[at].classList.contains("empty")
+          ? strips.find((s) => s.classList.contains("empty"))!
+          : strips[at];
+        slot.classList.add("insert-here");
+        const extra = slot.nextElementSibling;
+        if (
+          slot.classList.contains("empty") &&
+          d.handle.dataset.cost === "2" &&
+          extra?.classList.contains("empty")
+        )
+          extra.classList.add("insert-here");
+      }
+      return;
+    }
+    const other = document
+      .elementFromPoint(x, y)
+      ?.closest<HTMLElement>(".hand .pcard.queued");
+    const to = inside
+      ? Math.min(ix, cards.length - 1)
+      : other
+        ? cards.findIndex((n) => n.dataset.queueUid === other.dataset.handUid)
+        : null;
+    d.to = to;
+    if (to !== null && to !== from) {
+      const cls = from! < to ? "drop-after" : "drop-before";
+      cards[to]?.classList.add(cls);
+      other?.classList.add(cls);
+    }
+    const pos =
+      inside || !d.fromHand
+        ? y - b.top - row.offsetHeight / 2
+        : to !== null
+          ? cards[to]?.offsetTop
+          : row.offsetTop;
+    row.style.transform =
+      "translateY(" +
+      (Math.max(0, Math.min(b.height - row.offsetHeight, pos)) -
+        row.offsetTop) +
+      "px)";
     drawPatchCables();
+  }
+  function update(e: PointerEvent) {
+    const d = drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    if (
+      !d.handle.isConnected ||
+      board.inert ||
+      board.classList.contains("running")
+    ) {
+      cancel();
+      return;
+    }
+    d.x = e.clientX;
+    d.y = e.clientY;
+    if (!d.started) {
+      if (Math.hypot(d.x - d.startX, d.y - d.startY) < 6) return;
+      d.started = true;
+      d.handle.classList.add("dragging");
+      d.row?.classList.add("dragging");
+      if (!d.row) {
+        d.chip = ghost(d.handle);
+        d.grid.classList.add("receiving");
+        d.grid.style.setProperty(
+          "--inserting",
+          getComputedStyle(d.handle).getPropertyValue("--wire"),
+        );
+      }
+    }
+    paint(d);
+    if (d.fromHand && !frame) frame = requestAnimationFrame(scrollToRack);
   }
   board.addEventListener("pointermove", update);
   board.addEventListener("pointerup", (e) => {
     if (!drag || drag.pointer !== e.pointerId) return;
-    if (drag.started) update(e);
-    const { from, to, started } = drag;
+    update(e);
+    if (!drag) return;
+    const { from, to, started, handle } = drag;
     cancel();
-    if (started && to !== null && from !== to) move(from, to);
+    if (!started || to === null) return;
+    if (from === null) insert(Number(handle.dataset.handUid), to);
+    else if (from !== to) move(from, to);
   });
-  board.addEventListener("pointercancel", cancel);
-  board.addEventListener("lostpointercapture", cancel);
+  const cancelPointer = (e: PointerEvent) => {
+    if (e.pointerId === drag?.pointer) cancel();
+  };
+  board.addEventListener("pointercancel", cancelPointer);
+  board.addEventListener("lostpointercapture", cancelPointer);
   window.addEventListener("blur", cancel);
+  document.addEventListener("pointerup", (e) => {
+    if (drag && !drag.handle.isConnected) cancelPointer(e);
+  });
   document.addEventListener(
     "keydown",
     (e) => {
-      if (e.key === "Escape" && drag) {
+      if (drag) {
+        if (e.key === "Escape") {
+          cancel();
+          e.stopImmediatePropagation();
+          return;
+        }
         cancel();
-        e.stopImmediatePropagation();
-        return;
       }
       if (board.inert || board.classList.contains("running")) return;
-      const grip = (e.target as Element).closest(".qgrip");
-      const direction = {
-        ArrowLeft: -1,
-        ArrowRight: 1,
-        ArrowUp: -1,
-        ArrowDown: 1,
-      }[e.key];
-      if (!grip || !direction) return;
+      const grip = (e.target as Element).closest(".qgrip"),
+        dir = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[
+          e.key
+        ];
+      if (!grip || !dir) return;
       e.preventDefault();
       const i = Number(grip.closest<HTMLElement>(".qslot")!.dataset.index);
-      move(i, i + direction);
+      move(i, i + dir);
     },
     true,
   );

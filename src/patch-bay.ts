@@ -22,7 +22,7 @@ export function mountPatchBay(root: HTMLElement) {
   resize.observe(mounted);
   drawPatchCables();
 }
-function plug(x: number, y: number, dir: number, size: number) {
+function plug(x: number, y: number, dir: number, size: number, gauge: number) {
   return (
     '<g class="plug" transform="translate(' +
     x +
@@ -31,7 +31,7 @@ function plug(x: number, y: number, dir: number, size: number) {
     ") scale(" +
     dir * size +
     " " +
-    size +
+    gauge +
     ')"><path fill="#181522" stroke="#090a0f" stroke-width="2" d="M-2 -3H6L8 -6H17V-4H23V4H17V6H8L6 3H-2Z"/><path fill="currentColor" d="M-3 -2.8H6L8 -5H16L18 -2.8H25V2.8H18L16 4.8H8L6 2.8H-3Z"/><path fill="none" stroke="#12131b" stroke-width=".9" d="M10 -3l2 7m0 -7l2 7m0 -7l2 7"/><path fill="none" stroke="#fff6d8" stroke-width="1.1" d="M0 -2h5m3 -3h8"/></g>'
   );
 }
@@ -52,8 +52,10 @@ export function drawPatchCables() {
       to = mounted!.querySelector('[data-input="' + uid + '"] .jack')!;
     const [x, y] = pos(from),
       [X, Y] = pos(to);
+    const heavy = src.dataset.cost === "2";
     const span = X - x,
-      sz = Math.min(1.3, span / 95),
+      sz = Math.min(heavy ? 1.58 : 1.3, span / 85),
+      gauge = heavy ? 1.84 : 1.3,
       a = x + 19 * sz,
       b = X - 19 * sz,
       mid = (a + b) / 2;
@@ -97,6 +99,7 @@ export function drawPatchCables() {
       g = document.createElementNS(ns, "g");
       g.dataset.wire = uid;
       g.dataset.kind = src.dataset.kind;
+      g.dataset.cost = src.dataset.cost;
       svg.append(g);
     }
     if (g.dataset.route === d) return;
@@ -104,17 +107,25 @@ export function drawPatchCables() {
     g.innerHTML =
       '<path d="' +
       d +
-      '" stroke="#06070c" stroke-width="11" transform="translate(0 1)"/><path class="sheath" d="' +
+      '" stroke="#06070c" stroke-width="' +
+      (heavy ? 16 : 11) +
+      '" transform="translate(0 1)"/><path class="sheath" d="' +
       d +
-      '" stroke="currentColor" stroke-width="7.6"/><path d="' +
+      '" stroke="currentColor" stroke-width="' +
+      (heavy ? 12.6 : 7.6) +
+      '"/><path d="' +
       d +
-      '" stroke="#07060a" stroke-width="1.3" opacity=".4" transform="translate(0 2)"/><path d="' +
+      '" stroke="#07060a" stroke-width="1.3" opacity=".4" transform="translate(0 ' +
+      (heavy ? 4 : 2) +
+      ')"/><path d="' +
       d +
-      '" stroke="#fff4de" stroke-width="1.2" opacity=".74" transform="translate(0 -1.6)"/><path class="wire-signal" d="' +
+      '" stroke="#fff4de" stroke-width="1.2" opacity=".74" transform="translate(0 ' +
+      (heavy ? -3.5 : -1.6) +
+      ')"/><path class="wire-signal" d="' +
       d +
       '" pathLength="100"/>' +
-      plug(x, y, 1, sz) +
-      plug(X, Y, -1, sz);
+      plug(x, y, 1, sz, gauge) +
+      plug(X, Y, -1, sz, gauge);
   });
 }
 export function pulsePatch(

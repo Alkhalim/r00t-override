@@ -1,21 +1,29 @@
-R00T Override combat audio
+R00T Override sound credits
 
-Kenney released the source recordings under CC0 1.0 Universal.
+The five source recordings are published under CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Kenney — Interface Sounds 1.0
-https://kenney.nl/assets/interface-sounds
-  queue.ogg    select_002.ogg
-  gate.ogg     open_002.ogg
-  clear.ogg    confirmation_001.ogg
+plug by unfa
+https://freesound.org/people/unfa/sounds/170379/
+Used in queue, queue-b, queue-c, heavy, move.
 
-Kenney Vleugels — Digital SFX Set
-https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
-  execute.ogg  phaserUp5.mp3
-  impact.ogg   laser5.mp3 (short impact excerpt)
-  report.ogg   threeTone2.mp3
-  strain.ogg   phaserDown1.mp3
-  loss.ogg     lowDown.mp3 mixed with highDown.mp3
+relay by bassmosphere
+https://freesound.org/people/bassmosphere/sounds/384698/
+Used in move, execute, shield, loss.
 
-Game edits use mono mixes, filtering, level adjustment, short fades and
-Ogg Vorbis encoding. These edits are also made available under CC0 1.0.
+latch by Nightflame
+https://freesound.org/people/Nightflame/sounds/397595/
+Used in heavy, remove, gate, install.
+
+radio by JovianSounds
+https://freesound.org/people/JovianSounds/sounds/524205/
+Used in report, ping, loss.
+
+metal by NapierFreesound
+https://freesound.org/people/NapierFreesound/sounds/710870/
+Used in execute, gate, impact, impact-b, strain, clear.
+
+The game uses trimmed transients from the Freesound high-quality previews.
+Edits include filtering, pitch and envelope changes, layering with damped
+tones, level matching and mono Ogg Vorbis encoding. The edited cues and
+original tone layers are dedicated to the public domain under CC0 1.0.

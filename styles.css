@@ -25,15 +25,6 @@
   --stage: url("./art/surfaces/stage.webp");
   --wash: url("./art/surfaces/ink.webp");
 }
-:root[data-runner="corpo"] {
-  --class: #e0dd94;
-}
-:root[data-runner="specops"] {
-  --class: #96cdff;
-}
-:root[data-runner="biohacker"] {
-  --class: #d5a8ff;
-}
 :root[data-skin="phosphor"] {
   --accent: #a7f5b9;
 }
@@ -1199,10 +1190,33 @@ progress::-moz-progress-bar {
   height: 9px;
   margin-top: 8px;
 }
-.portrait,
-.loadout-portrait,
 .route-art {
   background: #111320 var(--wash) center/cover;
+}
+.portrait,
+.loadout-portrait,
+.statusline .status-runner img,
+.runner-pane::before {
+  background-color: var(--class);
+  background-image: linear-gradient(130deg, #0b0b1a85, transparent 66%),
+    var(--wash);
+  background-position: center;
+  background-size: cover;
+  background-blend-mode: normal, soft-light;
+}
+.runner-pane {
+  isolation: isolate;
+}
+.runner-pane::before {
+  content: "";
+  position: absolute;
+  inset: -4px -3px 0;
+  z-index: -1;
+  pointer-events: none;
+  mask-image: linear-gradient(105deg, #000 0 78%, transparent 99%);
+}
+.statusline .status-runner img {
+  border-radius: 2px;
 }
 .portrait {
   height: clamp(126px, min(27vh, 19vw), 258px);
@@ -2389,4 +2403,197 @@ progress::-moz-progress-bar {
   .combat:has(.qslot:nth-child(4)) .card-art {
     height: 15vh;
   }
+}
+
+.hand .pcard:not([aria-disabled="true"]) {
+  cursor: grab;
+  user-select: none;
+}
+.hand .pcard:not([aria-disabled="true"]) :is(.window-title, .card-art) {
+  touch-action: none;
+}
+.qslot.empty small {
+  font-size: 0.72rem;
+}
+.qslot:is(.insert-here, .awaiting-target) {
+  border-color: var(--inserting);
+  box-shadow:
+    inset 3px 0 0 var(--inserting),
+    0 0 5px #000;
+}
+.qslot.empty:is(.insert-here, .awaiting-target) .order-badge {
+  background: var(--inserting);
+  color: var(--ink);
+}
+.qslot.filled:is(.insert-here, .awaiting-target)::before {
+  content: "";
+  position: absolute;
+  inset: -3px 5px auto 0;
+  height: 3px;
+  background: var(--inserting);
+}
+.qslot.empty.awaiting-target small {
+  color: var(--inserting);
+}
+.drag-chip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  padding: 3px 9px 3px 4px;
+  background: #141522;
+  color: var(--cream);
+  border: 1px solid var(--wire);
+  border-left: 3px solid var(--wire);
+  box-shadow: 0 3px 10px #0008;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 15;
+  border-radius: 3px;
+}
+.drag-chip img {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+}
+.queuegrid.receiving .empty:not(.insert-here) {
+  border-style: dashed;
+}
+
+.qslot[data-cost="2"],
+.in-row[data-cost="2"] {
+  height: calc(2 * var(--strip) + var(--spacing));
+}
+:is(.qslot, .in-row)[data-cost="2"] .jack {
+  width: 22px;
+  height: 22px;
+}
+.inputs .in-row {
+  justify-content: center;
+}
+.qslot[data-cost="2"] .qgrip em {
+  color: var(--wire);
+  font-weight: 700;
+}
+.qslot.awaiting-target .jack {
+  margin-left: auto;
+}
+.qslot.awaiting-target {
+  border-style: dashed;
+  font-size: 0.85rem;
+}
+.qslot.awaiting-target strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qslot.awaiting-target small {
+  font-size: 0.7rem;
+  color: var(--wire);
+}
+.hand .card-flag {
+  pointer-events: none;
+}
+.hand .pcard.dragging {
+  cursor: grabbing;
+}
+
+/* Software projections, localized to each execution context. */
+.opponents::before {
+  inset: 0 3%;
+  background-size: cover;
+}
+.daemon-stage {
+  --position: 50% 50%;
+}
+.daemon-stage img {
+  object-position: var(--position);
+}
+@media (min-width: 941px) and (min-height: 700px) {
+  .opponents[data-count="1"] .daemon-stage {
+    --position: 31% center;
+  }
+}
+.daemon-stage::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: var(--projection) var(--position) / contain no-repeat;
+  opacity: 0;
+  clip-path: inset(32% 0 62%);
+  filter: brightness(1.32);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daemon-stage::after {
+    animation: packetSlice 9.6s steps(1, end) var(--delay) infinite;
+  }
+  .fx-target .daemon-stage::after {
+    animation: packetReply 0.35s steps(1, end);
+  }
+}
+@keyframes packetSlice {
+  0%,
+  68%,
+  70%,
+  100% {
+    opacity: 0;
+  }
+  67% {
+    opacity: 0.72;
+    transform: translateX(3px);
+    clip-path: inset(32% 0 62%);
+  }
+  69% {
+    opacity: 0.56;
+    transform: translateX(-2px);
+    clip-path: inset(61% 0 35%);
+  }
+}
+@keyframes packetReply {
+  0% {
+    opacity: 0.82;
+    transform: translateX(5px);
+    clip-path: inset(22% 0 64%);
+  }
+  40% {
+    clip-path: inset(60% 0 26%);
+    transform: translateX(-3px);
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+.fx-offline .daemon-stage::after {
+  display: none;
+}
+.card-art {
+  background-color: #141b32;
+}
+.sound-check {
+  border: 1px solid var(--edge);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+.sound-check summary {
+  cursor: pointer;
+}
+.sound-check label,
+.sound-check div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.sound-check button {
+  min-height: 34px;
+}
+.sound-check input {
+  accent-color: var(--class);
 }

@@ -1,105 +1,68 @@
-Night Shift × Patch Bay / production sprites
+Night Shift × Patch Bay / Mesh projections
 
-Built-in image generation based on approved study 11. The runner sheet also uses the previous directory portraits as identity references. The isolated padlock from sheet 1 served as the style reference for sheets 4, 7 and 8. Transparent sheets were segmented and packed into individual WebP files. The patch panel and cables are live controls drawn in HTML and SVG.
+The built-in image generator produced six transparent atlases of software projections. Each used the original Night Shift Sentry illustration as a style reference. The game uses individually cropped WebP sprites. Layer diagrams are vector drawings.
 
-Prompt prefix 1
-Production sprite atlas for R00T OVERRIDE. Match the exact illustrated ART STYLE of reference image 1 (Night Shift × Patch Bay), NOT the screen itself. Mature European industrial cyberpunk in a hand-inked noir comic. Confident black brush outlines, deep ultramarine and indigo shadow masses, hard directional light from upper left, hot honey-gold rim along one side and warm amber brush highlights, a few scratches, thick expressive dark shapes. Other accent colors muted under the same lighting. Visually dramatic 3/4 angle. Legible individual silhouettes at small size. Detailed like the reference five illustrated cards, no cute toy styling, flat vector icons, pixel graphics or photorealism. TRANSPARENT background, isolated objects without cast shadows, light limited to objects themselves. No borders, UI, lettering, numerals or captions. Square sheet precisely divided into equal, evenly spaced cells with independent sprites, clear transparent gutters. Entire silhouette contained at center of own cell with ~12% empty margins ON EVERY SIDE including above. No touching, clipping or overlap. Exactly FOUR rows of FOUR objects. 4×4 square atlas of 16 isolated sprites. Cell order row by row, from upper left:
+Sheet 1
+Create a game production cutout sprite atlas for R00T Override, software routines and virtual signal constructs projected inside a digital network. EXACTLY 16 isolated illustrations aligned in an evenly spaced 4 column by 4 row square matrix, one subject centered in each implied equal cell, clear transparent gap around EVERY sprite. TRUE transparent alpha background. NO lines between cells, labels, typography, numbers, checkerboard or backgrounds. Reference only for Night Shift hand-inked graphic novel style: weighty dark midnight indigo shapes edged with thin pale luminous strokes, block printed highlights, asymmetrical bold silhouettes, hard cel shadows. Totally redesign the subject matter as holographic SOFTWARE, no physical hardware, weapons, robots or scenery. Dramatic, adult cyberpunk. Broad luminous colored solid planes, short trails of displaced horizontal raster chunks, tiny rows of abstract code ticks embedded into shadow, visible wireframe cutaways. Unique recognizably different silhouettes at 80px, controlled detail, strong light dark contrast, not a family of identical badges or icons. Row major order left to right:
+ROW 1: encryption cube fractured by amber rift | thin cyan packet piercing a bit wall | two parallel repeating waveform teeth | magenta ribbons spliced into one stream
+ROW 2: circular segmented recursion with inward arrow | massive orange wedge collapsing a checksum | three floating cyan protective plates | violet cloaking veil erasing a signal
+ROW 3: two access blocks pried apart by golden diagonal vector | scanning luminous green records in lens | three pastel amber data slips entering a stack | golden authorization sigil opening a lattice
+ROW 4: gold wave wrapped in a translucent shield | two overlaid offset violet execution glyphs | orange ghost credential duplicated in pixels | cyan registration reticle with a marked pixel
+Assets in reading order
+cards/crack, cards/jab, cards/repeat, cards/splice, cards/loopdeck, cards/ram, cards/brace, cards/mask, cards/lever, cards/audit, cards/filing, cards/mandate, cards/indemnity, cards/overprint, cards/counterfeit, cards/mark
+
+Sheet 2
+Create a game production cutout sprite atlas for R00T Override, software routines and virtual signal constructs projected inside a digital network. EXACTLY 16 isolated illustrations aligned in an evenly spaced 4 column by 4 row square matrix, one subject centered in each implied equal cell, clear transparent gap around EVERY sprite. TRUE transparent alpha background. NO lines between cells, labels, typography, numbers, checkerboard or backgrounds. Reference only for Night Shift hand-inked graphic novel style: weighty dark midnight indigo shapes edged with thin pale luminous strokes, block printed highlights, asymmetrical bold silhouettes, hard cel shadows. Totally redesign the subject matter as holographic SOFTWARE, no physical hardware, weapons, robots or scenery. Dramatic, adult cyberpunk. Broad luminous colored solid planes, short trails of displaced horizontal raster chunks, tiny rows of abstract code ticks embedded into shadow, visible wireframe cutaways. Unique recognizably different silhouettes at 80px, controlled detail, strong light dark contrast, not a family of identical badges or icons. Row major order left to right:
+ROW 1: cluster of three short angular signal spikes | single dense white packet with cyan streak | nested cyan protective brackets and central core | violet digital virus seed triangular
+ROW 2: purple simulated cellular cluster on a spiral | small lilac data fragment extracted from cluster | purple threads lacing a torn data plane | gold credit bits cascading from a rotating cube
+ROW 3: amber voltage wave disintegrating into data | signal wave held in a pale gold silence field | blue triangulation planes intersecting | purple code remnants trailing from a crystalline knot
+ROW 4: cyan hexagonal plated defense array | paired amber brackets pinching a sharp wave | aqua purification ripple sweeping fragments | black violet silhouette erased from magenta scan bars
+Assets in reading order
+cards/burst, cards/slug, cards/harness, cards/spore, cards/culture, cards/biopsy, cards/sutures, cards/dividend, cards/discharge, cards/quietoffice, cards/rangefinder, cards/residue, cards/plate, cards/limiter, cards/wash, cards/cutout
+
+Sheet 3
+Create a game production cutout sprite atlas for R00T Override, software routines and virtual signal constructs projected inside a digital network. EXACTLY 16 isolated illustrations aligned in an evenly spaced 4 column by 4 row square matrix, one subject centered in each implied equal cell, clear transparent gap around EVERY sprite. TRUE transparent alpha background. NO lines between cells, labels, typography, numbers, checkerboard or backgrounds. Reference only for Night Shift hand-inked graphic novel style: weighty dark midnight indigo shapes edged with thin pale luminous strokes, block printed highlights, asymmetrical bold silhouettes, hard cel shadows. Totally redesign the subject matter as holographic SOFTWARE, no physical hardware, weapons, robots or scenery. Dramatic, adult cyberpunk. Broad luminous colored solid planes, short trails of displaced horizontal raster chunks, tiny rows of abstract code ticks embedded into shadow, visible wireframe cutaways. Unique recognizably different silhouettes at 80px, controlled detail, strong light dark contrast, not a family of identical badges or icons. Row major order left to right:
+ROW 1: aqua concentric echo pulses | cyan signal waveform bifurcating into Y | acid green pixel dissolution of cube | ruby authorization sigil bleeding square fragments
+ROW 2: violet phantom node hiding luminous core | three purple offset fading diamonds | cyan vector boring through concentric defenses | violet simulated tissue woven onto data block
+ROW 3: amber keycode passing between rings | black eclipse occluding cyan signal | orange luminous line bridging broken graph | double rose imprint on memory pane
+ROW 4: soft green sinuous renewal pulse | cyan broken transmission flatline | deep orange termination slash severing an execution thread | gold credits orbit a balanced checksum
+Assets in reading order
+cards/echo, cards/forkshot, cards/caustic, cards/bloodkey, cards/proxy, cards/afterimage, cards/pierce, cards/graft, cards/relaykey, cards/blackout, cards/hotwire, cards/imprint, cards/respire, cards/deadair, cards/executioner, cards/settlement
+
+Sheet 4
+Create a game production cutout sprite atlas for R00T Override, software routines and virtual signal constructs projected inside a digital network. EXACTLY 16 isolated illustrations aligned in an evenly spaced 4 column by 4 row square matrix, one subject centered in each implied equal cell, clear transparent gap around EVERY sprite. TRUE transparent alpha background. NO lines between cells, labels, typography, numbers, checkerboard or backgrounds. Reference only for Night Shift hand-inked graphic novel style: weighty dark midnight indigo shapes edged with thin pale luminous strokes, block printed highlights, asymmetrical bold silhouettes, hard cel shadows. Totally redesign the subject matter as holographic SOFTWARE, no physical hardware, weapons, robots or scenery. Dramatic, adult cyberpunk. Broad luminous colored solid planes, short trails of displaced horizontal raster chunks, tiny rows of abstract code ticks embedded into shadow, visible wireframe cutaways. Unique recognizably different silhouettes at 80px, controlled detail, strong light dark contrast, not a family of identical badges or icons. Row major order left to right:
+ROW 1: gold credit tiles held inside brackets | orange interlocking rhythmic waves | orange narrow signal orbiting broad band | amber data fragments assembling into cube
+ROW 2: violet masking plume of digital fragments | purple data seeds drawn into a helix | violet crystalline viral flower blooming | gold diamond suspended inside a transparent vault
+ROW 3: fading pink syncopated signal pulses | teal repair spark knitting two data planes | violet bifurcating simulated cell | cyan overlapping slats occluding a signal
+ROW 4: orange interrupt glyph separating two threads | blue feedback waveform dissipating into ground glyph | teal split sine wave around angular prism | a dormant network gate of golden stacked nested angular brackets
+Assets in reading order
+cards/retainer, cards/backbeat, cards/sideband, cards/salvage, cards/smoke, cards/harvest, cards/bloom, cards/escrow, cards/ghostbeat, cards/spotweld, cards/mitosis, cards/shutter, cards/pullfuse, cards/groundwire, cards/splitwave, gear/lock
+
+Sheet 5
+Create a game production cutout sprite atlas for R00T Override, software DAEMONS, menacing autonomous security programs projected inside a digital network. EXACTLY 16 isolated illustrations aligned in an evenly spaced 4 column by 4 row square matrix, one subject centered in each implied equal cell, clear transparent gap around EVERY sprite. TRUE transparent alpha background. NO lines between cells, labels, typography, numbers, checkerboard or backgrounds. Reference only for Night Shift hand-inked graphic novel style: weighty dark midnight indigo shapes edged with thin pale luminous strokes, block printed highlights, asymmetrical bold silhouettes, hard cel shadows. Totally redesign the subject matter as holographic SOFTWARE, no physical hardware, weapons, robots or scenery. Dramatic, adult cyberpunk. Broad luminous colored solid planes, short trails of displaced horizontal raster chunks, tiny rows of abstract code ticks embedded into shadow, visible wireframe cutaways. Unique recognizably different silhouettes at 80px, controlled detail, strong light dark contrast, not a family of identical badges or icons. Row major order left to right:
+ROW 1: Sentry: predatory slanted red scanning eye inside split chevron | Spotter: three turquoise lens nodes in triangular formation | Uplink: tall orange spine emitting stacked broadcast arcs | Bulwark: massive layered cobalt shield program
+ROW 2: Coil: tightly curled golden feedback helix enclosing red pulse | Reaper: magenta execution thread hooked by scythe shaped dark arc | Fork: three red triangular shards reproducing recursively | Ledger: upright amber floating register of many segmented data slabs
+ROW 3: Leech: looping emerald segmented parasite with hollow mouth | Warden: two violet interlocking angular jaws around a seal | Mirror: two reflected cyan diamond faces | Black Pylon: imposing obsidian obelisk with scarlet floating halo and nested seals
+ROW 4: Surveyor: cyan fan of sweeping triangulation planes | Spooler: green spooling vortex knitting data filaments | Medusa: purple umbrella core with dangling zigzag waveform tendrils | Beacon: brilliant red focal point amid concentric warning rings
+Assets in reading order
+daemons/sentry, daemons/spotter, daemons/uplink, daemons/bulwark, daemons/coil, daemons/reaper, daemons/fork, daemons/ledger, daemons/leech, daemons/warden, daemons/mirror, daemons/pylon, daemons/surveyor, daemons/spooler, daemons/medusa, daemons/beacon
+
+Sheet 6
+Create a game production cutout sprite atlas for R00T Override, software routines and virtual signal constructs projected inside a digital network. EXACTLY 16 isolated illustrations aligned in an evenly spaced 4 column by 4 row square matrix, one subject centered in each implied equal cell, clear transparent gap around EVERY sprite. TRUE transparent alpha background. NO lines between cells, labels, typography, numbers, checkerboard or backgrounds. Reference only for Night Shift hand-inked graphic novel style: weighty dark midnight indigo shapes edged with thin pale luminous strokes, block printed highlights, asymmetrical bold silhouettes, hard cel shadows. Totally redesign the subject matter as holographic SOFTWARE, no physical hardware, weapons, robots or scenery. Dramatic, adult cyberpunk. Broad luminous colored solid planes, short trails of displaced horizontal raster chunks, tiny rows of abstract code ticks embedded into shadow, visible wireframe cutaways. Unique recognizably different silhouettes at 80px, controlled detail, strong light dark contrast, not a family of identical badges or icons. Row major order left to right:
+ROW 1: patch compiler glowing cyan mosaic | sealed black archive with gold cipher slit | violet fragment deep inside a memory spiral | soft green cooling pulse
+ROW 2: credit exchange split diamond | vacant circular execution slot | two nodes and redundant link | orphaned data tiles
+ROW 3: orange compressed stack | cyan empty allocation brackets | jagged magenta diagnostic waveform | gold sealed protocol record
+ROW 4: bright cyan rift in data wall | unfolded layer map of orange translucent planes | ferry timetable represented as a luminous record with cyan signal branches | warning triangle broken into orange scan lines
+Assets in reading order
+events/locksmith, events/blackbox, events/diver, events/warm-cup, events/odd-fare, events/empty-chair, events/spare-lead, events/lost-property, events/low-ceiling, events/spare-seat, events/rain-test, events/small-print, events/window-light, events/layer, events/ferry, events/alert
+
+Original Night Shift briefs for the runner portraits, physical equipment and textures
 
 Prompt prefix 2
 Make a TRUE TRANSPARENT PNG with 16 separate freely floating cut-out objects, matching this single padlock asset's hand inked noir illustration style and lighting. Arrange objects at equal intervals in four rows of four (4×4 square sheet). Absolutely NO grid lines, frames, borders, checker pattern, background of any sort, panels or shadows behind objects. Nothing exists between objects, only alpha zero. All objects completely separate including tips, with generous space around each. Each object is robust, highly readable hand drawn European industrial cyberpunk machinery, heavy dark navy ink, strong amber and gold edge lighting. No text. From upper left to lower right:
 
 Prompt prefix 3
 Production sprite atlas for R00T OVERRIDE. Match the exact illustrated ART STYLE of reference image 1 (Night Shift × Patch Bay), NOT the screen itself. Mature European industrial cyberpunk in a hand-inked noir comic. Confident black brush outlines, deep ultramarine and indigo shadow masses, hard directional light from upper left, hot honey-gold rim along one side and warm amber brush highlights, a few scratches, thick expressive dark shapes. Other accent colors muted under the same lighting. Visually dramatic 3/4 angle. Legible individual silhouettes at small size. Detailed like the reference five illustrated cards, no cute toy styling, flat vector icons, pixel graphics or photorealism. TRANSPARENT background, isolated objects without cast shadows, light limited to objects themselves. No borders, UI, lettering, numerals or captions. Square sheet precisely divided into equal, evenly spaced cells with independent sprites, clear transparent gutters. Entire silhouette contained at center of own cell with ~12% empty margins ON EVERY SIDE including above. No touching, clipping or overlap. TWO rows of TWO portraits, 2×2 array. Bust portraits facing RIGHT. Top of hair, helmet and antenna surrounded by clear AIR. Aligned shoulders and similar framing. Cell order row by row, from upper left:
-
-Sheet 1 / prefix 1
-1. Reproduce reference Crack illustration exactly, angled open steel padlock gold edge.
-2. Reproduce reference Jab illustration exactly, corded steel contact probe with amber light pointing down-left.
-3. Reproduce reference Repeat illustration exactly, angled chip with gold circular return arrows.
-4. Reproduce reference Splice illustration exactly, two matching round industrial cable couplers facing each other.
-5. Reproduce reference Loop Deck illustration exactly, weathered dark mixtape cassette.
-6. A blunt red hydraulic piston thrusting into a square contact
-7. A industrial cobalt blue shield with cyan inset
-8. A black angular wearable cranial visor with narrow cyan viewport
-9. A big gold lever lifting a toothed steel bar
-10. A gold magnifying glass examining a white file folder
-11. A rolled sheet of perforated paper with gold punch holes
-12. A gold corporate charge card with raised chip
-13. A white insurance slip behind a small orange shield
-14. A hinged fluorescent orange stamp pressing a blue circuit board
-15. Three crooked yellow coins atop a magenta printing plate
-16. A coral ceramic chip with a single large black lightning-shaped fissure
-
-Sheet 2 / prefix 1
-1. Two coral triangular pulses springing from a teal contact
-2. A hefty tungsten calibration weight on a blue electronic scale
-3. A cobalt safety harness with industrial yellow clasps
-4. A violet pathogen capsule with a wisp of residue
-5. A purple petri dish with three large mint colonies
-6. A steel sample clamp around a specimen tube with purple label
-7. Two strips of synthetic cobalt tissue bridged by a silver suture
-8. A blue coin hopper dispensing golden tokens
-9. A industrial purple capacitor with a yellow electric arc
-10. A corporate black desk terminal with privacy hood and muted amber status line
-11. A triple-lens teal binocular device with orange centre
-12. Veins of purple moss branching across a mint circuit chip
-13. Three thick stacked steel-blue armour tiles
-14. A heavy yellow regulator with a big red stop dial
-15. A industrial aqua water drop with a blue circuit inset
-16. Orange-handled scissors cutting a gold receipt
-
-Sheet 3 / prefix 1
-1. A brass skeleton key in front of two violet offset echoes
-2. A blue forked signal splitter with two red pulses
-3. A partially dissolved chip in a green retort flask
-4. A black nickel key with glass ruby capillary
-5. A teal ID pass with a gold clip
-6. Two offset orange silhouettes of one angular visor
-7. A thin cyan laser piercing a dark purple square panel
-8. A violet and steel stitched implant membrane
-9. A silver master key with four oversized gold teeth
-10. A switched-off blue desk lamp with a severed yellow cord
-11. Two red and yellow snapped bare wires sparking together
-12. An industrial foil strip with two acid-yellow fingerprints
-13. A pair of pink mechanical lungs with a lavender connecting tube
-14. A folded golden antenna crossed out by one magenta bar
-15. A big rectangular coral electromagnetic block splitting a door seal
-16. Two brass balance pans holding a gold coin and a teal chip
-
-Sheet 4 / prefix 2
-1. A gold signet ring encircling a violet microchip
-2. A round orange electronic drum pad with a joystick
-3. A small yellow antenna with twin blue waves
-4. A broken aqua sensor with three gold screws falling out
-5. A lilac smoke coil drifting around a coral optic
-6. Silver tweezers holding a tuft of bright purple moss
-7. Two linked purple culture jars filled with rose bubbles
-8. A gold key clasped inside a mint smartcard
-9. A bright orange cassette with a zigzag white waveform
-10. A blue welding clamp pinching a red contact
-11. Two joined purple seed pods splitting on a pink seam
-12. A mint sliding shutter with a large yellow tab
-13. A yellow glass fuse lifting from a purple socket
-14. A yellow alligator clip clamped to a blue cable
-15. A square yellow radio carrying two branching red waves
-16. A closed heavy silver padlock with a black keyhole and yellow hazard tab
-
-Sheet 5 / prefix 1
-1. Exact Sentry from reference 1 facing LEFT, spiked metal hull, red sensor slit, hanging cables.
-2. A tall surveying tripod drone with two gold antennae and a industrial blue optic
-3. An upright purple dish antenna drone with cyan bowl and gold receiver
-4. A squat walking purple hexagonal shield with heavy legs
-5. Two tall orange induction coils on a squat silver mechanical foot
-6. A lilac mechanical scissor beetle on industrial legs with two steel snips
-7. A split autonomous Y-shaped relay with two sharp transmitter tips
-8. A heavy slab thermal printer with a curled grey receipt and red slot
-9. A curved robotic lamprey of linked blue segments with a suction cup mouth
-10. A monolithic steel barrier with large brass bolts and a horizontal red slit
-11. A hovering silver diamond prism with industrial cyan mirrored facets
-12. A black three-sided transmission spire with crimson signal strip
-13. An angular low slung survey drone with partial concentric goniometer rings
-14. A depot repair machine with three crooked legs and rotating fan housing
-15. A mantaray-shaped steel drone trailing three braided cables
-16. A heavy purple capsule with three glowing amber lenses
 
 Sheet 6 / prefix 3
 1. Corporate port auditor from Marseille, woman in her fifties with a black and silver bob, sharp aquiline face and discreet temple implant, tailored charcoal coat and brass pin. Preserve identity of image 2, redraw in ink.
@@ -125,26 +88,5 @@ Sheet 7 / prefix 2
 15. An open yellow program folder with blue tabs
 16. A cobalt blue floppy disk with a creamy white label
 
-Sheet 8 / prefix 2
-1. A gold key gripped in a lilac bench vise
-2. A bright orange flight recorder with a blue grab handle
-3. A vintage brass diver’s helmet with a teal porthole
-4. A steaming blue enamel mug with gold rim
-5. A golden ticket puncher biting a violet fare ticket
-6. An empty purple swivel chair beside a gold handset
-7. A pair of charging plugs in a white double outlet
-8. A stack of two wrapped parcels with a blue luggage tag
-9. A industrial lilac arch bridge spanning a blue launch
-10. A yellow rain jacket draped over a blue bench
-11. A blue circuit board beneath three large turquoise drops
-12. A rolled contract held by a golden clip
-13. A industrial lavender first aid case with a coral cross
-14. A corroded harbour buoy with a brass bell
-15. A hard-edged municipal ferry with a flat wheelhouse and yellow hull strip
-16. A cobalt terminal with an amber triangle on its screen
-
 Surface textures
 Produce a texture sheet with FOUR edge-to-edge rectangular background panels in exact 2x2 quadrants. Landscape 3:2 sheet. These are BLANK ink and paper TEXTURES ONLY for layering behind illustrated subjects in the supplied noir card game. Do not depict any objects, persons, machines, panels, icons, numbers, text, cables or frames. No margins or dividers. Upper left quadrant: abstract comic combat background just like reference, midnight black-indigo with roughly brushed blue diagonal swathes and ONE strong ragged amber slash across the middle, from 41% across on bottom to 57% across on top, dark outside slash. Upper right quadrant: entire area deep indigo with broad dry black diagonal brush marks, like the plain ground seen behind each object on the illustrated cards, no amber slash. Bottom left quadrant: warm light ivory paper with subtle small flecks. Bottom right quadrant: subtle dark almost-black charcoal navy, fine brushed scuffs, dark metal printed texture of the patch panel, no objects. NO game elements, only four surface samples taking precisely a quarter of sheet each.
-
-Sentry
-Extract the Sentry drone from the upper right of this approved illustration as a single transparent sprite for the playable game. Preserve the actual drawing exactly as shown: wide, angular dorsal fins, aggressive long wedge-shaped prow facing left, glowing red slit, four warm vertical lights on the side, deep indigo scratched steel, rich amber rim, trailing dark leads going down toward the right. Thick and expressive hand inked graphic novel lighting. The overall silhouette is wider than tall, approximately 1.55 times as wide excluding the thin cables. Complete the original cropped tip of the top fin and the trailing cables. Entire drone contained in the canvas, no UI, no letters, no background, no brush marks outside the silhouette. Landscape, generous completely transparent margin.

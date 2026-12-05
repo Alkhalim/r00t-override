@@ -35,9 +35,9 @@ export const RUNNERS: Record<RunnerId, Runner> = {
   corpo: {
     limits: { strain: 17, trace: 8 },
     name: "Corpo",
-    role: "Port-security auditor",
+    role: "Registry auditor",
     color: "#c8de83",
-    signature: "Quiet Office",
+    signature: "Quiet Channel",
     portrait: "corpo",
     deck: [
       "crack",
@@ -75,9 +75,9 @@ export const RUNNERS: Record<RunnerId, Runner> = {
   specops: {
     limits: { strain: 21, trace: 6 },
     name: "Spec Ops",
-    role: "Interdiction officer",
+    role: "Signal specialist",
     color: "#86dce5",
-    signature: "Rangefinder",
+    signature: "Phase Lock",
     portrait: "specops",
     deck: [
       "crack",
@@ -167,7 +167,7 @@ define(
 );
 define(
   "jab",
-  "Jab",
+  "Impulse",
   "Command",
   1,
   "foe",
@@ -214,7 +214,7 @@ define(
 );
 define(
   "lever",
-  "Latchkey",
+  "Unseal",
   "Command",
   2,
   "gate",
@@ -236,7 +236,7 @@ define(
 );
 define(
   "filing",
-  "Paper Trail",
+  "Audit Stack",
   "Command",
   1,
   "gate",
@@ -252,8 +252,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. First use per node earns 2 e-cash.",
-  "Open 2 locks. First use per node earns 2 e-cash.",
+  "Open 1 lock. First use per layer earns 2 e-cash.",
+  "Open 2 locks. First use per layer earns 2 e-cash.",
   "Corpo",
 );
 define(
@@ -296,8 +296,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 1 Mask. First use per node earns 3 e-cash.",
-  "Gain 3 Mask. First use per node earns 3 e-cash.",
+  "Gain 1 Mask. First use per layer earns 3 e-cash.",
+  "Gain 3 Mask. First use per layer earns 3 e-cash.",
   "Underground",
 );
 define(
@@ -313,7 +313,7 @@ define(
 );
 define(
   "burst",
-  "Double Tap",
+  "Twin Pulse",
   "Command",
   2,
   "foe",
@@ -324,7 +324,7 @@ define(
 );
 define(
   "slug",
-  "Tungsten Slug",
+  "Dense Packet",
   "Command",
   1,
   "foe",
@@ -335,7 +335,7 @@ define(
 );
 define(
   "harness",
-  "Recoil Harness",
+  "Pulse Guard",
   "Command",
   1,
   "self",
@@ -395,8 +395,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. First use per node earns 2 e-cash.",
-  "Open 1 lock. First use per node earns 3 e-cash.",
+  "Open 1 lock. First use per layer earns 2 e-cash.",
+  "Open 1 lock. First use per layer earns 3 e-cash.",
   "Neutral",
 );
 define(
@@ -412,7 +412,7 @@ define(
 );
 define(
   "quietoffice",
-  "Quiet Office",
+  "Quiet Channel",
   "Driver",
   1,
   "self",
@@ -438,7 +438,7 @@ define(
 );
 define(
   "rangefinder",
-  "Rangefinder",
+  "Phase Lock",
   "Driver",
   1,
   "self",
@@ -464,7 +464,7 @@ define(
 );
 define(
   "plate",
-  "Ballast",
+  "Parity Wall",
   "Driver",
   1,
   "self",
@@ -523,7 +523,7 @@ define(
 );
 define(
   "forkshot",
-  "Fork Shot",
+  "Fork Signal",
   "Command",
   2,
   "self",
@@ -578,7 +578,7 @@ define(
 );
 define(
   "pierce",
-  "Piercer",
+  "Phase Pierce",
   "Command",
   1,
   "foe",
@@ -589,7 +589,7 @@ define(
 );
 define(
   "graft",
-  "Wet Patch",
+  "Live Graft",
   "Command",
   2,
   "self",
@@ -624,7 +624,7 @@ define(
 );
 define(
   "hotwire",
-  "Hotwire",
+  "Bridge",
   "Command",
   1,
   "hybrid",
@@ -648,13 +648,13 @@ define(
 );
 define(
   "respire",
-  "Second Lung",
+  "Reflow",
   "Driver",
   1,
   "self",
   "driver",
-  "At cycle end heal 1 Strain, including on a node exit.",
-  "At cycle end heal 1 Strain, including on a node exit.",
+  "At cycle end heal 1 Strain, including when a layer clears.",
+  "At cycle end heal 1 Strain, including when a layer clears.",
   "Biohacker",
   "rare",
   3,
@@ -674,13 +674,13 @@ define(
 );
 define(
   "executioner",
-  "Breach Charge",
+  "Terminate",
   "Command",
   2,
   "foe",
   "attack",
-  "Hit for 5. On a kill open 2 locks.",
-  "Hit for 6. On a kill open 2 locks.",
+  "Hit for 5. If it goes offline, open 2 locks.",
+  "Hit for 6. If it goes offline, open 2 locks.",
   "Spec Ops",
   "rare",
 );
@@ -702,8 +702,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 2 Mask. Once per node, extend your oldest online Driver by 1 Runtime.",
-  "Gain 3 Mask. Once per node, extend your oldest online Driver by 1 Runtime.",
+  "Gain 2 Mask. Once per layer, extend your oldest online Driver by 1 Runtime.",
+  "Gain 3 Mask. Once per layer, extend your oldest online Driver by 1 Runtime.",
   "Corpo",
 );
 define(
@@ -732,18 +732,18 @@ define(
 );
 define(
   "salvage",
-  "Field Strip",
+  "Reclaim",
   "Command",
   1,
   "foe",
   "attack",
-  "Hit for 2. The first kill by Field Strip in a node pays 3 e-cash.",
-  "Hit for 3. The first kill by Field Strip in a node pays 3 e-cash.",
+  "Hit for 2. First Daemon disabled by Reclaim per layer pays 3 e-cash.",
+  "Hit for 3. First Daemon disabled by Reclaim per layer pays 3 e-cash.",
   "Spec Ops",
 );
 define(
   "smoke",
-  "Smoke Screen",
+  "Ghost Field",
   "Command",
   2,
   "self",
@@ -798,7 +798,7 @@ define(
 );
 define(
   "spotweld",
-  "Spot Weld",
+  "Bit Stitch",
   "Command",
   1,
   "foe",
@@ -820,7 +820,7 @@ define(
 );
 define(
   "shutter",
-  "Drop Shutter",
+  "Occlude",
   "Command",
   1,
   "gate",
@@ -830,7 +830,7 @@ define(
 );
 define(
   "pullfuse",
-  "Pull Fuse",
+  "Interrupt",
   "Command",
   1,
   "gate",
@@ -840,7 +840,7 @@ define(
 );
 define(
   "groundwire",
-  "Ground Wire",
+  "Ground Loop",
   "Command",
   1,
   "self",
@@ -950,8 +950,8 @@ export const FOES: Record<string, FoeDef> = {
   sentry: {
     name: "Sentry",
     hp: 9,
-    role: "Patrol",
-    about: "Alternates physical feedback and a position report.",
+    role: "Session monitor",
+    about: "Alternates neural feedback and a position report.",
   },
   spotter: {
     name: "Spotter",
@@ -971,7 +971,7 @@ export const FOES: Record<string, FoeDef> = {
     hp: 13,
     role: "Shield",
     about:
-      "Starts with Plating. Alternates a physical hit and shielding an ally.",
+      "Starts with Plating. Alternates a feedback pulse and shielding an ally.",
   },
   coil: {
     name: "Feedback Coil",
@@ -1005,8 +1005,7 @@ export const FOES: Record<string, FoeDef> = {
     name: "Leech",
     hp: 9,
     role: "Parasite",
-    about:
-      "Deals physical feedback and repairs itself when damage gets through.",
+    about: "Deals neural feedback and repairs itself when damage gets through.",
   },
   warden: {
     name: "Warden",

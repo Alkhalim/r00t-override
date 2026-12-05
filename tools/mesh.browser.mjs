@@ -1,0 +1,192 @@
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+import {
+  createGame,
+  applyEdit,
+  routeOptions,
+  selectRoute,
+} from "../src/engine.ts";
+import { EVENTS, LAYERS, NODES } from "../src/missions.ts";
+import { CARDS, FOES } from "../src/content.ts";
+const { chromium } = createRequire(import.meta.url)(
+  process.env.PLAYWRIGHT_MODULE || "playwright",
+);
+const url = new URL(
+    process.env.BUILD_DIR === "dist" ? "../dist/index.html" : "../index.html",
+    import.meta.url,
+  ).href,
+  save = "drossfront.root.run.2";
+const launch = () =>
+  chromium.launch({
+    executablePath: process.env.BROWSER_PATH || undefined,
+    headless: true,
+    args: ["--disable-background-networking", "--disable-breakpad"],
+  });
+const hit = (p, a, v) =>
+  p
+    .locator(
+      '[data-a="' + a + '"]' + (v === undefined ? "" : '[data-v="' + v + '"]'),
+    )
+    .first()
+    .click();
+
+const browser = await launch();
+const bad = [];
+const tested = new Set();
+try {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 840 },
+    reducedMotion: "reduce",
+  });
+  p.setDefaultTimeout(4500);
+  p.on("pageerror", (e) => bad.push(e.message));
+  p.on("requestfailed", (r) => {
+    if (!r.failure()?.errorText.includes("ABORTED")) bad.push(r.url());
+  });
+  await p.addInitScript(() => {
+    const saved = sessionStorage.getItem("next-run");
+    if (saved) {
+      localStorage.setItem("drossfront.root.run.2", saved);
+      sessionStorage.removeItem("next-run");
+    }
+    window.heard = [];
+    const original = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      const a = this;
+      a.onended = () =>
+        window.heard.push({
+          file: a.src.split("/").pop(),
+          duration: a.duration,
+          volume: a.volume,
+        });
+      return original.apply(this, args);
+    };
+  });
+  await p.goto(url);
+  const skins = [
+    ...Object.keys(CARDS).map((k) => "cards/" + k),
+    ...Object.keys(FOES).map((k) => "daemons/" + k),
+    ...EVENTS.map((e) => "events/" + e.id),
+    "events/layer",
+    "events/ferry",
+    "events/alert",
+    "gear/lock",
+  ];
+  assert.deepEqual(
+    await p.evaluate(
+      async (paths) => {
+        const missing = [];
+        for (const path of paths) {
+          const i = new Image();
+          i.src = "./art/" + path;
+          try {
+            await i.decode();
+            if (i.naturalWidth < 40 || i.naturalHeight < 40) missing.push(path);
+          } catch {
+            missing.push(path);
+          }
+        }
+        return missing;
+      },
+      [
+        ...skins.map((s) => s + ".webp"),
+        ...LAYERS.map((l) => "surfaces/" + l.toLowerCase() + ".svg"),
+      ],
+    ),
+    [],
+  );
+  await hit(p, "help");
+  await p.locator(".sound-check summary").click();
+  await p.locator("#mix-volume").fill("31");
+  let count = 0;
+  const keys = await p
+    .locator("[data-a=audition]")
+    .evaluateAll((btns) => btns.map((b) => b.dataset.v));
+  for (const id of [...keys, "queue", "queue", "impact"]) {
+    await hit(p, "audition", id);
+    count++;
+    await p.waitForFunction((n) => window.heard.length === n, count, {
+      timeout: 3200,
+    });
+    const v = await p.evaluate(() => window.heard.at(-1));
+    assert.ok(v.volume > 0 && v.volume <= 0.31);
+    assert.ok(v.duration > 0.06 && v.duration < 0.9);
+    tested.add(v.file);
+  }
+  assert.equal(tested.size, 17);
+  await p.reload();
+  await hit(p, "audio");
+  await p.reload();
+  assert.equal(
+    await p.locator("[data-a=audio]").getAttribute("aria-pressed"),
+    "false",
+  );
+  await hit(p, "help");
+  assert.equal(await p.locator("#mix-volume").inputValue(), "31");
+  assert.equal(await p.locator("[data-a=audition]").first().isDisabled(), true);
+  async function resume(g) {
+    await p.evaluate(
+      ([k, v]) => sessionStorage.setItem("next-run", JSON.stringify(v)),
+      [save, g],
+    );
+    await p.reload();
+    await hit(p, "resume");
+  }
+  for (let i = 0; i < LAYERS.length; i++) {
+    const g = createGame("specops", 999);
+    g.depth = i;
+    g.path = NODES.slice(0, i).map((row) => row[0].id);
+    selectRoute(g, routeOptions(g)[0].id);
+    if (i) applyEdit(g, "pass");
+    await resume(g);
+    assert.match(
+      await p.locator(".pathbar").textContent(),
+      new RegExp(LAYERS[i]),
+    );
+    assert.ok(
+      await p
+        .locator(".opponents")
+        .evaluate(
+          (el, name) =>
+            getComputedStyle(el, "::before").backgroundImage.includes(
+              name + ".svg",
+            ),
+          LAYERS[i].toLowerCase(),
+        ),
+    );
+    assert.equal(
+      await p
+        .locator(".daemon-stage")
+        .first()
+        .evaluate((el) => getComputedStyle(el, "::after").animationName),
+      "none",
+    );
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth === innerWidth,
+      ),
+    );
+  }
+  for (const e of EVENTS) {
+    const g = createGame("corpo", 15);
+    g.phase = "event";
+    g.eventId = e.id;
+    g.depth = 1;
+    await resume(g);
+    assert.equal(
+      await p
+        .locator(".contact-window h1")
+        .innerText()
+        .then((v) => v.toLowerCase()),
+      e.name.toLowerCase(),
+    );
+    await hit(p, "event", "leave");
+    assert.ok((await p.locator(".route-card").count()) > 0);
+  }
+  assert.deepEqual(bad, []);
+  console.log(
+    "Decoded all 96 sprites and six layer diagrams. Resumed six layers and 13 interrupts by saved ID. Checked mobile width, reduced motion, mute, persisted volume and playback to the end of all 17 audio files.",
+  );
+} finally {
+  await browser.close();
+}

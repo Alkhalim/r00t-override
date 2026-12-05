@@ -1,7 +1,16 @@
 import { mountPatchBay } from "./patch-bay.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
 import { decorateTerms, setRunnerTerms } from "./terms.ts";
-import { cue, soundOn, toggleSound } from "./audio.ts";
+import {
+  AUDITIONS,
+  audition,
+  getVolume,
+  setVolume,
+  insertCue,
+  cue,
+  soundOn,
+  toggleSound,
+} from "./audio.ts";
 import {
   playBattle,
   paceLabel,
@@ -10,7 +19,7 @@ import {
 } from "./battle-fx.ts";
 import { CARDS, RUNNERS, FOES, EXCLUSIVE, runtimeOf } from "./content.ts";
 import type { RunnerId, CardDef } from "./content.ts";
-import { NODES, EVENTS } from "./missions.ts";
+import { LAYERS, NODES, EVENTS } from "./missions.ts";
 import { GEAR, LOADOUTS, MILESTONES, SKINS, DIFFICULTIES } from "./gear.ts";
 import {
   runnerLimits,
@@ -75,6 +84,7 @@ let runner: RunnerId = g?.runner || "corpo",
   rank = 0,
   hangar = true,
   selected: number | null = null,
+  insertion: number | undefined,
   rigPicks: string[] = [],
   modal = "",
   offer = "",
@@ -182,10 +192,11 @@ function titleContext() {
   if (g.phase === "fight") return node(g).name;
   const labels = {
     loadout: "Rig setup",
-    route: "Route selector",
-    edit: serviceKind(g.depth) === "patch" ? "Patch bench" : "Card exchange",
-    clear: "Node clear",
-    event: "Street contact",
+    route: "Partition selector",
+    edit:
+      serviceKind(g.depth) === "patch" ? "Patch compiler" : "Routine library",
+    clear: "Layer clear",
+    event: "Service interrupt",
     won: "Root access",
     lost: "Connection lost",
   };
@@ -226,7 +237,7 @@ function intro() {
     ),
   ).join("");
   return `<div class="wrap lobby">
- ${resume ? `<div class="resume"><div><b>Run in progress</b><span>${RUNNERS[g!.runner].name} · Node ${g!.depth + 1}/6 · ${DIFFICULTIES[g!.rank].name}</span></div>${btn("resume", "Resume run", "primary")}</div>` : ""}
+ ${resume ? `<div class="resume"><div><b>Run in progress</b><span>${RUNNERS[g!.runner].name} · Layer ${g!.depth + 1}/6 · ${DIFFICULTIES[g!.rank].name}</span></div>${btn("resume", "Resume run", "primary")}</div>` : ""}
  <div class="dossier-grid" aria-label="Select your runner">${portraits}</div>
  <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite("gear", LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><small class="base-stats">Strain limit <b>${r.limits.strain}</b> · Trace per ping <b>${r.limits.trace}</b></small><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
 }
@@ -252,7 +263,7 @@ function status(combat = false) {
 }
 function pathbar() {
   const x = g!;
-  return `<div class="pathbar"><div aria-label="Node ${x.depth + 1} of 6" class="track">${NODES.map((_, i) => `<span class="${i < x.depth ? "done" : i === x.depth ? "current" : ""}"></span>`).join("")}</div><span>Node ${x.depth + 1} / 6</span><span class="difficulty">${DIFFICULTIES[x.rank].name}</span></div>`;
+  return `<div class="pathbar"><div aria-label="Layer ${x.depth + 1} of 6" class="track">${NODES.map((_, i) => `<span title="${LAYERS[i]}" class="${i < x.depth ? "done" : i === x.depth ? "current" : ""}"></span>`).join("")}</div><span>Layer ${pad(x.depth + 1)} / ${LAYERS[x.depth]}</span><span class="difficulty">${DIFFICULTIES[x.rank].name}</span></div>`;
 }
 function screenIntro(_eye: string, title: string, body: string) {
   return `<div class="screen-intro"><h1>${title}</h1><p>${body}</p></div>`;
@@ -265,16 +276,16 @@ function gearBox(id: string, action: string, chosen = false, suffix = "") {
 function loadout() {
   const x = g!,
     l = LOADOUTS[x.runner];
-  return `${screenIntro("Preflight / " + RUNNERS[x.runner].name, "Assemble your rig", l.picks ? "Choose " + l.picks + " field module" + (l.picks > 1 ? "s" : "") + " for this run." : "Your Breach Rig comes fully fitted. You can buy field modules between nodes.")}<div class="loadout-layout"><aside class="loadout-portrait"><img class="sprite" src="./art/${x.runner}.webp" alt=""><h2>${RUNNERS[x.runner].name}</h2></aside><div>${l.fixed.length ? `<span class="eyebrow">Standard issue</span><div class="gear-grid fixed">${l.fixed.map((id) => gearBox(id, "")).join("")}</div>` : ""}${l.picks ? `<div class="section-title slim"><h3>Field modules</h3>${chip(rigPicks.length + " / " + l.picks + " selected")}</div><div class="gear-grid">${x.kitOffers.map((id) => gearBox(id, "pickgear", rigPicks.includes(id))).join("")}</div>` : ""}<div class="actions">${btn("equip", "Enter the Mesh", "primary", "", rigPicks.length !== l.picks)}</div></div></div>`;
+  return `${screenIntro("Preflight / " + RUNNERS[x.runner].name, "Assemble your rig", l.picks ? "Choose " + l.picks + " field module" + (l.picks > 1 ? "s" : "") + " for this run." : "Your Breach Rig comes fully fitted. You can buy field modules between layers.")}<div class="loadout-layout"><aside class="loadout-portrait"><img class="sprite" src="./art/${x.runner}.webp" alt=""><h2>${RUNNERS[x.runner].name}</h2></aside><div>${l.fixed.length ? `<span class="eyebrow">Standard issue</span><div class="gear-grid fixed">${l.fixed.map((id) => gearBox(id, "")).join("")}</div>` : ""}${l.picks ? `<div class="section-title slim"><h3>Field modules</h3>${chip(rigPicks.length + " / " + l.picks + " selected")}</div><div class="gear-grid">${x.kitOffers.map((id) => gearBox(id, "pickgear", rigPicks.includes(id))).join("")}</div>` : ""}<div class="actions">${btn("equip", "Connect to the Mesh", "primary", "", rigPicks.length !== l.picks)}</div></div></div>`;
 }
 function route() {
   const x = g!;
-  return `${screenIntro("Routing / " + DIFFICULTIES[x.rank].name, x.depth === 5 ? "Approach the Black Pylon" : "Choose your next node", x.depth ? "Choose which Daemons to face." : "Open every lock or disable every Daemon to clear a node.")}<div class="route-grid">${routeOptions(
+  return `${screenIntro("Routing / " + DIFFICULTIES[x.rank].name, x.depth === 5 ? "Resolve the root process" : LAYERS[x.depth] + " / Select a partition", x.depth ? "Each partition runs a different set of Daemons." : "Meridian flagged the independent ferry schedule for deletion. Restore it at root.")}<div class="route-grid">${routeOptions(
     x,
   )
     .map(
       (n, i) =>
-        `<article class="route-card"><h2 class="window-title">${n.name}</h2><div class="route-art">${n.foes.map((f) => daemonArt(f)).join("")}</div><details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p></details><div class="tags">${x.depth ? chip(serviceKind(x.depth) === "patch" ? "Patch bench" : "Card exchange", "lime") : ""}${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.foes.map((f) => chip(FOES[f].name)).join("")}${n.hazard ? chip("Optional archive", "gold") : ""}${reinforced(x.depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "Bounty · ₠ +3" : "Clinic · heal 2 Strain", "lime") : ""}</div>${btn("route", "Choose " + n.name, "primary", n.id)}</article>`,
+        `<article class="route-card"><h2 class="window-title">${n.name}</h2><div class="route-art" style="background:#151827 url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg) center/cover">${n.foes.map((f) => daemonArt(f)).join("")}</div><details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p></details><div class="tags">${x.depth ? chip(serviceKind(x.depth) === "patch" ? "Patch compiler" : "Routine library", "lime") : ""}${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.foes.map((f) => chip(FOES[f].name)).join("")}${n.hazard ? chip("Optional archive", "gold") : ""}${reinforced(x.depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "Bounty · ₠ +3" : "Recovery · heal 2 Strain", "lime") : ""}</div>${btn("route", "Connect to " + n.name, "primary", n.id)}</article>`,
     )
     .join("")}</div>`;
 }
@@ -304,7 +315,7 @@ function artCard(
         : opt.act === "offer" && EXCLUSIVE[c.id]
           ? RUNNERS[EXCLUSIVE[c.id]].name
           : "";
-  return `<button type="button" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
+  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
     <div class="window-title"><strong>${c.name}${upgraded ? "+" : ""}</strong>${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
     <div class="card-art">${sprite("cards", c.id)}</div>
     <div class="card-copy"><p>${text}</p></div>
@@ -334,7 +345,7 @@ function enemy(f: Foe, p: Game) {
       : "";
   const move = f.skip ? "Jammed" : intentText(m);
   return `<button class="foe ${targeting ? "targetable" : ""}" data-foe="${f.uid}" data-a="${targeting ? "target" : "enemyinfo"}" data-v="${f.uid}" aria-label="${targeting ? "Target" : "Inspect"} ${FOES[f.id].name}, ${f.hp} Integrity. ${move}.">
-    <div class="daemon-stage">${daemonArt(f.id)}</div>
+    <div class="daemon-stage" data-program="${f.id}" style="--projection:url(./art/daemons/${f.id}.webp);--delay:-${f.uid % 11}s">${daemonArt(f.id)}</div>
     <div class="enemy-metrics"><div class="enemy-card"><h3 class="window-title">${FOES[f.id].name}</h3>
       <div class="integrity"><strong><b class="live-hp">${f.hp}</b>/${f.max}</strong>${change}<small>Integrity</small></div>
       <div class="hpbar" style="--n:${f.max}" aria-hidden="true"><i style="width:${(100 * f.hp) / f.max}%"></i>${x.queue.length && hp < f.hp ? `<b style="left:${(100 * hp) / f.max}%;width:${(100 * (f.hp - hp)) / f.max}%"></b>` : ""}</div>
@@ -348,7 +359,7 @@ function previewLine(p: Game) {
   const dif = (n: number) => (n > 0 ? "+" + n : "" + n);
   const out: string[] = [];
   if (p.phase === "clear" || p.phase === "won")
-    out.push('<b class="good">Node clear</b>');
+    out.push('<b class="good">Layer clear</b>');
   else if (p.gate !== x.gate) out.push(x.gate + " → " + p.gate + " locks");
   const dmg = x.foes.reduce(
     (n, f) =>
@@ -382,11 +393,19 @@ function fight() {
     (_, i) =>
       `<i class="${i < x.gate ? "on" : ""} ${i < held ? "held" : ""}">${sprite("gear", "lock")}</i>`,
   ).join("");
-  const slots = x.queue
+  const pending = active && insertion !== undefined;
+  const plan = [...x.queue];
+  if (pending)
+    plan.splice(insertion!, 0, { uid: active.uid, target: "pending" });
+  const plannedCost = usedSlots(x) + (pending ? CARDS[active.id].cost : 0);
+  const slots = plan
     .map((q, i) => {
       const c = card(x, q.uid),
         d = CARDS[c.id];
-      const prev = x.queue[i - 1];
+      const original = x.queue.indexOf(q);
+      if (original < 0)
+        return `<div class="qslot awaiting-target" data-cost="${d.cost}" data-kind="${d.kind}" style="--inserting:var(--wire)"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}</strong><small>Target?</small><i class="jack"></i></div>`;
+      const prev = plan[i - 1];
       const isOperator = d.kind === "Operator",
         valid = prev && CARDS[card(x, prev.uid).id].kind === "Command";
       const target =
@@ -398,24 +417,26 @@ function fight() {
           ? "Needs Command"
           : typeof target === "number"
             ? FOES[x.foes.find((f) => f.uid === target)!.id].name
-            : target === "gate"
-              ? "Gate"
-              : isOperator
-                ? "Chain"
-                : "Rig";
-      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""}" data-kind="${d.kind}" data-index="${i}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}. Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", i, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
+            : target === "pending"
+              ? "Target?"
+              : target === "gate"
+                ? "Gate"
+                : isOperator
+                  ? "Chain"
+                  : "Rig";
+      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""}" data-kind="${d.kind}" data-cost="${d.cost}" data-index="${original}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}. Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", original, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
     })
     .join("");
   const capacity = slotCapacity(x),
-    spare = Math.max(0, capacity - usedSlots(x));
+    spare = Math.max(0, capacity - plannedCost);
   const empties = Array.from(
     { length: spare },
     (_, i) =>
-      `<div class="qslot empty" aria-label="Empty slot"><b class="order-badge">${pad(x.queue.length + i + 1)}</b>—<i class="jack" aria-hidden="true"></i></div>`,
+      `<div class="qslot empty" aria-label="Empty slot"><b class="order-badge">${pad(plan.length + i + 1)}</b><small>${i === 0 ? "Drop card" : "—"}</small><i class="jack" aria-hidden="true"></i></div>`,
   ).join("");
-  const receivers = Array.from({ length: x.queue.length + spare }, (_, i) => {
-    const q = x.queue[i];
-    return `<div class="in-row" ${q ? `data-input="${q.uid}" data-kind="${CARDS[card(x, q.uid).id].kind}"` : ""}><i class="jack"></i></div>`;
+  const receivers = Array.from({ length: plan.length + spare }, (_, i) => {
+    const q = plan[i];
+    return `<div class="in-row" data-cost="${q ? CARDS[card(x, q.uid).id].cost : 1}" ${q && q.target !== "pending" ? `data-input="${q.uid}" data-kind="${CARDS[card(x, q.uid).id].kind}"` : ""}><i class="jack"></i></div>`;
   }).join("");
   const dlist = x.drivers.map((d) => resident(d)).join("");
   const guard = alive(x).find((f) => interlock(f) > 0);
@@ -434,10 +455,11 @@ function fight() {
       : "",
     x.cycle >= 5 ? "Cycle 6+ · sweep +2 Trace" : "",
   ].filter(Boolean);
+
   const previewText = active
-    ? `<div class="picking" role="status"><b>${CARDS[active.id].name}</b> · Choose a target. ${btn("cancelTarget", "Cancel", "linkbtn")}</div>`
+    ? `<div class="picking" role="status"><b>${pending ? pad(insertion! + 1) + " · " : ""}${CARDS[active.id].name}</b> · Choose a target. ${btn("cancelTarget", "Cancel", "linkbtn")}</div>`
     : `<span class="forecast-label">${x.queue.length ? "Forecast" : "On pass"}</span><span>${previewLine(forecast)}</span>`;
-  return `<section class="opponents" data-count="${alive(x).length}">${status(true)}
+  return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}">${status(true)}
     <div class="foes">${alive(x)
       .map((f) => enemy(f, forecast))
       .join("")}</div>
@@ -449,11 +471,11 @@ function fight() {
   </section>
   <div class="rig-readout">${dlist}</div>
   <section class="console" aria-label="Patch queue">
-    <div class="queue-label"><h2>Queue</h2><b aria-label="${usedSlots(x)} of ${capacity} slots used">${usedSlots(x)}/${capacity}</b></div>
+    <div class="queue-label"><h2>Queue</h2><b aria-label="${plannedCost} of ${capacity} slots ${pending ? "reserved" : "used"}">${plannedCost}/${capacity}</b></div>
     <div class="patch-rack"><div class="queuegrid">${slots}${empties}</div>
       <svg class="patch-cables" aria-hidden="true"></svg>
       <div class="receiver"><div class="inputs" aria-hidden="true">${receivers}</div>
-      ${btn("execute", x.queue.length ? "Execute" : "Pass", "primary execute")}${btn("skipfx", "Skip", "primary skipfx")}</div>
+      ${btn("execute", x.queue.length ? "Execute" : "Pass", "primary execute", "", !!pending)}${btn("skipfx", "Skip", "primary skipfx")}</div>
     </div>
     <div class="queue-side"><div class="commit">${previewText}</div><div class="fx-caption" role="status"></div><div class="utilities">
       ${btn("over", (x.over ? "Armed" : "Overload") + " · " + overloadCost(x) + " Strain", "btn overload " + (x.over ? "armed" : ""), "", false, "Add a fourth slot. Pay only when using it.")}
@@ -470,7 +492,7 @@ function fight() {
        uid,
        up: c.up,
        queued,
-       order: x.queue.findIndex((q) => q.uid === uid) + 1,
+       order: plan.findIndex((q) => q.uid === uid) + 1,
        selected: uid === selected,
        act: "hand",
        disabled: !queued && usedSlots(x) + d.cost > slotCapacity(x),
@@ -482,7 +504,7 @@ function fight() {
 function clearScreen() {
   const x = g!;
   const archive = x.lastArchive && patchOffer(x).length > 0;
-  return `<div class="result-banner">${sprite("gear", "gateopen")}<div><h1>${node(x).name} cleared</h1><p>${x.gate <= 0 ? "Exit gate open." : "All Daemons offline."}</p></div></div>
+  return `<div class="result-banner">${sprite("events", "layer")}<div><h1>${node(x).name} cleared</h1><p>${x.gate <= 0 ? "Access granted." : "All Daemons offline."}</p></div></div>
   <div class="result-stats"><div><span>Cycles</span><b>${x.cycle}</b></div><div><span>Contract pay</span><b>₠ ${x.lastPay}</b></div><div><span>Confirmed pings</span><b>${x.pings} / 3</b></div></div>
   ${archive ? `<section class="archive"><h2>Archive patch</h2>${patchChoices(x, "archivepatch")}</section>` : ""}
   <div class="actions">${btn("clear", archive ? "Skip archive patch" : "Continue", archive ? "btn" : "primary")}</div>`;
@@ -521,7 +543,7 @@ function patchChoices(x: Game, action: string) {
 }
 function shopScreen() {
   const x = g!;
-  return `<aside class="market"><div class="section-title slim"><span class="eyebrow">Hardware counter</span><b>₠ ${x.cash}</b></div>${x.shop
+  return `<aside class="market"><div class="section-title slim"><span class="eyebrow">Rig modules</span><b>₠ ${x.cash}</b></div>${x.shop
     .map((id) => {
       const h = GEAR[id],
         owned = x.gear.includes(id);
@@ -529,21 +551,35 @@ function shopScreen() {
     })
     .join(
       "",
-    )}${serviceKind(x.depth) === "patch" ? `<div class="shoprow">${sprite("gear", "floppy")}<div><b>Extra patch</b><small>One per bench.</small></div>${btn("paidpatch", x.paidPatch ? "Used" : "₠ " + PATCH_PRICE, "price", "", x.cash < PATCH_PRICE || x.paidPatch || !patchOffer(x).length)}</div>` : ""}</aside>`;
+    )}${serviceKind(x.depth) === "patch" ? `<div class="shoprow">${sprite("gear", "floppy")}<div><b>Extra patch</b><small>One per build.</small></div>${btn("paidpatch", x.paidPatch ? "Used" : "₠ " + PATCH_PRICE, "price", "", x.cash < PATCH_PRICE || x.paidPatch || !patchOffer(x).length)}</div>` : ""}</aside>`;
 }
 function edit() {
   const x = g!,
     patch = serviceKind(x.depth) === "patch";
   const draft = `<div class="draft">${x.offers.map((id) => artCard(CARDS[id], { act: "offer", selected: offer === id, up: !!EXCLUSIVE[id] && x.depth >= 3 })).join("")}</div>${offer ? `<div class="actions">${btn("install", "Add " + CARDS[offer].name, "primary")}${btn("replace", "Replace a card", "btn")}</div>` : ""}`;
-  return `${screenIntro("", patch ? "Patch bench" : "Card exchange", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${btn("skipedit", "Keep deck and enter node", "textbtn")}</div></section>${shopScreen()}</div>`;
+  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
 }
 function finish() {
   const x = g!,
     won = x.phase === "won";
-  return `<div class="result-banner final ${won ? "victory" : "defeat"}">${sprite("events", won ? "ferry" : "alert")}<div><h1>${won ? "Root access granted" : x.pings >= 3 ? "Position triangulated" : "Neural link severed"}</h1><p>${escape(x.ending)}</p></div></div><div class="result-stats"><div><span>Runner</span><b>${RUNNERS[x.runner].name}</b></div><div><span>Nodes cleared</span><b>${won ? 6 : Math.max(0, x.path.length - 1)} / 6</b></div><div><span>Cycles</span><b>${x.turns}</b></div><div><span>Active play</span><b>${duration(x.activeMs)}</b></div><div><span>Earned</span><b>₠ ${x.earned}</b></div></div><p class="notice">${won && x.rank < 2 ? DIFFICULTIES[x.rank + 1].name + " is available for " + RUNNERS[x.runner].name + ". " : ""}Registry progress and skins are saved in this browser.</p><div class="actions">${btn("hangar", "Runner directory", "primary")}${btn("registry", "View unlocks", "btn")}${btn("deck", "Inspect final deck", "btn")}</div>`;
+  return `<div class="result-banner final ${won ? "victory" : "defeat"}">${sprite("events", won ? "ferry" : "alert")}<div><h1>${won ? "Registry restored" : x.pings >= 3 ? "Position triangulated" : "Neural link severed"}</h1><p>${escape(x.ending)}</p></div></div><div class="result-stats"><div><span>Runner</span><b>${RUNNERS[x.runner].name}</b></div><div><span>Layers cleared</span><b>${won ? 6 : Math.max(0, x.path.length - 1)} / 6</b></div><div><span>Cycles</span><b>${x.turns}</b></div><div><span>Active play</span><b>${duration(x.activeMs)}</b></div><div><span>Earned</span><b>₠ ${x.earned}</b></div></div><p class="notice">${won && x.rank < 2 ? DIFFICULTIES[x.rank + 1].name + " is available for " + RUNNERS[x.runner].name + ". " : ""}Registry progress and skins are saved in this browser.</p><div class="actions">${btn("hangar", "Runner directory", "primary")}${btn("registry", "View unlocks", "btn")}${btn("deck", "Inspect final deck", "btn")}</div>`;
+}
+document.addEventListener("input", (event) => {
+  const el = event.target;
+  if (el instanceof HTMLInputElement && el.id === "mix-volume") {
+    setVolume(Number(el.value));
+    document.getElementById("mix-level")!.textContent = getVolume() + "%";
+  }
+});
+function soundCheck() {
+  return `<details class="sound-check"><summary>Sound check</summary><label>Effects volume <input type="range" id="mix-volume" min="0" max="100" value="${getVolume()}"><output id="mix-level" for="mix-volume">${getVolume()}%</output></label>${soundOn() ? "" : "<p>Enable sound in the toolbar to preview cues.</p>"}<div>${Object.entries(
+    AUDITIONS,
+  )
+    .map(([id, name]) => btn("audition", name, "btn", id, !soundOn()))
+    .join("")}</div></details>`;
 }
 function glossary() {
-  return `<div class="manual"><section><h3>One job, six nodes</h3><p>Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per node. Clear the Black Pylon node to win.</p></section><section><h3>One cycle</h3><p>Draw five. Click a card and, if needed, a highlighted target. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card takes one position and spends two slots. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between nodes. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next node. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Node pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some route contracts offer bonus pay or a clinic visit. Some cards and hardware earn more. Card exchanges offer one signature and two shared cards. Patch benches offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some street contacts remove cards. On reinforced routes, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
+  return `<div class="manual">${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards. Patch compilers offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
 }
 function recentRuns() {
   if (!profile.finished.length) return "";
@@ -553,7 +589,7 @@ function recentRuns() {
       .slice(0, 6)
       .map(
         (r) =>
-          `<div class="mile"><div><b>${RUNNERS[r.runner].name} · ${DIFFICULTIES[r.rank].name}</b><p>${r.won ? "Route certified" : r.nodes + " / 6 nodes cleared"} · ${r.turns} cycles · ${duration(r.activeMs)}</p></div><small>₠ ${r.earned} earned</small></div>`,
+          `<div class="mile"><div><b>${RUNNERS[r.runner].name} · ${DIFFICULTIES[r.rank].name}</b><p>${r.won ? "Registry restored" : r.nodes + " / 6 layers cleared"} · ${r.turns} cycles · ${duration(r.activeMs)}</p></div><small>₠ ${r.earned} earned</small></div>`,
       )
       .join("") +
     "</div>"
@@ -667,7 +703,7 @@ function renderModal() {
   if (modal === "gateinfo") {
     title = "Exit gate";
     body =
-      "<p>Play a lock-opening card on the gate, or disable every Daemon. A Warden protects one lock and a Black Pylon protects two until it reaches half Integrity. Opening half the gate jams the first acting Daemon once per node.</p>";
+      "<p>Play a lock-opening card on the gate, or disable every Daemon. A Warden protects one lock and a Black Pylon protects two until it reaches half Integrity. Opening half the gate jams the first acting Daemon once per layer.</p>";
   }
   if (modal === "replace" && x) {
     title = "Replace with " + CARDS[offer].name;
@@ -731,7 +767,9 @@ function renderModal() {
   decorateTerms(overlay);
 }
 function render() {
-  document.documentElement.dataset.runner = hangar ? runner : g!.runner;
+  const currentRunner = hangar ? runner : g!.runner;
+  document.documentElement.dataset.runner = currentRunner;
+  document.documentElement.style.setProperty("--class", color(currentRunner));
   document.documentElement.dataset.skin = profile.skin;
   app.dataset.screen = hangar ? "lobby" : g!.phase;
   let body = "";
@@ -755,12 +793,13 @@ function render() {
   app.innerHTML =
     header() +
     body +
-    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Venice Lagoon</span>' : pathbar()}${!hangar && g?.phase === "fight" ? resource("cash", "₠") : ""}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
+    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Meridian / Neural Mesh</span>' : pathbar()}${!hangar && g?.phase === "fight" ? resource("cash", "₠") : ""}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
     (flash || unlockFlash
       ? `<div class="toast" role="status">${escape(flash || unlockFlash)}${btn("dismiss", "×", "tiny", "", false, "Dismiss")}</div>`
       : "");
   setRunnerTerms(runnerLimits(hangar || !g ? runner : g.runner));
   decorateTerms(app);
+  if (selected === null) insertion = undefined;
   mountPatchBay(app);
   renderModal();
 }
@@ -780,7 +819,7 @@ function newRun() {
   render();
   window.scrollTo(0, 0);
 }
-function pickHand(uid: number) {
+function pickHand(uid: number, position?: number) {
   const x = g!;
   if (x.phase !== "fight") return;
   if (x.queue.some((q) => q.uid === uid)) {
@@ -788,7 +827,7 @@ function pickHand(uid: number) {
     selected = null;
     return;
   }
-  if (selected === uid) {
+  if (selected === uid && position === undefined) {
     selected = null;
     return;
   }
@@ -796,10 +835,11 @@ function pickHand(uid: number) {
   if (!c || usedSlots(x) + CARDS[c.id].cost > slotCapacity(x)) return;
   const legal = validTargets(x, c);
   if (legal.length === 1) {
-    enqueue(x, uid, legal[0]);
+    enqueue(x, uid, legal[0], position);
     selected = null;
   } else {
     selected = uid;
+    insertion = position;
     speak("Choose a target for " + CARDS[c.id].name);
   }
 }
@@ -830,7 +870,7 @@ async function playQueue() {
             "."
         : result.phase === "lost"
           ? result.ending
-          : "Node clear",
+          : "Layer clear",
     );
     if (result.phase !== "fight") window.scrollTo(0, 0);
   } finally {
@@ -842,7 +882,7 @@ async function playQueue() {
 function moveQueued(from: number, to: number) {
   if (playing || !g || !reorderQueue(g, from, to)) return;
   selected = null;
-  cue("queue");
+  cue("move");
   persist();
   render();
   speak("Moved to position " + (to + 1));
@@ -851,13 +891,29 @@ function moveQueued(from: number, to: number) {
       .querySelector<HTMLElement>('.qslot[data-index="' + to + '"] .qgrip')
       ?.focus({ preventScroll: true });
 }
-bindQueueDrag(app, moveQueued);
-function action(a: string, v: string) {
+bindQueueDrag(app, moveQueued, (uid, index) => {
+  if (
+    playing ||
+    hangar ||
+    !g ||
+    modal ||
+    g.phase !== "fight" ||
+    !g.hand.includes(uid) ||
+    g.queue.some((q) => q.uid === uid)
+  )
+    return;
+  action("hand", String(uid), index);
+});
+function action(a: string, v: string, position?: number) {
   if (a === "skipfx") {
     skipAnimation();
     return;
   }
   if (playing) return;
+  if (a === "audition") {
+    audition(v);
+    return;
+  }
   if (a === "audio") {
     toggleSound();
     render();
@@ -961,13 +1017,15 @@ function action(a: string, v: string) {
     case "hand":
       {
         const len = x.queue.length;
-        pickHand(+v);
-        if (x.queue.length > len) cue("queue");
+        pickHand(+v, position);
+        if (x.queue.length > len) insertCue(CARDS[card(x, +v).id].cost);
+        if (x.queue.length < len) cue("remove");
       }
       break;
     case "target":
       if (selected !== null) {
-        if (enqueue(x, selected, v === "gate" ? "gate" : +v)) cue("queue");
+        if (enqueue(x, selected, v === "gate" ? "gate" : +v, insertion))
+          insertCue(CARDS[card(x, selected).id].cost);
         selected = null;
       }
       break;
@@ -983,7 +1041,7 @@ function action(a: string, v: string) {
       selected = null;
       break;
     case "pop":
-      x.queue.splice(+v, 1);
+      if (x.queue.splice(+v, 1).length) cue("remove");
       selected = null;
       break;
     case "execute":

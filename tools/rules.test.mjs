@@ -405,3 +405,19 @@ test("a half-open gate jams once and a half-damaged interlock releases", () => {
   f.hp--;
   assert.equal(protectedLocks(g), 0);
 });
+
+test("hand insertion keeps other targets and rejects invalid indexes without changing the queue", () => {
+  const g = battle(["crack", "lever", "brace"]);
+  const uid = g.foes[0].uid;
+  queue(g, 0, uid);
+  for (const i of [-1, 2, 0.5, NaN])
+    assert.equal(enqueue(g, 101, "gate", i), false);
+  assert.deepEqual(g.queue, [{ uid: 100, target: uid }]);
+  assert.equal(enqueue(g, 101, "gate", 0), true);
+  assert.deepEqual(g.queue, [
+    { uid: 101, target: "gate" },
+    { uid: 100, target: uid },
+  ]);
+  assert.equal(usedSlots(g), 3);
+  assert.equal(enqueue(g, 102, "self", 1), false);
+});

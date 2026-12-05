@@ -162,9 +162,18 @@ async function point(p, selector) {
 const row = (i) => '.qslot[data-index="' + i + '"] .qgrip',
   badge = (i) => '.hand [data-order="' + (i + 1) + '"] .order-badge';
 const queue = async (p) => (await read(p)).queue;
-async function drag(p, start, end, { cancel = false, touch = false } = {}) {
+async function drag(
+  p,
+  start,
+  end,
+  { cancel = false, touch = false, fraction = 0.5 } = {},
+) {
   const a = await point(p, start),
     z = end ? await point(p, end) : { x: 0, y: 0 };
+  if (fraction !== 0.5 && end) {
+    const box = await p.locator(end).boundingBox();
+    z.y = Math.round(box.y + box.height * fraction);
+  }
   if (touch) {
     const cdp = await p.context().newCDPSession(p);
     for (const [type, touchPoints] of [
@@ -182,7 +191,7 @@ async function drag(p, start, end, { cancel = false, touch = false } = {}) {
     if (cancel) await p.keyboard.press("Escape");
     await p.mouse.up();
   }
-  await wired(p);
+  if (!(await p.locator(".awaiting-target").count())) await wired(p);
 }
 const errors = [],
   b = await launch();
@@ -311,6 +320,107 @@ try {
   });
   t.setDefaultTimeout(3500);
   t.on("pageerror", (e) => errors.push(e.message));
+
+  // Hand-to-strip drops, provisional targets, and mixed-width hit tests.
+  const hand = (id) => '[data-hand-uid="' + id + '"] .card-art';
+  const first = ".queuegrid>.qslot:first-child";
+  const last = ".queuegrid>.qslot:last-child";
+  async function palette(page, cls) {
+    const stripColor = await page
+      .locator(".runner-pane")
+      .evaluate((e) => getComputedStyle(e, "::before").backgroundColor);
+    assert.equal(stripColor, cls);
+  }
+  for (const [page, touch] of [
+    [p, false],
+    [t, true],
+  ]) {
+    await seed(page, board());
+    await palette(page, "rgb(245, 164, 95)");
+    const move = (id, dest, cancel = false) =>
+      drag(page, hand(id), dest, { touch, cancel });
+    await move(102, first, true);
+    assert.equal(await qty(page), 0);
+    await move(102, null);
+    assert.equal(await qty(page), 0);
+    await move(103, first);
+    assert.deepEqual(
+      (await queue(page)).map((x) => x.uid),
+      [103],
+    );
+    await move(102, first);
+    assert.deepEqual(
+      (await queue(page)).map((x) => x.uid),
+      [102, 103],
+    );
+    // A multi-target card is only persisted after its target is selected.
+    await move(101, row(1));
+    assert.equal(await qty(page), 2);
+    assert.equal(
+      await page.locator(".awaiting-target .order-badge").innerText(),
+      "02",
+    );
+    assert.ok(await page.locator("[data-a=execute]").isDisabled());
+    await hit(page, "cancelTarget");
+    await wired(page);
+    assert.equal(await qty(page), 2);
+    await move(101, row(1));
+    await hit(page, "target", "gate");
+    await wired(page);
+    assert.deepEqual((await queue(page))[1], { uid: 101, target: "gate" });
+    const before = await queue(page);
+    await move(105, first);
+    assert.deepEqual(await queue(page), before);
+    await hit(page, "over");
+    await move(105, last);
+    assert.equal(await qty(page), 4);
+    await seed(page, board(["jab", "ram", "repeat", "lever", "crack"]));
+    await move(101, first);
+    await move(102, last);
+    assert.equal(await qty(page), 2);
+    const sizes = await page.evaluate(() =>
+      [101, 102].map((id) => {
+        const row = document.querySelector('[data-queue-uid="' + id + '"]'),
+          input = document.querySelector('[data-input="' + id + '"]');
+        const wire = document.querySelector('[data-wire="' + id + '"]');
+        return [
+          row.offsetHeight,
+          input.offsetHeight,
+          parseFloat(
+            getComputedStyle(wire.querySelector(".sheath")).strokeWidth,
+          ),
+          row.querySelector(".jack").offsetWidth,
+          wire.querySelectorAll(".plug")[1].getBoundingClientRect().height,
+        ];
+      }),
+    );
+    const [n, h] = sizes;
+    assert.ok(
+      h[0] >= 2 * n[0] &&
+        h[1] === h[0] &&
+        h[2] > n[2] &&
+        h[3] > n[3] &&
+        h[4] > n[4],
+    );
+    await drag(page, row(1), row(0), { touch });
+    assert.equal((await queue(page))[0].uid, 102);
+    await hit(page, "over");
+    // Lower portion of the tall first strip must insert before it, too.
+    await drag(page, hand(103), row(0), { touch, fraction: 0.85 });
+    assert.deepEqual(
+      (await queue(page)).map((q) => q.uid),
+      [103, 102, 101],
+    );
+    await page.reload();
+    await hit(page, "resume");
+    await wired(page);
+    await hit(page, "pop", 1);
+    assert.equal(await page.locator(".empty.qslot").count(), 2);
+    // Upper portion and receiver-side drop. Drag on art, tap anywhere to queue as before.
+    await move(104, ".inputs .in-row:last-child");
+    assert.equal((await queue(page)).at(-1).uid, 104);
+  }
+
   await seed(t, initial);
   await drag(t, row(3), row(0), { touch: true, cancel: true });
   assert.deepEqual(await queue(t), list);

@@ -1,16 +1,16 @@
 # R00T Override
 
-A solo DrossFront deckbuilder set on the Venice Lagoon. Take a program through six nodes in Meridian’s Neural Mesh, certify the ferry route, and keep an unregistered landing off the chart.
+A solo DrossFront deckbuilder inside Meridian’s Neural Mesh. The port authority has flagged the independent ferry schedule for deletion. Connect a program to the registry, resolve its six security layers and restore the public record while keeping the pilots’ identities private.
 
 ## Play
 
 Open **index.html** in a modern desktop or mobile browser. Keep it alongside **game.js**, **styles.css**, and the **art** directory. This checkout includes the compiled game and its artwork. The game runs offline and saves runs and unlocks in this browser. The hosted game and a local file have separate browser saves.
 
-Choose a runner, fit the offered equipment, and select a route. Each cycle, draw five and queue up to three execution slots. Click a hand card, then its highlighted target. Overload opens a fourth slot at a Strain cost. The forecast shows the result before you commit. Clear the gate or disable every Daemon to leave a node.
+Choose a runner, fit the offered equipment, and select a partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. The forecast shows the result before you commit. Clear the gate or disable every Daemon to resolve a layer.
 
-Card exchanges offer one class signature and two shared cards. Install one or replace a card. At patch benches before nodes 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each bench also sells an extra patch for 6 e-cash. Hardware is available at both stops. Drivers run immediately and carry their remaining Runtime across nodes. Confirmed pings, partial Trace and Strain persist throughout the run.
+Routine libraries offer one class signature and two shared cards. Install one or replace a card. At patch compilers before layers 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each compiler also sells an extra patch for 6 e-cash. Hardware is available from both services. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
 
-The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies one numbered position and has one cable. Overload can connect four one-slot programs simultaneously.
+The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies a double-height strip with one execution number, a thicker cable and larger plugs. Overload can connect four one-slot programs simultaneously.
 
 To move a program, drag its strip up or down, or drag the numbered header in your hand onto another queued card or strip. Use any arrow key on a focused grip to move a program one place. Escape cancels a drag. Targets stay with their programs, and the forecast recalculates after you drop. A pulse follows each cable as its program executes. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the sound switch in the toolbar.
 
@@ -27,7 +27,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Keep targeting reporters while opening the gate. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
-The roster contains 63 cards and 16 Daemon types. Each six-node run visits a selection of 15 locations, with five between-node encounters drawn without replacement from 13 events. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies.
+The roster contains 63 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies.
 
 ## Publish on GitHub Pages
 
@@ -55,7 +55,7 @@ npm run preview
 
 The build refreshes the playable `game.js` in the project root and produces a deployable `dist/`. The server and Node.js are development tools. Players only need a browser.
 
-The optional browser regression test is `node tools/patch-bay.browser.mjs`. It uses Playwright and Chromium to test the compiled game in an isolated profile. Set `PLAYWRIGHT_MODULE` to the path of an existing Playwright module and `BROWSER_PATH` to a Chromium-based browser if needed. It checks both cable endpoints against their sockets at eight widths, reorders duplicate and mixed programs, tests touch and keyboard control, and compares the animated four-card result with the forecast.
+The optional browser regression tests are `node tools/patch-bay.browser.mjs` and `node tools/mesh.browser.mjs`. They use Playwright and Chromium to test the compiled game in an isolated profile. Set `PLAYWRIGHT_MODULE` to the path of an existing Playwright module and `BROWSER_PATH` to a Chromium-based browser if needed. The patch panel test checks both cable endpoints against their sockets at eight widths, reorders duplicate and mixed programs, tests touch and keyboard control, and compares the animated four-card result with the forecast. The Mesh test checks layer backgrounds, saved interrupts, reduced motion and playback of all sound variants.
 
 ## Tune the game
 
@@ -63,7 +63,7 @@ The optional browser regression test is `node tools/patch-bay.browser.mjs`. It u
 | --- | --- |
 | `src/content.ts` | Runner decks and limits, card text and values, exclusivity, Daemon descriptions |
 | `src/engine.ts` | Card effects, turn order, enemy actions, Trace, Strain, rewards, shops, and deck edits |
-| `src/missions.ts` | Branches, enemy lineups, route rewards, and street encounters |
+| `src/missions.ts` | Security layers, partitions, Daemon lineups, rewards and service interrupts |
 | `src/gear.ts` | Starting kits, hardware, registry milestones, skins, and security levels |
 | `src/progression.ts` | Profile unlocks, recent runs, and individual runner ranks |
 | `src/ui.ts` and `styles.css` | Card targeting, forecasts, combat board, dossiers, and responsive presentation |
@@ -92,5 +92,5 @@ For a strategy comparison, pass `--tactic purge-only` to exclude direct gate tar
 
 ## Artwork and audio
 
-The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) list the original Kenney CC0 clips and the edits used here. Assets ship with the game for offline play.
+The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the five CC0 recordings behind 17 short cues and variants. Use **Help → Sound check** to audition cues and save an effects level. With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
 

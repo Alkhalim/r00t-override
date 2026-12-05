@@ -303,15 +303,21 @@ export async function playBattle(
       const tookHit = state.foes.some(
         (f) => f.hp < (before.foes.find((x) => x.uid === f.uid)?.hp ?? f.hp),
       );
-      if (state.strain > before.strain) cue("strain");
+      if (state.pings > before.pings) cue("ping");
+      else if (state.strain > before.strain) cue("strain");
       else if (
         state.trace + state.pings * runnerLimits(g.runner).trace >
         before.trace + before.pings * runnerLimits(g.runner).trace
       )
         cue("report");
+      else if (
+        state.drivers.some((d) => !before.drivers.some((p) => p.uid === d.uid))
+      )
+        cue("install");
       else if (tookHit) cue("impact");
       else if (state.gate !== before.gate) cue("gate");
-      else if (e.kind === "enemy") cue("report");
+      else if (state.buffer !== before.buffer || state.mask !== before.mask)
+        cue("shield");
       await wait(620);
       source?.classList.remove("fx-source");
       if (e.kind === "card") {

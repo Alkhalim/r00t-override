@@ -1,9 +1,9 @@
 const definitions = {
   Jam: "Skip one Daemon action. The first time you open half the gate, the first available Daemon is jammed for this cycle.",
   Archive:
-    "Clear this node by the end of cycle 3 to choose a free patch from up to three cards.",
+    "Clear this layer by the end of cycle 3 to choose a free patch from up to three cards.",
   Reinforced:
-    "This node adds 1 to standard Daemon hits and reports. The intent shows the increased value.",
+    "This layer adds 1 to standard Daemon hits and reports. The intent shows the increased value.",
   Scan: "The Surveyor reports 1 Trace, or 3 if you use at least three slots. Mask absorbs the report.",
   Mend: "The Spooler restores Integrity to its most damaged ally. When alone it gains Buffer.",
   Drain:
@@ -11,17 +11,19 @@ const definitions = {
   Siphon: "A Leech repairs itself for each point of Strain it deals.",
   Reflect: "Mirror deals a hit based on the number of cards in your queue.",
   Replicate:
-    "Adds a Fork if the node has fewer than three online Daemons. The new Fork acts next cycle.",
+    "Adds a Fork if the layer has fewer than three online Daemons. The new Fork acts next cycle.",
   Mask: "Each point blocks 1 Trace from a Daemon report. Unused Mask expires after this cycle.",
   Buffer:
     "Each point absorbs 1 damage from a direct hit. Your unused Buffer expires after this cycle.",
+  Feedback:
+    "Incoming damage through the neural link. Each point beyond your Buffer adds 1 Strain.",
   Daemon:
-    "A security program defending this node. It takes one action per cycle while online. At zero Integrity it goes offline.",
-  ICE: "The security around a Mesh node. Its Daemons and gate stand between you and the next node.",
+    "A security program defending this layer. It takes one action per cycle while online. At zero Integrity it goes offline.",
+  ICE: "The security around a Mesh layer. Its Daemons and gate stand between you and the next layer.",
   Subroutine:
     "A Daemon’s queued action. The board shows what each surviving Daemon will do after your queue resolves.",
   Driver:
-    "Install this card to keep its effect active across cycles and nodes. At zero Runtime it is spent for the run.",
+    "Install this card to keep its effect active across cycles and layers. At zero Runtime it is spent for the run.",
   Runtime:
     "Cycles remaining on an installed Driver. Installation counts as its first cycle. Each cycle end spends 1 Runtime.",
   Command:
@@ -30,13 +32,13 @@ const definitions = {
     "Requires a Command in the preceding queue position. Without one it spends its slots and does nothing.",
   Integrity:
     "A Daemon’s remaining health. Direct hits and Corruption reduce it. At zero the Daemon stops acting.",
-  Lock: "One unit of the exit gate. Open all locks to advance immediately, even with Daemons online. Taking every Daemon offline also clears the node.",
+  Lock: "One unit of the exit gate. Open all locks to advance immediately, even with Daemons online. Taking every Daemon offline also clears the layer.",
   Interlock:
     "A Warden holds the final lock and a Black Pylon holds two. Reduce it to half Integrity or lower to release its locks.",
   Overload:
     "Arms a fourth queue slot. You pay the displayed Strain only when executing a queue using all four slots.",
   Strain:
-    "Physical stress on your runner. Reaching your limit ends the run. It carries between nodes.",
+    "Physical stress on your runner. Reaching your limit ends the run. It carries between layers.",
   Trace:
     "Progress toward locating your runner. Filling the bar confirms a ping. Excess Trace carries over.",
   Ping: "One confirmed fix on your position. The third ping ends the run. Some encounters let you remove one.",
@@ -102,7 +104,7 @@ function hide() {
   tip.hidden = true;
 }
 export function setRunnerTerms(limits: { strain: number; trace: number }) {
-  definitions.Strain = `At ${limits.strain} Strain, your neural link fails and the run ends. Strain carries between nodes.`;
+  definitions.Strain = `At ${limits.strain} Strain, your neural link fails and the run ends. Strain carries between layers.`;
   definitions.Trace = `Every ${limits.trace} Trace confirms a ping. Excess Trace carries over. The third ping ends the run.`;
 }
 export function decorateTerms(root: HTMLElement) {

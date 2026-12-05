@@ -17,24 +17,32 @@ export interface EventDef {
   choices: { title: string; detail: string; op: string }[];
 }
 
-// Each row is a depth. The runner visits one node per row.
+// Persisted partition and event IDs stay stable across display revisions.
+export const LAYERS = [
+  "Ingress",
+  "Identity",
+  "Memory",
+  "Replication",
+  "Consensus",
+  "Root",
+] as const;
 export const NODES: NodeDef[][] = [
   [
     {
       id: "bell-buoy",
-      name: "Bell Buoy",
-      place: "Lagoon entrance",
+      name: "Handshake Filter",
+      place: "Session admission",
       brief:
-        "The pilots agree to share the channel soundings. One condition: the unlisted landing stays off Meridian’s chart.",
+        "Your link resolves inside Meridian’s Neural Mesh. Behind the filter, a pending directive will erase the independent ferries from the transit registry.",
       gate: 6,
       foes: ["sentry"],
     },
     {
       id: "ticket-window",
-      name: "Ticket Window",
-      place: "Ferry office",
+      name: "Session Relay",
+      place: "Session admission",
       brief:
-        "A pilot slips you the tide sheet through a shutter. The next printed copy will carry Meridian’s stamp.",
+        "A service channel still broadcasts the independent ferry schedule. Its next update is marked for deletion.",
       gate: 6,
       foes: ["uplink"],
     },
@@ -42,29 +50,29 @@ export const NODES: NodeDef[][] = [
   [
     {
       id: "pump-gallery",
-      name: "Pump Gallery",
-      place: "Tidal sluice",
+      name: "Credential Stack",
+      place: "Operator permissions",
       brief:
-        "The water rises past a line of blue paint. The pump station has its own reading of the tide and a stubborn little guard.",
+        "The registry still recognizes the pilots. A new policy is about to revoke their credentials.",
       gate: 7,
       foes: ["bulwark", "sentry"],
       bonus: "bounty",
     },
     {
       id: "witness-buoy",
-      name: "Witness Buoy",
-      place: "East channel",
+      name: "Witness Index",
+      place: "Identity correlation",
       brief:
-        "A buoy has logged the ferry’s draft. Two lights blink on its mast: one for a sighting, one for a report.",
+        "Meridian has paired each schedule with a pilot’s private identifier. The index reports every lookup.",
       gate: 7,
       foes: ["spotter", "uplink"],
     },
     {
       id: "dispensary",
-      name: "Dispensary Float",
-      place: "Mobile clinic",
+      name: "Revocation Queue",
+      place: "Expired credentials",
       brief:
-        "A medic will cool your neural contacts if you bring the supply skiff onto her chart. A toll daemon still owns the berth.",
+        "The pilots’ credentials are waiting for deletion. One process keeps renewing its own entry.",
       gate: 7,
       foes: ["leech", "sentry"],
       bonus: "rest",
@@ -73,30 +81,30 @@ export const NODES: NodeDef[][] = [
   [
     {
       id: "drydock-spine",
-      name: "Drydock Spine",
-      place: "Old repair berth",
+      name: "Pulse Cache",
+      place: "Volatile records",
       brief:
-        "Under a welding blanket, an old yard console still carries a working copy of the channel plan. Its load meter is climbing.",
+        "A cached copy of the schedule is still valid. Feedback builds each time the cache refreshes.",
       gate: 9,
       foes: ["coil", "leech", "sentry"],
       bonus: "bounty",
     },
     {
       id: "carbon-archive",
-      name: "Carbon Archive",
-      place: "Harbour records",
+      name: "Delta Journal",
+      place: "Revision history",
       brief:
-        "A clerk kept both versions of the survey. Her marginal notes are in the archive drawer with the closing timer.",
+        "Two versions differ by a single field. Meridian has replaced “independent” with “inactive.”",
       gate: 9,
       foes: ["ledger", "warden", "fork"],
       hazard: "shutter",
     },
     {
       id: "net-loft",
-      name: "Net Loft",
-      place: "Salt warehouse",
+      name: "Heap Monitor",
+      place: "Runtime inspection",
       brief:
-        "The net menders rent their roof to a Meridian antenna. Rent is four months overdue. They have a spare key to the service hatch.",
+        "A copy of the original record survives in working memory. The monitor measures the size of your execution queue.",
       gate: 9,
       foes: ["reaper", "surveyor"],
     },
@@ -104,29 +112,29 @@ export const NODES: NodeDef[][] = [
   [
     {
       id: "lantern-chain",
-      name: "Lantern Chain",
-      place: "Outer moorings",
+      name: "Echo Array",
+      place: "Replica propagation",
       brief:
-        "Each lantern repeats the last one’s bearing. A single icon in the pilot’s display becomes a chain stretching across the water.",
+        "Each mirror inherits the deletion flag. Fork processes spin up new copies.",
       gate: 10,
       foes: ["fork", "mirror"],
     },
     {
       id: "inspection-pier",
-      name: "Inspection Pier",
-      place: "Customs float",
+      name: "Broadcast Spine",
+      place: "Update propagation",
       brief:
-        "The ferry passes under an empty inspection booth. The booth sends Meridian a neat little report anyway.",
+        "The directive is queued for broadcast to every public terminal. A Beacon counts down to its report.",
       gate: 10,
       foes: ["beacon", "reaper", "uplink"],
       bonus: "bounty",
     },
     {
       id: "bonded-cargo",
-      name: "Bonded Cargo",
-      place: "Freight lighter",
+      name: "Replica Pool",
+      place: "Record recovery",
       brief:
-        "The pilot knows which crate holds the authentic sounding sheet. Its seal calls the harbour office every time the tide changes.",
+        "Maintenance keeps restoring the flagged version from its peers. The original is still in the archive.",
       gate: 10,
       foes: ["spooler", "ledger", "uplink"],
       hazard: "shutter",
@@ -135,30 +143,30 @@ export const NODES: NodeDef[][] = [
   [
     {
       id: "copy-room",
-      name: "Copy Room",
-      place: "Meridian chart office",
+      name: "Quorum Mirror",
+      place: "Version agreement",
       brief:
-        "Two versions of the route wait for a signature. The pilots’ copy ends at open water. The office copy adds a landing.",
+        "The validators agree on the schedule. They disagree on who has the right to publish it.",
       gate: 11,
       foes: ["mirror", "ledger", "warden"],
       hazard: "shutter",
     },
     {
       id: "breakwater-bus",
-      name: "Breakwater Bus",
-      place: "Pylon service quay",
+      name: "Policy Engine",
+      place: "Directive validation",
       brief:
-        "Someone has marked the dry rungs on the pylon ladder in yellow. The lowest mark is underwater now.",
+        "One rule suppresses every operator outside Meridian’s register. Its validator sends feedback through the link.",
       gate: 11,
       foes: ["bulwark", "coil", "reaper"],
       bonus: "rest",
     },
     {
       id: "dredger",
-      name: "Sunken Dredger",
-      place: "North approach",
+      name: "Signature Tree",
+      place: "Record attestation",
       brief:
-        "The wreck still reports its position twice a shift. A salvage crew will pay for a route wide enough to lift its bucket chain.",
+        "The pilots’ signatures remain valid beneath Meridian’s override. The last seal binds them to the deletion flag.",
       gate: 11,
       foes: ["warden", "medusa", "spotter"],
       bonus: "bounty",
@@ -168,246 +176,304 @@ export const NODES: NodeDef[][] = [
     {
       id: "black-pylon",
       name: "Black Pylon",
-      place: "Meridian root",
+      place: "Registry commit",
       brief:
-        "The courier is waiting for one blue stamp. Certify the open channel and leave the last few metres in the pilots’ hands.",
+        "The root process holds the final revision. Release its seals to publish the independent schedule with the pilots’ identifiers withheld.",
       gate: 11,
       foes: ["pylon", "spotter", "uplink"],
     },
   ],
 ];
 
-const leave = () => ({
-  title: "Keep moving",
-  detail: "Continue without a change.",
-  op: "leave",
-});
-
 export const EVENTS: EventDef[] = [
   {
     id: "locksmith",
-    name: "The Locksmith’s Bench",
-    place: "Dry dock",
-    body: "The locksmith can machine one of your connectors before the tide turns. She slides three compatible sockets onto the counter.",
+    name: "Patch Compiler",
+    place: "Build service",
+    body: "The compiler has one build window left. It can optimize an instruction already in memory.",
     choices: [
       {
-        title: "Machine one connector",
+        title: "Compile a patch",
         detail: "Choose one of three cards to patch for 3 e-cash.",
         op: "benchPatch",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "blackbox",
-    name: "Recovered Black Box",
-    place: "Sunken ferry",
-    body: "The recorder has one legible instruction. Keep the recovered code or sell the sealed box to the dockmaster.",
+    name: "Sealed Payload",
+    place: "Recovery cache",
+    body: "An abandoned session left a readable instruction inside a sealed payload. A broker has posted a bid.",
     choices: [
       {
-        title: "Read the recorder",
+        title: "Import the instruction",
         detail: "Install the recovered card shown below.",
         op: "recoverCard",
       },
-      { title: "Sell it unopened", detail: "Earn 4 e-cash.", op: "sellBox" },
-      leave(),
+      {
+        title: "Sell the payload",
+        detail: "Earn 4 e-cash.",
+        op: "sellBox",
+      },
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "diver",
-    name: "Diver on the Line",
-    place: "Maintenance lock",
-    body: "A diver is tracing the next gate by hand. She offers you a route through its first two pins if you cover her air bill.",
+    name: "Index Snapshot",
+    place: "Memory service",
+    body: "A snapshot exposes two expired seals in the next partition. The index charges per read.",
     choices: [
       {
-        title: "Buy the gate map",
-        detail: "Pay 3 e-cash. Begin the next node with 2 locks open.",
+        title: "Resolve the snapshot",
+        detail: "Pay 3 e-cash. Begin the next layer with 2 locks open.",
         op: "mapping",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "warm-cup",
-    name: "A Cup in Both Hands",
-    place: "Pilot station",
-    body: "The pilot takes one look at your hands and turns your cup so you can hold it by the rim. The cabin also has a window onto the channel ahead.",
+    name: "Idle Thread",
+    place: "Scheduler",
+    body: "A thread has gone quiet. Its idle cycles can cool your neural link or prefetch an instruction.",
     choices: [
-      { title: "Sit with the pilot", detail: "Recover 3 Strain.", op: "heal3" },
       {
-        title: "Take the tide chart",
-        detail: "Draw 1 extra card at the next node’s opening.",
+        title: "Cool the link",
+        detail: "Recover 3 Strain.",
+        op: "heal3",
+      },
+      {
+        title: "Prefetch",
+        detail: "Draw 1 extra card at the next layer’s opening.",
         op: "scout",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "odd-fare",
-    name: "The Fare Collector",
-    place: "Floating market",
-    body: "A broker has a piece of software meant for your rig. For payment she wants a confirmed position fix, with your name on it.",
+    name: "Metered Channel",
+    place: "Exchange protocol",
+    body: "A private feed offers a signature routine. The receipt includes a confirmed location sample. Its traffic metadata also has a buyer.",
     choices: [
       {
-        title: "Pay in coordinates",
+        title: "Accept the receipt",
         detail: "Gain 1 confirmed ping and a rare card for your class.",
         op: "rarePing",
       },
       {
-        title: "Sell a bearing",
+        title: "Sell the metadata",
         detail: "Gain 4 e-cash and 2 partial Trace.",
         op: "sellBearing",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "empty-chair",
-    name: "An Empty Chair",
-    place: "Shift office",
-    body: "A Meridian specialist left her chair spinning. Her console has one confirmed sighting open for review. The rig hums against your teeth.",
+    name: "Stale Witness",
+    place: "Correlation cache",
+    body: "A witness record persists after its source has expired. Breaking the association sends feedback through your link.",
     choices: [
       {
-        title: "Dispute a sighting",
+        title: "Invalidate the witness",
         detail: "Take 3 Strain to remove 1 confirmed ping.",
         op: "clearPing",
       },
       {
-        title: "Clear the rough notes",
+        title: "Flush partial samples",
         detail: "Remove up to 2 partial Trace.",
         op: "scrub",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "spare-lead",
-    name: "Spare Lead",
-    place: "Service launch",
-    body: "The mechanic offers you a plug from her charging board. One socket is regulated. The other has a handwritten warning.",
+    name: "Runtime Lease",
+    place: "Driver service",
+    body: "A suspended process releases its allocation. A recovery image of your last spent Driver is still addressable.",
     choices: [
       {
-        title: "Use the clean socket",
+        title: "Extend a lease",
         detail: "Add 2 Runtime to one installed Driver.",
         op: "runtime",
       },
       {
-        title: "Recharge a spent Driver",
+        title: "Restore from image",
         detail:
           "Pay 2 e-cash to return your most recently spent Driver to your deck.",
         op: "reboot",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "lost-property",
-    name: "Lost Property",
-    place: "Freight shed",
-    body: "A tariff inspector offers to take an instruction off your hands. He insists on writing a receipt for absolutely everything.",
+    name: "Orphan Block",
+    place: "Allocation table",
+    body: "An orphan block can absorb a discarded instruction. The allocator records the write, or pays you to reclaim the block in the next partition.",
     choices: [
       {
-        title: "Surrender a card",
+        title: "Discard an instruction",
         detail: "Choose a card to remove. Gain 2 partial Trace.",
         op: "cutTrace",
       },
       {
-        title: "Take a salvage voucher",
-        detail: "The next node pays 5 extra e-cash if you clear it.",
+        title: "Reserve reclamation",
+        detail: "The next layer pays 5 extra e-cash if you clear it.",
         op: "voucher",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "low-ceiling",
-    name: "Under the Arch",
-    place: "Stone bridge",
-    body: "For a moment the stone cuts off the pylon’s view. The runner on the tiller can hold the launch here, but the rig will strain to keep contact.",
+    name: "Compression Fault",
+    place: "Telemetry service",
+    body: "Two streams share one compressed block. You can discard position samples at a cost to your link, or let telemetry run while the link recovers.",
     choices: [
       {
-        title: "Stay in the shadow",
+        title: "Drop the samples",
         detail: "Take 2 Strain to remove up to 4 partial Trace.",
         op: "burnTrace",
       },
       {
-        title: "Catch your breath",
+        title: "Stabilize the link",
         detail: "Recover 2 Strain. Gain 2 partial Trace.",
         op: "heal2trace",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "spare-seat",
-    name: "The Relief Pilot",
-    place: "Lagoon crossing",
-    body: "A relief pilot boards with a dry jacket and a dead colleague’s credentials. He offers the jacket without asking who you are.",
+    name: "Unused Context",
+    place: "Session scheduler",
+    body: "A dormant session has spare capacity. Assign it to link recovery or use its empty profile as cover.",
     choices: [
-      { title: "Take the break", detail: "Recover 3 Strain.", op: "heal3" },
       {
-        title: "Borrow the credentials",
-        detail: "Begin the next node with 4 extra Mask.",
+        title: "Recover bandwidth",
+        detail: "Recover 3 Strain.",
+        op: "heal3",
+      },
+      {
+        title: "Borrow the profile",
+        detail: "Begin the next layer with 4 extra Mask.",
         op: "quiet",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "rain-test",
-    name: "Rain Test",
-    place: "Covered slipway",
-    body: "A woman repairing a roof has hung old Mesh boards under the leaks. Against all good sense, one of them is still ticking.",
+    name: "Parity Check",
+    place: "Diagnostic process",
+    body: "A diagnostic offers one clean allocation. Feed it to a running Driver or reserve it for incoming feedback.",
     choices: [
       {
-        title: "Salvage its clock",
+        title: "Extend Runtime",
         detail: "Add 2 Runtime to one installed Driver.",
         op: "runtime",
       },
       {
-        title: "Salvage its casing",
-        detail: "Begin the next node with 4 extra Buffer.",
+        title: "Seed Buffer",
+        detail: "Begin the next layer with 4 extra Buffer.",
         op: "buffer",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "small-print",
-    name: "The Small Print",
-    place: "Meridian tender",
-    body: "A contractor is clearing old licences. He can strike one instruction from the ledger or pay you to carry a sealed manifest.",
+    name: "Retention Clause",
+    place: "Policy service",
+    body: "A broker pays for processing a bulky record. Its retention policy also permits one logged deletion from your program.",
     choices: [
       {
-        title: "Carry the manifest",
-        detail: "Earn 6 e-cash. Take 2 Strain hauling the signal.",
+        title: "Process the record",
+        detail: "Earn 6 e-cash. Take 2 Strain from feedback.",
         op: "manifest",
       },
       {
-        title: "Return a license",
+        title: "Log a deletion",
         detail: "Choose a card to remove. Gain 2 partial Trace.",
         op: "cutTrace",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
   {
     id: "window-light",
-    name: "Light in the Window",
-    place: "Waterfront dispensary",
-    body: "The dispensary light is visible from the pylon. Inside, a nurse has set out clean contacts, pain relief, and a patched extension lead.",
+    name: "Recovery Window",
+    place: "Link monitor",
+    body: "The public recovery channel samples your position. A metered private channel keeps telemetry closed.",
     choices: [
       {
-        title: "Let her tend the burns",
+        title: "Use public recovery",
         detail: "Recover 2 Strain. Gain 2 partial Trace.",
         op: "heal2trace",
       },
       {
-        title: "Buy a quiet treatment",
+        title: "Use private recovery",
         detail: "Pay 4 e-cash to recover 4 Strain.",
         op: "clinic",
       },
-      leave(),
+      {
+        title: "Close channel",
+        detail: "Continue without a change.",
+        op: "leave",
+      },
     ],
   },
 ];

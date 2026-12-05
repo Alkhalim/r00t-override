@@ -594,7 +594,7 @@ export function intentText(m: Move) {
     case "ground":
       return "Drain " + m.n + " Mask";
     case "hit":
-      return "Hit " + m.n + (m.times ? " × " + m.times : "");
+      return "Feedback " + m.n + (m.times ? " × " + m.times : "");
     case "trace":
       return "Report +" + m.n;
     case "tag":
@@ -604,7 +604,7 @@ export function intentText(m: Move) {
     case "amp":
       return "Amplify +" + m.n;
     case "drain":
-      return "Drain 1 / Hit " + (m.times || 2);
+      return "Drain 1 / Feedback " + (m.times || 2);
     case "spawn":
       return "Replicate";
     case "repair":
@@ -709,7 +709,14 @@ export function overloadCost(g: Game) {
     ? 1
     : 2;
 }
-export function enqueue(g: Game, uid: number, target: string | number) {
+export function enqueue(
+  g: Game,
+  uid: number,
+  target: string | number,
+  index = g.queue.length,
+) {
+  if (!Number.isInteger(index) || index < 0 || index > g.queue.length)
+    return false;
   if (
     g.phase !== "fight" ||
     !g.hand.includes(uid) ||
@@ -722,7 +729,7 @@ export function enqueue(g: Game, uid: number, target: string | number) {
     !(validTargets(g, c) as (string | number)[]).includes(target)
   )
     return false;
-  g.queue.push({ uid, target });
+  g.queue.splice(index, 0, { uid, target });
   return true;
 }
 export function reorderQueue(g: Game, from: number, to: number) {
@@ -1142,7 +1149,7 @@ export function execute(
     g.phase = g.depth === NODES.length - 1 ? "won" : "clear";
     g.ending =
       g.phase === "won"
-        ? "The open channel is certified. The ferry landing stays off Meridian’s chart."
+        ? "Registry committed. The independent ferry schedule is public again. The pilots’ identifiers stay private."
         : "";
     log(
       g,
