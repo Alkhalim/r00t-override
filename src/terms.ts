@@ -114,7 +114,7 @@ export function decorateTerms(root: HTMLElement) {
     if (
       n.parentElement &&
       !n.parentElement.closest(
-        "svg,.term,nav,.brand,.qslot,footer,.mast,.toast,.tiny,script",
+        "svg,.term,nav,.brand,.qgrip strong,footer,.mast,.toast,.tiny,script",
       ) &&
       n.textContent?.match(pattern)
     )
@@ -148,6 +148,7 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
       name = document.createElement("strong"),
       body = document.createElement("p");
     name.textContent = k;
+    name.dataset.kind = k;
     body.textContent = definitions[k];
     row.append(name, body);
     return row;

@@ -1,3 +1,4 @@
+import { mountPatchBay } from "./patch-bay.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
 import { decorateTerms, setRunnerTerms } from "./terms.ts";
 import { cue, soundOn, toggleSound } from "./audio.ts";
@@ -27,6 +28,7 @@ import {
   intentText,
   validTargets,
   usedSlots,
+  slotCapacity,
   overloadCost,
   enqueue,
   preview,
@@ -160,8 +162,10 @@ function tell(s: string) {
 }
 const sprite = (group: string, id: string, cls = "") =>
   `<img alt="" draggable="false" class="sprite ${cls}" src="./art/${group}/${id}.webp">`;
-const logo = () =>
-  sprite("gear", "floppy", "brand-mark") + "<span>R00T OVERRIDE</span>";
+const logo = () => "<span>R00T OVERRIDE</span>";
+const pad = (n: number) => String(n).padStart(2, "0");
+const typeLabel = (d: CardDef) =>
+  '<span class="type-label" data-kind="' + d.kind + '">' + d.kind + "</span>";
 const btn = (
   a: string,
   label: string,
@@ -198,7 +202,7 @@ function header() {
       btn("rigview", "Rig", "navbtn") +
       btn("log", "Log", "navbtn")
     : btn("registry", "Unlocks", "navbtn");
-  return `<header class="topbar"><div class="topinner">${btn("hangar", logo(), "brand", "", false, "Runner directory")}<span class="location">${titleContext()}</span>${cycle}</div><nav aria-label="Game tools">${actions}${btn("help", "Help", "navbtn")}<button type="button" class="navbtn audio-control" data-a="audio" aria-label="Sound effects" aria-pressed="${soundOn()}">${soundOn() ? "Sound on" : "Sound off"}</button></nav></header>`;
+  return `<header class="topbar"><div class="topinner">${btn("hangar", logo(), "brand", "", false, "Runner directory")}<span class="location">${titleContext()}</span>${cycle}<nav aria-label="Game tools">${actions}${btn("help", "Help", "navbtn")}<button type="button" class="navbtn audio-control" data-a="audio" aria-label="Sound effects" aria-pressed="${soundOn()}">${soundOn() ? "Sound on" : "Sound off"}</button></nav></div></header>`;
 }
 function intro() {
   const r = RUNNERS[runner],
@@ -280,6 +284,7 @@ function artCard(
   opt: {
     uid?: number;
     up?: boolean;
+    order?: number;
     queued?: boolean;
     selected?: boolean;
     act?: string;
@@ -291,7 +296,7 @@ function artCard(
   const text = cardInfo(c, upgraded);
   const cost = c.cost + " slot" + (c.cost > 1 ? "s" : "");
   const state = opt.queued
-    ? "Queued"
+    ? "Position " + pad(opt.order!)
     : opt.selected
       ? "Selected"
       : c.time
@@ -299,11 +304,11 @@ function artCard(
         : opt.act === "offer" && EXCLUSIVE[c.id]
           ? RUNNERS[EXCLUSIVE[c.id]].name
           : "";
-  return `<button type="button" class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
-    <div class="window-title"><strong>${c.name}${upgraded ? "+" : ""}</strong><em title="${cost}">${c.cost}</em></div>
+  return `<button type="button" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
+    <div class="window-title"><strong>${c.name}${upgraded ? "+" : ""}</strong>${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
     <div class="card-art">${sprite("cards", c.id)}</div>
     <div class="card-copy"><p>${text}</p></div>
-    <div class="card-foot"><span>${c.kind}</span><span>${state}</span></div>
+    <div class="card-foot">${typeLabel(c)}<small>${cost}</small></div>${c.time ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>` : opt.act === "offer" && EXCLUSIVE[c.id] ? `<small class="card-flag">${state}</small>` : ""}
   </button>`;
 }
 function daemonArt(id: string) {
@@ -363,7 +368,7 @@ function previewLine(p: Game) {
   return out.join(" <i>·</i> ") || "Vitals stable";
 }
 function resident(d: Game["drivers"][number]) {
-  return `<button class="resident" data-resident="${d.uid}" data-a="rigview">${sprite("cards", d.id)}<b>${CARDS[d.id].name}</b><span>${d.time} Runtime</span></button>`;
+  return `<button class="resident" data-kind="Driver" data-resident="${d.uid}" data-a="rigview">${sprite("cards", d.id)}<b>${CARDS[d.id].name}</b><span>${d.time} Runtime</span></button>`;
 }
 function fight() {
   const x = g!,
@@ -398,14 +403,20 @@ function fight() {
               : isOperator
                 ? "Chain"
                 : "Rig";
-      return `<div class="qslot filled cost${d.cost} ${isOperator && !valid ? "broken" : ""}" data-index="${i}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}. Drag or use left and right arrow keys." title="Drag to reorder · ← →">${sprite("cards", c.id)}</button><div class="qname"><b>${d.name}${c.up ? "+" : ""}</b><small>${dest}</small></div><div class="qcon">${btn("pop", "×", "tiny", i, false, "Remove " + d.name)}</div></div>`;
+      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""}" data-kind="${d.kind}" data-index="${i}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}. Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", i, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
     })
     .join("");
-  const capacity = x.over ? 4 : 3;
+  const capacity = slotCapacity(x),
+    spare = Math.max(0, capacity - usedSlots(x));
   const empties = Array.from(
-    { length: Math.max(0, capacity - usedSlots(x)) },
-    () => '<div class="qslot empty" aria-label="Empty slot"></div>',
+    { length: spare },
+    (_, i) =>
+      `<div class="qslot empty" aria-label="Empty slot"><b class="order-badge">${pad(x.queue.length + i + 1)}</b>—<i class="jack" aria-hidden="true"></i></div>`,
   ).join("");
+  const receivers = Array.from({ length: x.queue.length + spare }, (_, i) => {
+    const q = x.queue[i];
+    return `<div class="in-row" ${q ? `data-input="${q.uid}" data-kind="${CARDS[card(x, q.uid).id].kind}"` : ""}><i class="jack"></i></div>`;
+  }).join("");
   const dlist = x.drivers.map((d) => resident(d)).join("");
   const guard = alive(x).find((f) => interlock(f) > 0);
   const alert = guard
@@ -426,7 +437,7 @@ function fight() {
   const previewText = active
     ? `<div class="picking" role="status"><b>${CARDS[active.id].name}</b> · Choose a target. ${btn("cancelTarget", "Cancel", "linkbtn")}</div>`
     : `<span class="forecast-label">${x.queue.length ? "Forecast" : "On pass"}</span><span>${previewLine(forecast)}</span>`;
-  return `<section class="opponents">${status(true)}
+  return `<section class="opponents" data-count="${alive(x).length}">${status(true)}
     <div class="foes">${alive(x)
       .map((f) => enemy(f, forecast))
       .join("")}</div>
@@ -437,13 +448,18 @@ function fight() {
     </button>
   </section>
   <div class="rig-readout">${dlist}</div>
-  <section class="console"><div class="queue-line"><h2>Queue <small>${usedSlots(x)}/${capacity}</small></h2>
-    <div class="queuegrid ${x.over ? "four" : ""}">${slots}${empties}</div>
-    ${btn("execute", x.queue.length ? "Execute" : "Pass cycle", "primary execute")}${btn("skipfx", "Skip", "primary skipfx")}
-  </div><div class="queue-tools"><div class="commit">${previewText}</div><div class="fx-caption" role="status"></div>
-    ${btn("over", (x.over ? "Armed" : "Overload +1") + " · " + overloadCost(x) + " Strain", "btn overload " + (x.over ? "armed" : ""), "", false, "Pay only when executing a fourth slot.")}
-    ${btn("pace", paceLabel(), "navbtn pace", "", false, "Change playback speed")}
-  </div></section>
+  <section class="console" aria-label="Patch queue">
+    <div class="queue-label"><h2>Queue</h2><b aria-label="${usedSlots(x)} of ${capacity} slots used">${usedSlots(x)}/${capacity}</b></div>
+    <div class="patch-rack"><div class="queuegrid">${slots}${empties}</div>
+      <svg class="patch-cables" aria-hidden="true"></svg>
+      <div class="receiver"><div class="inputs" aria-hidden="true">${receivers}</div>
+      ${btn("execute", x.queue.length ? "Execute" : "Pass", "primary execute")}${btn("skipfx", "Skip", "primary skipfx")}</div>
+    </div>
+    <div class="queue-side"><div class="commit">${previewText}</div><div class="fx-caption" role="status"></div><div class="utilities">
+      ${btn("over", (x.over ? "Armed" : "Overload") + " · " + overloadCost(x) + " Strain", "btn overload " + (x.over ? "armed" : ""), "", false, "Add a fourth slot. Pay only when using it.")}
+      ${btn("pace", paceLabel(), "navbtn pace", "", false, "Change playback speed")}
+    </div></div>
+  </section>
   <div class="hand-title"><h2>Hand</h2><small>${notes.join(" · ") || (x.cycle === 1 && x.depth === 0 ? "Open all locks or disable every Daemon." : "")}</small>${btn("deck", "Draw " + x.draw.length + " · Discard " + x.discard.length, "textbtn")}</div>
  <div class="hand">${x.hand
    .map((uid) => {
@@ -454,9 +470,10 @@ function fight() {
        uid,
        up: c.up,
        queued,
+       order: x.queue.findIndex((q) => q.uid === uid) + 1,
        selected: uid === selected,
        act: "hand",
-       disabled: !queued && usedSlots(x) + d.cost > (x.over ? 4 : 3),
+       disabled: !queued && usedSlots(x) + d.cost > slotCapacity(x),
      });
    })
    .join("")}</div>`;
@@ -476,7 +493,7 @@ function eventScreen() {
   return `<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body">${sprite("events", e.id)}<div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
     .map((c) => {
       const why = eventReason(x, c.op);
-      return `<button class="event-choice ${c.op === "leave" ? "leave" : ""}" data-a="event" data-v="${c.op}" ${why ? "disabled" : ""}><span class="choice-symbol">${c.op === "leave" ? "↳" : c.op === "rarePing" ? "◇" : c.op === "clearPing" ? "⌁" : "+"}</span><div><strong>${c.title}</strong><p>${c.detail}</p>${c.op === "rarePing" ? `<p class="rare-offer"><b>${rareOffer(x).name}</b> · ${rareOffer(x).text}</p>` : ""}${c.op === "recoverCard" ? `<p class="rare-offer"><b>${recoveredCard(x).name}</b> · ${recoveredCard(x).text}</p>` : ""}${why ? `<small>${why}</small>` : ""}</div></button>`;
+      return `<button class="event-choice ${c.op === "leave" ? "leave" : ""}" data-a="event" data-v="${c.op}" ${why ? "disabled" : ""}><span class="choice-symbol">${c.op === "leave" ? "↳" : c.op === "rarePing" ? "◇" : c.op === "clearPing" ? "⌁" : "+"}</span><div><strong>${c.title}</strong><p>${c.detail}</p>${c.op === "rarePing" ? `<p class="rare-offer">${typeLabel(rareOffer(x))} <b>${rareOffer(x).name}</b> · ${rareOffer(x).text}</p>` : ""}${c.op === "recoverCard" ? `<p class="rare-offer">${typeLabel(recoveredCard(x))} <b>${recoveredCard(x).name}</b> · ${recoveredCard(x).text}</p>` : ""}${why ? `<small>${why}</small>` : ""}</div></button>`;
     })
     .join("")}</div></div></div></div>`;
 }
@@ -485,7 +502,7 @@ function collectionRows(list: Card[], act = "") {
   return `<div class="listcards">${list
     .map((c) => {
       const d = CARDS[c.id];
-      return `<${act ? "button" : "div"} class="listcard ${d.mark}" ${act ? `data-a="${act}" data-v="${c.uid}"` : ""}>${sprite("cards", c.id)}<div><strong>${d.name}${c.up ? " +" : ""}</strong><p>${cardInfo(d, c.up)}</p></div><small>${d.cost} SL</small></${act ? "button" : "div"}>`;
+      return `<${act ? "button" : "div"} class="listcard ${d.mark}" ${act ? `data-a="${act}" data-v="${c.uid}"` : ""}>${sprite("cards", c.id)}<div><strong>${d.name}${c.up ? " +" : ""}</strong><p>${cardInfo(d, c.up)}</p></div><small>${typeLabel(d)} · ${d.cost} SL</small></${act ? "button" : "div"}>`;
     })
     .join("")}</div>`;
 }
@@ -498,7 +515,7 @@ function patchChoices(x: Game, action: string) {
   return `<p class="muted">Choose one of ${choices.length} from your deck.</p><div class="patch-choices">${choices
     .map((c) => {
       const d = CARDS[c.id];
-      return `<button class="patch-choice" data-a="${action}" data-v="${c.uid}"><div class="patch-name">${sprite("cards", d.id)}<strong>${d.name}</strong><small>${d.cost} SL</small></div><div class="comparison"><div><b>Before</b>${describe(d, false)}</div><div><b>After</b>${describe(d, true)}</div></div></button>`;
+      return `<button class="patch-choice" data-a="${action}" data-v="${c.uid}"><div class="patch-name">${sprite("cards", d.id)}<strong>${d.name}</strong><small>${typeLabel(d)} · ${d.cost} SL</small></div><div class="comparison"><div><b>Before</b>${describe(d, false)}</div><div><b>After</b>${describe(d, true)}</div></div></button>`;
     })
     .join("")}</div>`;
 }
@@ -526,7 +543,7 @@ function finish() {
   return `<div class="result-banner final ${won ? "victory" : "defeat"}">${sprite("events", won ? "ferry" : "alert")}<div><h1>${won ? "Root access granted" : x.pings >= 3 ? "Position triangulated" : "Neural link severed"}</h1><p>${escape(x.ending)}</p></div></div><div class="result-stats"><div><span>Runner</span><b>${RUNNERS[x.runner].name}</b></div><div><span>Nodes cleared</span><b>${won ? 6 : Math.max(0, x.path.length - 1)} / 6</b></div><div><span>Cycles</span><b>${x.turns}</b></div><div><span>Active play</span><b>${duration(x.activeMs)}</b></div><div><span>Earned</span><b>₠ ${x.earned}</b></div></div><p class="notice">${won && x.rank < 2 ? DIFFICULTIES[x.rank + 1].name + " is available for " + RUNNERS[x.runner].name + ". " : ""}Registry progress and skins are saved in this browser.</p><div class="actions">${btn("hangar", "Runner directory", "primary")}${btn("registry", "View unlocks", "btn")}${btn("deck", "Inspect final deck", "btn")}</div>`;
 }
 function glossary() {
-  return `<div class="manual"><section><h3>One job, six nodes</h3><p>Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per node. Clear the Black Pylon node to win.</p></section><section><h3>One cycle</h3><p>Draw five. Click a card and, if needed, a highlighted target. Fill up to three slots. Commands resolve left to right, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. Drag a queued card to reorder it. With a grip focused, use the left and right arrows. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between nodes. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next node. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Node pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some route contracts offer bonus pay or a clinic visit. Some cards and hardware earn more. Card exchanges offer one signature and two shared cards. Patch benches offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some street contacts remove cards. On reinforced routes, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
+  return `<div class="manual"><section><h3>One job, six nodes</h3><p>Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per node. Clear the Black Pylon node to win.</p></section><section><h3>One cycle</h3><p>Draw five. Click a card and, if needed, a highlighted target. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card takes one position and spends two slots. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between nodes. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next node. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Node pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some route contracts offer bonus pay or a clinic visit. Some cards and hardware earn more. Card exchanges offer one signature and two shared cards. Patch benches offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some street contacts remove cards. On reinforced routes, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
 }
 function recentRuns() {
   if (!profile.finished.length) return "";
@@ -738,12 +755,13 @@ function render() {
   app.innerHTML =
     header() +
     body +
-    `<footer><span class="os-id"><i></i>Dockside OS</span>${hangar ? '<span class="region">Venice Lagoon</span>' : pathbar()}${!hangar && g?.phase === "fight" ? resource("cash", "₠") : ""}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
+    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Venice Lagoon</span>' : pathbar()}${!hangar && g?.phase === "fight" ? resource("cash", "₠") : ""}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
     (flash || unlockFlash
       ? `<div class="toast" role="status">${escape(flash || unlockFlash)}${btn("dismiss", "×", "tiny", "", false, "Dismiss")}</div>`
       : "");
   setRunnerTerms(runnerLimits(hangar || !g ? runner : g.runner));
   decorateTerms(app);
+  mountPatchBay(app);
   renderModal();
 }
 function newRun() {
@@ -775,7 +793,7 @@ function pickHand(uid: number) {
     return;
   }
   const c = card(x, uid);
-  if (!c || usedSlots(x) + CARDS[c.id].cost > (x.over ? 4 : 3)) return;
+  if (!c || usedSlots(x) + CARDS[c.id].cost > slotCapacity(x)) return;
   const legal = validTargets(x, c);
   if (legal.length === 1) {
     enqueue(x, uid, legal[0]);

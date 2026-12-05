@@ -1,17 +1,22 @@
-Dockside OS artwork / R00T Override
+Night Shift × Patch Bay / production sprites
 
-Generated with built-in image generation, then packed as transparent WebP sprites. The directory uses class and role labels only. Working names here are part of the generation record.
+Built-in image generation based on approved study 11. The runner sheet also uses the previous directory portraits as identity references. The isolated padlock from sheet 1 served as the style reference for sheets 4, 7 and 8. Transparent sheets were segmented and packed into individual WebP files. The patch panel and cables are live controls drawn in HTML and SVG.
 
-Shared atlas prompt
-Sprite atlas for a bleak retro cyberpunk tactical card game. Severe late-1990s industrial noir PIXEL ART, a dockyard full of salvaged obsolete electronics, adult graphic novel sensibility. Draw dramatic angular readable silhouettes, jagged deliberate stepped clusters, strong faceted planes, small brushed-metal highlights, scratch pixels confined inside the objects. Low resolution 80-pixel sprite aesthetic, like densely hand-pixelled cyberpunk point-and-click inventory. Clearly illustrated, limited flat pixel shading. Palette dominated by charcoal, black rubber, oxidized gunmetal, warm steel, tarnished copper and bone. Every object has one bold coloured accent (hazard amber, red, verdigris cyan or ultraviolet), keep the remainder steel and charcoal. Described colours refer to the accent. Physical objects feel used, repaired, unsafe and heavy. Avoid cute, cartoon, chibi, toy, emoji, pastel, rounded plastic, googly eyes, faces on objects, glossy gradients, photorealism, painterly rendering. No labels, letters, numbers, border or background. TRANSPARENT negative space. No scenery or floor. Square sheet. Exact
+Prompt prefix 1
+Production sprite atlas for R00T OVERRIDE. Match the exact illustrated ART STYLE of reference image 1 (Night Shift × Patch Bay), NOT the screen itself. Mature European industrial cyberpunk in a hand-inked noir comic. Confident black brush outlines, deep ultramarine and indigo shadow masses, hard directional light from upper left, hot honey-gold rim along one side and warm amber brush highlights, a few scratches, thick expressive dark shapes. Other accent colors muted under the same lighting. Visually dramatic 3/4 angle. Legible individual silhouettes at small size. Detailed like the reference five illustrated cards, no cute toy styling, flat vector icons, pixel graphics or photorealism. TRANSPARENT background, isolated objects without cast shadows, light limited to objects themselves. No borders, UI, lettering, numerals or captions. Square sheet precisely divided into equal, evenly spaced cells with independent sprites, clear transparent gutters. Entire silhouette contained at center of own cell with ~12% empty margins ON EVERY SIDE including above. No touching, clipping or overlap. Exactly FOUR rows of FOUR objects. 4×4 square atlas of 16 isolated sprites. Cell order row by row, from upper left:
 
-Sheet 1
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
-1. A severe rectangular brass industrial padlock with a sheared silver shackle sticking up
-2. An insulated black contact probe terminating in three bare copper tines with a short orange arc
-3. A green vintage logic chip encircled by two stencilled amber loop arrows
-4. Two rugged cable junctions, their cracked black backs exposing copper and a teal status light
-5. A black pirate cassette sampler with two exposed reels, dented metal and one orange button
+Prompt prefix 2
+Make a TRUE TRANSPARENT PNG with 16 separate freely floating cut-out objects, matching this single padlock asset's hand inked noir illustration style and lighting. Arrange objects at equal intervals in four rows of four (4×4 square sheet). Absolutely NO grid lines, frames, borders, checker pattern, background of any sort, panels or shadows behind objects. Nothing exists between objects, only alpha zero. All objects completely separate including tips, with generous space around each. Each object is robust, highly readable hand drawn European industrial cyberpunk machinery, heavy dark navy ink, strong amber and gold edge lighting. No text. From upper left to lower right:
+
+Prompt prefix 3
+Production sprite atlas for R00T OVERRIDE. Match the exact illustrated ART STYLE of reference image 1 (Night Shift × Patch Bay), NOT the screen itself. Mature European industrial cyberpunk in a hand-inked noir comic. Confident black brush outlines, deep ultramarine and indigo shadow masses, hard directional light from upper left, hot honey-gold rim along one side and warm amber brush highlights, a few scratches, thick expressive dark shapes. Other accent colors muted under the same lighting. Visually dramatic 3/4 angle. Legible individual silhouettes at small size. Detailed like the reference five illustrated cards, no cute toy styling, flat vector icons, pixel graphics or photorealism. TRANSPARENT background, isolated objects without cast shadows, light limited to objects themselves. No borders, UI, lettering, numerals or captions. Square sheet precisely divided into equal, evenly spaced cells with independent sprites, clear transparent gutters. Entire silhouette contained at center of own cell with ~12% empty margins ON EVERY SIDE including above. No touching, clipping or overlap. TWO rows of TWO portraits, 2×2 array. Bust portraits facing RIGHT. Top of hair, helmet and antenna surrounded by clear AIR. Aligned shoulders and similar framing. Cell order row by row, from upper left:
+
+Sheet 1 / prefix 1
+1. Reproduce reference Crack illustration exactly, angled open steel padlock gold edge.
+2. Reproduce reference Jab illustration exactly, corded steel contact probe with amber light pointing down-left.
+3. Reproduce reference Repeat illustration exactly, angled chip with gold circular return arrows.
+4. Reproduce reference Splice illustration exactly, two matching round industrial cable couplers facing each other.
+5. Reproduce reference Loop Deck illustration exactly, weathered dark mixtape cassette.
 6. A blunt red hydraulic piston thrusting into a square contact
 7. A industrial cobalt blue shield with cyan inset
 8. A black angular wearable cranial visor with narrow cyan viewport
@@ -24,8 +29,7 @@ Sheet 1
 15. Three crooked yellow coins atop a magenta printing plate
 16. A coral ceramic chip with a single large black lightning-shaped fissure
 
-Sheet 2
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+Sheet 2 / prefix 1
 1. Two coral triangular pulses springing from a teal contact
 2. A hefty tungsten calibration weight on a blue electronic scale
 3. A cobalt safety harness with industrial yellow clasps
@@ -43,8 +47,7 @@ Sheet 2
 15. A industrial aqua water drop with a blue circuit inset
 16. Orange-handled scissors cutting a gold receipt
 
-Sheet 3
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+Sheet 3 / prefix 1
 1. A brass skeleton key in front of two violet offset echoes
 2. A blue forked signal splitter with two red pulses
 3. A partially dissolved chip in a green retort flask
@@ -62,8 +65,7 @@ Sheet 3
 15. A big rectangular coral electromagnetic block splitting a door seal
 16. Two brass balance pans holding a gold coin and a teal chip
 
-Sheet 4
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+Sheet 4 / prefix 2
 1. A gold signet ring encircling a violet microchip
 2. A round orange electronic drum pad with a joystick
 3. A small yellow antenna with twin blue waves
@@ -81,9 +83,8 @@ Sheet 4
 15. A square yellow radio carrying two branching red waves
 16. A closed heavy silver padlock with a black keyhole and yellow hazard tab
 
-Sheet 5
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
-1. A brutal asymmetrical floating patrol drone: heavy bevelled gunmetal wedge hull, horizontal narrow RED linear optical slit, copper vents, three short blade fins and hanging wires. No eye or head
+Sheet 5 / prefix 1
+1. Exact Sentry from reference 1 facing LEFT, spiked metal hull, red sensor slit, hanging cables.
 2. A tall surveying tripod drone with two gold antennae and a industrial blue optic
 3. An upright purple dish antenna drone with cyan bowl and gold receiver
 4. A squat walking purple hexagonal shield with heavy legs
@@ -100,15 +101,13 @@ Sheet 5
 15. A mantaray-shaped steel drone trailing three braided cables
 16. A heavy purple capsule with three glowing amber lenses
 
-Sheet 6
-2×2 grid of FOUR adult pixel portrait busts. Hard, expressive faces and anatomical adult proportions, narrow natural eyes, strong angular graphic shadows, no anime. Chest up facing right, fill each quadrant. Row by row from upper left:
-1. An exacting female corporate security director in her fifties, dark brown skin, stern jaw and fine lines, tight hair shaved on one side, thin gold optic fitted into temple, heavyweight black coat, brass collar pins
-2. A street radio operator in her late thirties, severe expression, dark uneven side-shaved hair, battered steel and copper over-ear headphones, a scar across a cheek and a weathered high-collared rust orange work jacket
-3. A tired male dock interdiction officer in his forties, broad East Asian face, salt-and-pepper stubble, black armoured field helmet with narrow cyan optic above one eye, slate ballistic collar
-4. A weathered South Asian female implant surgeon in her forties with cropped white hair, fine seams of a copper implant along her temple, deep violet insulated collar and an exposed bundle of interface leads
+Sheet 6 / prefix 3
+1. Corporate port auditor from Marseille, woman in her fifties with a black and silver bob, sharp aquiline face and discreet temple implant, tailored charcoal coat and brass pin. Preserve identity of image 2, redraw in ink.
+2. EXACT Underground runner in the reference image 1, asymmetrical dark hair and stubble-shaved side, weathered orange jacket and copper headset. Preserve the face, hair, settings, angle of view precisely.
+3. Spec ops interdiction officer from image 3, steel field helmet, broad face and dark beard stubble, ballistic collar, tired and focused.
+4. Biohacker from image 4, cropped white hair, copper temple implant, violet high collar, South Asian female surgeon with stern expression.
 
-Sheet 7
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+Sheet 7 / prefix 2
 1. A polished gold wax seal with a blue ribbon
 2. A bulky blue forearm console with a gold contact pin
 3. A paired purple neural patch on a silver collar
@@ -126,8 +125,7 @@ Sheet 7
 15. An open yellow program folder with blue tabs
 16. A cobalt blue floppy disk with a creamy white label
 
-Sheet 8
-4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+Sheet 8 / prefix 2
 1. A gold key gripped in a lilac bench vise
 2. A bright orange flight recorder with a blue grab handle
 3. A vintage brass diver’s helmet with a teal porthole
@@ -145,12 +143,8 @@ Sheet 8
 15. A hard-edged municipal ferry with a flat wheelhouse and yellow hull strip
 16. A cobalt terminal with an amber triangle on its screen
 
-Portrait prompts
+Surface textures
+Produce a texture sheet with FOUR edge-to-edge rectangular background panels in exact 2x2 quadrants. Landscape 3:2 sheet. These are BLANK ink and paper TEXTURES ONLY for layering behind illustrated subjects in the supplied noir card game. Do not depict any objects, persons, machines, panels, icons, numbers, text, cables or frames. No margins or dividers. Upper left quadrant: abstract comic combat background just like reference, midnight black-indigo with roughly brushed blue diagonal swathes and ONE strong ragged amber slash across the middle, from 41% across on bottom to 57% across on top, dark outside slash. Upper right quadrant: entire area deep indigo with broad dry black diagonal brush marks, like the plain ground seen behind each object on the illustrated cards, no amber slash. Bottom left quadrant: warm light ivory paper with subtle small flecks. Bottom right quadrant: subtle dark almost-black charcoal navy, fine brushed scuffs, dark metal printed texture of the patch panel, no objects. NO game elements, only four surface samples taking precisely a quarter of sheet each.
 
-Single isolated portrait sprite of Claire Vasseur, a fictional former port-security auditor from Marseille, France, now a corporate network runner in the Venetian lagoon. Severe late-1990s industrial noir PIXEL ART for an adult cyberpunk point-and-click game, low resolution 100-pixel portrait aesthetic. French woman around 50, light olive complexion, sharply defined angular face with lines by her eyes, short dark bob tucked behind one ear with a streak of silver, spare brass temple implant tracing above the cheekbone. Tailored charcoal high-collared transit-authority coat with a single gold service pin. Calm exacting stare to the right. Strong asymmetrical light across her face. Natural adult proportions and narrow eyes, serious and weathered. Sharp hard pixel clusters, solid angular shadow shapes, limited warm steel, olive, charcoal, tarnished brass and bone palette, tiny amber signal light. Graphic and distinctly illustrated. No realism, photography, anime, cartoon, cute style, caricature, gradients, soft shading, flags, labels, lettering, borders or scenery. Square canvas, head and shoulders to mid chest, whole head fully visible with margin above, facing three quarters toward right. TRANSPARENT background.
-
-Edit the reference portrait to finish its missing top edge, keeping this exact adult, same facial features, clothing, posture, profile direction, lighting, palette and hard-edged industrial noir pixel-art style. One single chest-up bust centred on a larger square transparent canvas. Complete the silhouette all the way around the top of the head with a generous clear transparent margin ABOVE the highest point (at least 14% of canvas height), and clear side margins. No elements touching top edge. Preserve all remaining head, neck and shoulder details. Natural head shape and adult proportions. No text, background, props, border or other changes. Specific repair: complete the whole crown of the swept black hair and the full aerial above the headset
-
-Edit the reference portrait to finish its missing top edge, keeping this exact adult, same facial features, clothing, posture, profile direction, lighting, palette and hard-edged industrial noir pixel-art style. One single chest-up bust centred on a larger square transparent canvas. Complete the silhouette all the way around the top of the head with a generous clear transparent margin ABOVE the highest point (at least 14% of canvas height), and clear side margins. No elements touching top edge. Preserve all remaining head, neck and shoulder details. Natural head shape and adult proportions. No text, background, props, border or other changes. Specific repair: reconstruct the rounded armoured crown of the helmet, with the full outline against empty space
-
-Edit the reference portrait to finish its missing top edge, keeping this exact adult, same facial features, clothing, posture, profile direction, lighting, palette and hard-edged industrial noir pixel-art style. One single chest-up bust centred on a larger square transparent canvas. Complete the silhouette all the way around the top of the head with a generous clear transparent margin ABOVE the highest point (at least 14% of canvas height), and clear side margins. No elements touching top edge. Preserve all remaining head, neck and shoulder details. Natural head shape and adult proportions. No text, background, props, border or other changes. Specific repair: complete the crown of the short jagged white hair with individual angular locks fully silhouetted
+Sentry
+Extract the Sentry drone from the upper right of this approved illustration as a single transparent sprite for the playable game. Preserve the actual drawing exactly as shown: wide, angular dorsal fins, aggressive long wedge-shaped prow facing left, glowing red slit, four warm vertical lights on the side, deep indigo scratched steel, rich amber rim, trailing dark leads going down toward the right. Thick and expressive hand inked graphic novel lighting. The overall silhouette is wider than tall, approximately 1.55 times as wide excluding the thin cables. Complete the original cropped tip of the top fin and the trailing cables. Entire drone contained in the canvas, no UI, no letters, no background, no brush marks outside the silhouette. Landscape, generous completely transparent margin.

@@ -10,7 +10,9 @@ Choose a runner, fit the offered equipment, and select a route. Each cycle, draw
 
 Card exchanges offer one class signature and two shared cards. Install one or replace a card. At patch benches before nodes 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each bench also sells an extra patch for 6 e-cash. Hardware is available at both stops. Drivers run immediately and carry their remaining Runtime across nodes. Confirmed pings, partial Trace and Strain persist throughout the run.
 
-Drag queued cards to reorder them or use the arrow keys on a focused grip. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the sound switch in the toolbar.
+The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies one numbered position and has one cable. Overload can connect four one-slot programs simultaneously.
+
+To move a program, drag its strip up or down, or drag the numbered header in your hand onto another queued card or strip. Use any arrow key on a focused grip to move a program one place. Escape cancels a drag. Targets stay with their programs, and the forecast recalculates after you drop. A pulse follows each cable as its program executes. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the sound switch in the toolbar.
 
 See **Help** for timing, statuses, and controls. **Unlocks** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
 
@@ -53,6 +55,8 @@ npm run preview
 
 The build refreshes the playable `game.js` in the project root and produces a deployable `dist/`. The server and Node.js are development tools. Players only need a browser.
 
+The optional browser regression test is `node tools/patch-bay.browser.mjs`. It uses Playwright and Chromium to test the compiled game in an isolated profile. Set `PLAYWRIGHT_MODULE` to the path of an existing Playwright module and `BROWSER_PATH` to a Chromium-based browser if needed. It checks both cable endpoints against their sockets at eight widths, reorders duplicate and mixed programs, tests touch and keyboard control, and compares the animated four-card result with the forecast.
+
 ## Tune the game
 
 | File | What it controls |
@@ -88,5 +92,5 @@ For a strategy comparison, pass `--tactic purge-only` to exclude direct gate tar
 
 ## Artwork and audio
 
-The [sprite generation briefs](art/briefs.txt) document the Dockside OS artwork. The interface includes [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) list the original Kenney CC0 clips and the edits used here. Assets ship with the game for offline play.
+The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) list the original Kenney CC0 clips and the edits used here. Assets ship with the game for offline play.
 

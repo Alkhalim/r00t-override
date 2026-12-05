@@ -1,3 +1,4 @@
+import { pulsePatch } from "./patch-bay.ts";
 import { FOES } from "./content.ts";
 import { execute, runnerLimits } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
@@ -179,7 +180,8 @@ export async function playBattle(
           : "";
       caption.textContent = sourceName ? sourceName + " · " + e.label : e.label;
       source?.classList.add("fx-source");
-      await wait(110);
+      if (e.kind === "card") pulsePatch(app, e.uid!, true, pace === 1);
+      await wait(e.kind === "card" ? 380 : 110);
       if (skip) break;
       const affected = new Set<Element>();
       const updates: (() => void)[] = [];
@@ -287,8 +289,11 @@ export async function playBattle(
           "status",
         );
       } else if (!affected.size && source) signal(source, e.label, "status");
+      const origin =
+        e.kind === "card" ? get('[data-input="' + e.uid + '"] .jack') : source;
       for (const el of affected) {
-        if (source && !source.contains(el)) connect(layer, source, el, hostile);
+        if (origin && !source?.contains(el))
+          connect(layer, origin, el, hostile);
       }
       await wait(250);
       if (skip) break;
@@ -309,7 +314,10 @@ export async function playBattle(
       else if (e.kind === "enemy") cue("report");
       await wait(620);
       source?.classList.remove("fx-source");
-      if (e.kind === "card") source?.classList.add("ran");
+      if (e.kind === "card") {
+        source?.classList.add("ran");
+        pulsePatch(app, e.uid!, false, pace === 1);
+      }
       for (const el of affected) el.classList.remove("fx-target");
       app.querySelectorAll(".fx-stack").forEach((el) => el.remove());
       layer.replaceChildren();

@@ -697,6 +697,9 @@ export function validTargets(g: Game, c: Card) {
   if (t === "hybrid") return ["gate", ...alive(g).map((f) => f.uid)];
   return [t === "gate" ? "gate" : "self"];
 }
+export function slotCapacity(g: Game) {
+  return g.over ? 4 : 3;
+}
 export function usedSlots(g: Game) {
   return g.queue.reduce((n, q) => n + CARDS[card(g, q.uid).id].cost, 0);
 }
@@ -715,7 +718,7 @@ export function enqueue(g: Game, uid: number, target: string | number) {
     return false;
   const c = card(g, uid);
   if (
-    usedSlots(g) + CARDS[c.id].cost > (g.over ? 4 : 3) ||
+    usedSlots(g) + CARDS[c.id].cost > slotCapacity(g) ||
     !(validTargets(g, c) as (string | number)[]).includes(target)
   )
     return false;

@@ -179,7 +179,7 @@ export const MILESTONES: Milestone[] = [
 ];
 
 export const SKINS: Record<string, { name: string; filter: string }> = {
-  stock: { name: "Dockside OS", filter: "none" },
+  stock: { name: "Night Shift", filter: "none" },
   phosphor: {
     name: "Longwave Green",
     filter: "hue-rotate(-48deg) saturate(.9)",
