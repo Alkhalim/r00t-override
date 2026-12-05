@@ -1,0 +1,1169 @@
+import { CARDS, RUNNERS, FOES, EXCLUSIVE, runtimeOf } from "./content.ts";
+import { GEAR, LOADOUTS } from "./gear.ts";
+import type { RunnerId, CardDef } from "./content.ts";
+import { EVENTS, NODES } from "./missions.ts";
+import type { NodeDef } from "./missions.ts";
+
+export const LIMITS = { strain: 11, trace: 6, pings: 3 };
+export type Card = { uid: number; id: string; up: boolean };
+export type Driver = { uid: number; id: string; up: boolean; time: number };
+export type Foe = {
+  uid: number;
+  id: string;
+  hp: number;
+  max: number;
+  buffer: number;
+  plate: number;
+  amp: number;
+  rot: number;
+  fault: number;
+  mute: number;
+  skip: boolean;
+  born: number;
+};
+export type Step = { uid: number; target: number | string };
+export type Move = { kind: string; n: number; times?: number };
+export type Phase =
+  | "loadout"
+  | "route"
+  | "fight"
+  | "clear"
+  | "event"
+  | "edit"
+  | "won"
+  | "lost";
+export interface Game {
+  version: number;
+  seed: number;
+  rng: number;
+  runner: RunnerId;
+  phase: Phase;
+  depth: number;
+  nodeId: string;
+  deck: Card[];
+  nextId: number;
+  draw: number[];
+  discard: number[];
+  hand: number[];
+  drivers: Driver[];
+  spent: number[];
+  strain: number;
+  trace: number;
+  pings: number;
+  tags: number;
+  buffer: number;
+  mask: number;
+  gate: number;
+  gateMax: number;
+  foes: Foe[];
+  cycle: number;
+  queue: Step[];
+  over: boolean;
+  flags: string[];
+  turns: number;
+  kills: number;
+  log: string[];
+  last: string[];
+  path: string[];
+  history: string[];
+  events: string[];
+  eventId: string;
+  offers: string[];
+  ending: string;
+  extraDraw: number;
+  archive: boolean;
+  lastArchive: boolean;
+  started: number;
+  activeMs: number;
+  freePatches: number;
+  rank: number;
+  cash: number;
+  earned: number;
+  lastPay: number;
+  overloads: number;
+  installs: number;
+  pingDeals: number;
+  archives: number;
+  nodeFlags: string[];
+  gear: string[];
+  fieldPool: string[];
+  kitOffers: string[];
+  shop: string[];
+  paidPatch: boolean;
+}
+export function random(g: Game) {
+  g.rng = (Math.imul(g.rng, 1664525) + 1013904223) >>> 0;
+  return g.rng / 4294967296;
+}
+export function shuffled<T>(g: Game, list: T[]): T[] {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random(g) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+export function card(g: Game, uid: number) {
+  return g.deck.find((c) => c.uid === uid)!;
+}
+export function foe(g: Game, uid: number | string) {
+  return g.foes.find((f) => f.uid === uid);
+}
+export function alive(g: Game) {
+  return g.foes.filter((f) => f.hp > 0);
+}
+export function node(g: Game): NodeDef {
+  return NODES[g.depth].find((n) => n.id === g.nodeId) || NODES[g.depth][0];
+}
+function once(g: Game, key: string) {
+  if (g.flags.includes(key)) return false;
+  g.flags.push(key);
+  return true;
+}
+function log(g: Game, s: string) {
+  g.log.push(s);
+  if (g.log.length > 90) g.log.shift();
+  g.last.push(s);
+}
+function newCard(g: Game, id: string) {
+  const c = { uid: g.nextId++, id, up: false };
+  g.deck.push(c);
+  return c;
+}
+export function createGame(runner: RunnerId, seed: number): Game {
+  const g: Game = {
+    version: 2,
+    activeMs: 0,
+    freePatches: 2,
+    rank: 0,
+    cash: 0,
+    earned: 0,
+    lastPay: 0,
+    overloads: 0,
+    installs: 0,
+    pingDeals: 0,
+    archives: 0,
+    nodeFlags: [],
+    gear: [...LOADOUTS[runner].fixed],
+    fieldPool: [
+      "filter",
+      "ceramic",
+      "credit",
+      "socket",
+      "coilpack",
+      "lockpick",
+    ],
+    kitOffers: [],
+    shop: [],
+    paidPatch: false,
+    runner,
+    seed: seed >>> 0,
+    rng: seed >>> 0,
+    phase: "route",
+    depth: 0,
+    nodeId: "",
+    deck: [],
+    nextId: 1,
+    draw: [],
+    discard: [],
+    hand: [],
+    drivers: [],
+    spent: [],
+    strain: 0,
+    trace: 0,
+    pings: 0,
+    tags: 0,
+    buffer: 0,
+    mask: 0,
+    gate: 0,
+    gateMax: 0,
+    foes: [],
+    cycle: 0,
+    queue: [],
+    over: false,
+    flags: [],
+    turns: 0,
+    kills: 0,
+    log: [],
+    last: [],
+    path: [],
+    history: [],
+    events: [],
+    eventId: "",
+    offers: [],
+    ending: "",
+    extraDraw: 0,
+    archive: false,
+    lastArchive: false,
+    started: Date.now(),
+  };
+  RUNNERS[runner].deck.forEach((id) => newCard(g, id));
+  g.events = shuffled(
+    g,
+    EVENTS.map((e) => e.id),
+  );
+  return g;
+}
+function makeFoe(g: Game, id: string, born = 0): Foe {
+  const hp = FOES[id].hp + g.rank;
+  return {
+    uid: g.nextId++,
+    id,
+    hp,
+    max: hp,
+    buffer: 0,
+    plate: id === "bulwark" ? 2 : 0,
+    amp: 0,
+    rot: 0,
+    fault: 0,
+    mute: 0,
+    skip: false,
+    born,
+  };
+}
+export function prepareRig(g: Game, rank: number, pool: string[]) {
+  if (g.phase !== "route" || g.path.length) return;
+  g.rank = Math.min(2, Math.max(0, rank));
+  g.fieldPool = [...pool];
+  g.kitOffers = shuffled(g, pool).slice(0, LOADOUTS[g.runner].offerCount);
+  g.phase = "loadout";
+}
+export function equipRig(g: Game, picks: string[]) {
+  const d = LOADOUTS[g.runner];
+  if (
+    g.phase !== "loadout" ||
+    new Set(picks).size !== d.picks ||
+    picks.length !== d.picks ||
+    picks.some((k) => !g.kitOffers.includes(k))
+  )
+    return false;
+  g.gear = [...d.fixed, ...picks];
+  g.phase = "route";
+  return true;
+}
+function nodeOnce(g: Game, id: string) {
+  if (g.nodeFlags.includes(id)) return false;
+  g.nodeFlags.push(id);
+  return true;
+}
+function has(g: Game, id: string) {
+  return g.gear.includes(id);
+}
+function pay(g: Game, n: number) {
+  g.cash += n;
+  g.earned += n;
+}
+export function buyHardware(g: Game, id: string) {
+  if (
+    g.phase !== "edit" ||
+    !g.shop.includes(id) ||
+    has(g, id) ||
+    g.cash < GEAR[id].price
+  )
+    return false;
+  g.cash -= GEAR[id].price;
+  g.gear.push(id);
+  g.history.push("Bought " + GEAR[id].name);
+  return true;
+}
+export const PATCH_PRICE = 6;
+export function buyPatch(g: Game, uid: number) {
+  if (
+    g.phase !== "edit" ||
+    g.paidPatch ||
+    g.cash < PATCH_PRICE ||
+    !patchable(g).some((c) => c.uid === uid)
+  )
+    return false;
+  card(g, uid).up = true;
+  g.cash -= PATCH_PRICE;
+  g.paidPatch = true;
+  g.history.push("Paid patch · " + CARDS[card(g, uid).id].name);
+  return true;
+}
+export function routeOptions(g: Game): NodeDef[] {
+  const pool = NODES[g.depth];
+  if (pool.length <= 2) return pool;
+  // One original main channel always remains. The other route varies by contract seed.
+  const mix =
+    (Math.imul(g.seed ^ (g.seed >>> 16), 2654435761) +
+      Math.imul(g.depth, 2246822519)) >>>
+    0;
+  const drop = (mix ^ (mix >>> 13)) >>> 0;
+  return pool.filter((_, i) => i !== drop % pool.length);
+}
+export function selectRoute(g: Game, id: string) {
+  if (g.phase !== "route" || !routeOptions(g).some((n) => n.id === id))
+    return false;
+  g.nodeId = id;
+  if (g.depth === 0) enterNode(g);
+  else {
+    g.offers = rewardPool(g);
+    g.shop = shuffled(
+      g,
+      g.fieldPool.filter((id) => !has(g, id)),
+    ).slice(0, 2);
+    g.paidPatch = false;
+    g.phase = "edit";
+  }
+  return true;
+}
+function rewardPool(g: Game) {
+  const all = Object.values(CARDS).filter(
+    (c) =>
+      c.tier === "field" && (!EXCLUSIVE[c.id] || EXCLUSIVE[c.id] === g.runner),
+  );
+  const pick = (a: CardDef[]) =>
+    shuffled(
+      g,
+      a.filter((c) => !g.deck.some((i) => i.id === c.id)),
+    )[0] || shuffled(g, a)[0];
+  const a = pick(all.filter((c) => EXCLUSIVE[c.id] === g.runner));
+  const b = pick(
+    all.filter((c) => !EXCLUSIVE[c.id] && c.group !== RUNNERS[g.runner].name),
+  );
+  const c = pick(all.filter((c) => !EXCLUSIVE[c.id] && c.id !== b?.id));
+  return [a, b, c].filter(Boolean).map((d) => d.id);
+}
+function enterNode(g: Game) {
+  const n = node(g);
+  g.phase = "fight";
+  g.path.push(n.id);
+  g.foes = n.foes.map((i) => makeFoe(g, i));
+  g.gate = g.gateMax = n.gate + (g.rank > 0 ? 1 : 0);
+  g.nodeFlags = [];
+  g.tags = 0;
+  g.cycle = 1;
+  g.queue = [];
+  g.over = false;
+  g.hand = [];
+  g.discard = [];
+  if (has(g, "lockpick")) open(g, 1);
+  g.draw = shuffled(
+    g,
+    g.deck
+      .filter(
+        (c) =>
+          !g.spent.includes(c.uid) && !g.drivers.some((d) => d.uid === c.uid),
+      )
+      .map((c) => c.uid),
+  );
+  g.archive = n.hazard === "shutter";
+  g.lastArchive = false;
+  g.last = [];
+  log(g, "Entered " + n.name + ".");
+  beginCycle(g);
+}
+function beginCycle(g: Game) {
+  g.flags = [];
+  g.queue = [];
+  g.over = false;
+  g.mask = Number(has(g, "diplomatic"));
+  g.buffer = Number(has(g, "breachrig"));
+  if (g.cycle === 1) {
+    if (has(g, "filter")) g.mask += 2;
+    if (has(g, "ceramic")) g.buffer += 3;
+    if (has(g, "biolink")) g.buffer++;
+    if (has(g, "reserve")) g.extraDraw++;
+  }
+  for (const d of g.drivers) driverStart(g, d);
+  const count = 5 + g.extraDraw;
+  g.extraDraw = 0;
+  while (g.hand.length < count) {
+    if (!g.draw.length) {
+      if (!g.discard.length) break;
+      g.draw = shuffled(g, g.discard);
+      g.discard = [];
+    }
+    g.hand.push(g.draw.pop()!);
+  }
+}
+function driverStart(g: Game, d: Driver) {
+  if (d.id === "quietoffice") g.mask += d.up ? 2 : 1;
+  if (d.id === "plate") g.buffer += 2;
+}
+function hasDriver(g: Game, id: string) {
+  return g.drivers.find((d) => d.id === id);
+}
+function driverCount(g: Game, id: string) {
+  return g.drivers.filter((d) => d.id === id).length;
+}
+function setLoss(g: Game, reason: string) {
+  g.phase = "lost";
+  g.ending = reason;
+  log(g, reason);
+}
+function addTrace(g: Game, n: number) {
+  if (n <= 0 || g.phase === "lost") return;
+  g.trace += n;
+  while (g.trace >= LIMITS.trace) {
+    g.trace -= LIMITS.trace;
+    g.pings++;
+    log(g, "Meridian confirmed position ping " + g.pings + "/3.");
+  }
+  if (g.pings >= 3) setLoss(g, "Meridian triangulated your position.");
+}
+function hurt(g: Game, n: number, shield = true) {
+  const blocked = shield ? Math.min(g.buffer, n) : 0;
+  g.buffer -= blocked;
+  g.strain = Math.min(LIMITS.strain, g.strain + n - blocked);
+  if (g.strain >= LIMITS.strain)
+    setLoss(g, "The rig exceeded your neural tolerance.");
+  return n - blocked;
+}
+function open(g: Game, n: number) {
+  const floor = alive(g).reduce(
+    (x, f) => Math.max(x, f.id === "pylon" ? 2 : f.id === "warden" ? 1 : 0),
+    0,
+  );
+  const old = g.gate;
+  g.gate = Math.min(old, Math.max(floor, old - n));
+  return old - g.gate;
+}
+function expire(g: Game, d: Driver, amount: number) {
+  d.time -= amount;
+  if (d.time <= 0) {
+    g.drivers = g.drivers.filter((x) => x.uid !== d.uid);
+    g.spent.push(d.uid);
+    log(g, CARDS[d.id].name + " exhausted.");
+  }
+}
+function kill(g: Game, f: Foe) {
+  g.kills++;
+  log(g, FOES[f.id].name + " offline.");
+  if (g.runner === "specops" && once(g, "kill")) open(g, 1);
+  if (g.runner === "biohacker" && f.rot > 0 && once(g, "heal")) {
+    g.strain = Math.max(0, g.strain - 1);
+    g.trace = Math.max(0, g.trace - 1);
+  }
+}
+function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
+  if (!f || f.hp <= 0) return;
+  const residue = g.drivers.filter((d) => d.id === "residue");
+  if (residue.length && once(g, "residue"))
+    f.rot += residue.reduce((sum, d) => sum + (d.up ? 2 : 1), 0);
+  if (has(g, "lens") && nodeOnce(g, "lens")) f.fault += 2;
+  n +=
+    f.fault +
+    driverCount(g, "rangefinder") +
+    (has(g, "breachrig") && nodeOnce(g, "breachrig") ? 1 : 0);
+  f.fault = 0;
+  if (!pierce) {
+    if (f.plate > 0 && n > 0) {
+      n--;
+      f.plate--;
+    }
+    const block = Math.min(f.buffer, n);
+    f.buffer -= block;
+    n -= block;
+  }
+  f.hp = Math.max(0, f.hp - n);
+  if (f.hp === 0) kill(g, f);
+}
+function rot(g: Game, f: Foe) {
+  if (f.hp <= 0 || !f.rot) return;
+  f.hp = Math.max(0, f.hp - f.rot);
+  if (!f.hp) kill(g, f);
+  f.rot = Math.max(0, f.rot - 1);
+}
+function report(g: Game, f: Foe, n: number) {
+  if (
+    g.rank === 2 &&
+    !reinforced(g.depth, node(g)) &&
+    nodeOnce(g, "hardreport")
+  )
+    n++;
+  const base = Math.max(0, n - f.mute);
+  f.mute = 0;
+  if (!base) return;
+  const total = base + g.tags,
+    blocked = Math.min(g.mask, total);
+  g.mask -= blocked;
+  if (total === blocked) {
+    if (g.runner === "corpo" && once(g, "denial")) open(g, 1);
+    g.trace = Math.max(0, g.trace - driverCount(g, "deadair"));
+    log(g, "Report masked.");
+  } else {
+    g.tags = 0;
+    addTrace(g, total - blocked);
+    log(g, "Report +" + (total - blocked) + " Trace.");
+  }
+}
+function baseIntent(g: Game, f: Foe): Move {
+  const t = g.cycle - f.born,
+    odd = t % 2 === 1;
+  switch (f.id) {
+    case "sentry":
+      return odd ? { kind: "hit", n: 2 } : { kind: "trace", n: 2 };
+    case "spotter":
+      return { kind: "tag", n: 1 };
+    case "uplink":
+      return { kind: "trace", n: 2 };
+    case "bulwark":
+      return odd ? { kind: "protect", n: 3 } : { kind: "hit", n: 3 };
+    case "coil":
+      return odd
+        ? { kind: "amp", n: 1 }
+        : { kind: "hit", n: 1 + f.amp, times: 2 };
+    case "reaper":
+      return { kind: "drain", n: 1 };
+    case "fork":
+      return !odd && alive(g).length < 3
+        ? { kind: "spawn", n: 1 }
+        : { kind: "trace", n: 1 };
+    case "ledger":
+      return odd ? { kind: "trace", n: 2 } : { kind: "repair", n: 2 };
+    case "leech":
+      return { kind: "leech", n: 2 };
+    case "warden":
+      return odd ? { kind: "hit", n: 2 } : { kind: "trace", n: 2 };
+    case "mirror":
+      return odd ? { kind: "protect", n: 2 } : { kind: "mirror", n: 1 };
+    case "pylon":
+      return t % 3 === 1
+        ? { kind: "trace", n: 2 }
+        : t % 3 === 2
+          ? { kind: "hit", n: 2, times: 2 }
+          : { kind: "repair", n: 2 };
+    default:
+      return { kind: "hit", n: 1 };
+  }
+}
+export function reinforced(depth: number, n: NodeDef) {
+  return depth >= 2 && (n.bonus === "bounty" || n.id === "black-pylon");
+}
+export function intent(g: Game, f: Foe): Move {
+  const m = baseIntent(g, f);
+  const extra = Number(reinforced(g.depth, node(g)));
+  if (m.kind === "hit" || m.kind === "trace" || m.kind === "leech")
+    m.n += extra;
+  if (m.kind === "mirror") m.n = Math.max(1, g.queue.length) + extra;
+  if (m.kind === "drain") m.times = 2 + extra;
+  return m;
+}
+export function intentText(m: Move) {
+  switch (m.kind) {
+    case "hit":
+      return "Hit " + m.n + (m.times ? " × " + m.times : "");
+    case "trace":
+      return "Report +" + m.n;
+    case "tag":
+      return "Tag +" + m.n;
+    case "protect":
+      return "Buffer +" + m.n;
+    case "amp":
+      return "Amplify +" + m.n;
+    case "drain":
+      return "Drain 1 / Hit " + (m.times || 2);
+    case "spawn":
+      return "Replicate";
+    case "repair":
+      return "Relock " + m.n;
+    case "leech":
+      return "Siphon " + m.n;
+    case "mirror":
+      return "Reflect " + m.n;
+    default:
+      return m.kind;
+  }
+}
+function act(g: Game, f: Foe, m: Move) {
+  if (f.skip) {
+    f.skip = false;
+    log(g, FOES[f.id].name + " skipped its action.");
+    return;
+  }
+  const startStrain = g.strain,
+    startTrace = g.trace + LIMITS.trace * g.pings;
+  switch (m.kind) {
+    case "hit":
+      for (let i = 0; i < (m.times || 1) && g.phase !== "lost"; i++)
+        hurt(g, m.n);
+      break;
+    case "trace":
+      report(g, f, m.n);
+      break;
+    case "tag":
+      g.tags += m.n;
+      break;
+    case "protect": {
+      const target =
+        f.id === "mirror" ? f : alive(g).find((a) => a.uid !== f.uid) || f;
+      target.buffer += m.n;
+      break;
+    }
+    case "amp":
+      f.amp += m.n;
+      break;
+    case "drain":
+      if (g.drivers.length) expire(g, g.drivers[0], 1);
+      else hurt(g, m.times || 2);
+      break;
+    case "spawn":
+      if (alive(g).length < 3) g.foes.push(makeFoe(g, "fork", g.cycle));
+      break;
+    case "repair":
+      g.gate = Math.min(g.gateMax, g.gate + m.n);
+      break;
+    case "leech": {
+      const n = hurt(g, m.n);
+      f.hp = Math.min(f.max, f.hp + n);
+      break;
+    }
+    case "mirror":
+      hurt(g, m.n);
+      break;
+  }
+  const effect =
+    g.strain > startStrain
+      ? " · " + (g.strain - startStrain) + " Strain"
+      : g.trace + LIMITS.trace * g.pings > startTrace
+        ? " · " + (g.trace + LIMITS.trace * g.pings - startTrace) + " Trace"
+        : "";
+  log(g, FOES[f.id].name + " · " + intentText(m) + effect + ".");
+}
+export function validTargets(g: Game, c: Card) {
+  const t = CARDS[c.id].target;
+  if (t === "foe") return alive(g).map((f) => f.uid);
+  if (t === "hybrid") return ["gate", ...alive(g).map((f) => f.uid)];
+  return [t === "gate" ? "gate" : "self"];
+}
+export function usedSlots(g: Game) {
+  return g.queue.reduce((n, q) => n + CARDS[card(g, q.uid).id].cost, 0);
+}
+export function overloadCost(g: Game) {
+  return hasDriver(g, "limiter") ||
+    (has(g, "coilpack") && !g.nodeFlags.includes("overload"))
+    ? 1
+    : 2;
+}
+export function enqueue(g: Game, uid: number, target: string | number) {
+  if (
+    g.phase !== "fight" ||
+    !g.hand.includes(uid) ||
+    g.queue.some((q) => q.uid === uid)
+  )
+    return false;
+  const c = card(g, uid);
+  if (
+    usedSlots(g) + CARDS[c.id].cost > (g.over ? 4 : 3) ||
+    !(validTargets(g, c) as (string | number)[]).includes(target)
+  )
+    return false;
+  g.queue.push({ uid, target });
+  return true;
+}
+function cmd(
+  g: Game,
+  c: Card,
+  target: number | string,
+  previous: Card | undefined,
+) {
+  const f = foe(g, target),
+    u = c.up ? 1 : 0;
+  if (typeof target === "number" && (!f || f.hp <= 0)) {
+    log(g, CARDS[c.id].name + ": target already offline.");
+    return;
+  }
+  switch (c.id) {
+    case "settlement": {
+      const amount = Math.min(2, g.mask);
+      g.mask -= amount;
+      hit(g, f, 1 + u + amount * 2);
+      break;
+    }
+    case "retainer":
+      g.mask += 2 + u;
+      if (g.drivers.length && nodeOnce(g, "retainer")) g.drivers[0].time++;
+      break;
+    case "sideband":
+      hit(g, f, 2 + u);
+      if (previous && CARDS[previous.id].kind === "Operator") g.mask += 2;
+      break;
+    case "salvage":
+      hit(g, f, 2 + u);
+      if (f && f.hp <= 0 && nodeOnce(g, "salvage")) pay(g, 3);
+      break;
+    case "smoke":
+      for (const a of alive(g)) hit(g, a, 1);
+      g.mask += 3 + u;
+      break;
+    case "harvest":
+      if (f) {
+        const amount = Math.min(2, f.rot);
+        f.rot -= amount;
+        g.strain = Math.max(0, g.strain - amount);
+        hit(g, f, 2 + u);
+      }
+      break;
+    case "bloom": {
+      const targets = alive(g);
+      const n = (targets.some((f) => f.rot > 0) ? 2 : 1) + u;
+      for (const f of targets) f.rot += n;
+      break;
+    }
+    case "mandate":
+      open(g, 1 + u);
+      if (nodeOnce(g, "mandate")) pay(g, 2);
+      break;
+    case "indemnity":
+      g.mask += 2 + u;
+      g.buffer += g.pings >= 1 ? 3 : 1;
+      break;
+    case "overprint":
+      open(g, (previous && CARDS[previous.id].kind === "Operator" ? 3 : 1) + u);
+      break;
+    case "counterfeit":
+      g.mask += 1 + 2 * u;
+      if (nodeOnce(g, "counterfeit")) pay(g, 3);
+      break;
+    case "slug":
+      hit(g, f, 2 + u + (f && f.plate > 0 ? 2 : 0));
+      break;
+    case "harness":
+      g.buffer += (g.flags.includes("earlierFoe") ? 4 : 2) + u;
+      break;
+    case "biopsy":
+      if (f) f.rot += (g.strain >= 5 ? 3 : 1) + u;
+      break;
+    case "sutures":
+      g.buffer += 2 + u;
+      if (alive(g).some((a) => a.rot > 0)) g.strain = Math.max(0, g.strain - 1);
+      break;
+    case "dividend":
+      open(g, 1);
+      if (nodeOnce(g, "dividend")) pay(g, 2 + u);
+      break;
+    case "crack":
+      if (target === "gate") open(g, 1 + u);
+      else hit(g, f, 1 + u);
+      break;
+    case "ram":
+      hit(g, f, 3 + 2 * u);
+      break;
+    case "jab":
+      hit(g, f, 2 + u);
+      break;
+    case "brace":
+      g.buffer += 2 + 2 * u;
+      break;
+    case "mask":
+      g.mask += 2 + 2 * u;
+      break;
+    case "lever":
+      open(g, 3 + u);
+      break;
+    case "audit":
+      if (target === "gate") open(g, 1);
+      else hit(g, f, 1);
+      g.mask += 1 + u;
+      break;
+    case "filing":
+      open(g, 1 + u + (g.mask > 0 ? 1 : 0));
+      break;
+    case "mark":
+      if (f) f.fault += 2 + u;
+      break;
+    case "burst":
+      hit(g, f, 1 + u);
+      hit(g, f, 2 + u);
+      break;
+    case "spore":
+      if (f) f.rot += 2 + u;
+      break;
+    case "culture": {
+      const dirty = !!f && f.rot > 0;
+      hit(g, f, 1 + u);
+      if (dirty) g.strain = Math.max(0, g.strain - 1);
+      break;
+    }
+    case "discharge": {
+      const d = g.drivers[0];
+      hit(g, f, (d ? 4 : 1) + u);
+      if (d) expire(g, d, 1);
+      break;
+    }
+    case "wash":
+      g.trace = Math.max(0, g.trace - 3 - 2 * u);
+      break;
+    case "cutout":
+      if (f) f.mute += 2 + u;
+      hit(g, f, 1 + u);
+      break;
+    case "echo":
+      open(g, previous && CARDS[previous.id].kind === "Operator" ? 2 + u : 1);
+      break;
+    case "forkshot":
+      for (const a of alive(g)) hit(g, a, 2 + u);
+      break;
+    case "caustic":
+      if (f) {
+        f.rot += 2 + u;
+        rot(g, f);
+      }
+      break;
+    case "bloodkey":
+      hurt(g, 1, false);
+      if (g.phase !== "lost") open(g, 3 + u);
+      break;
+    case "proxy":
+      open(g, 2 + u);
+      g.mask += 2;
+      break;
+    case "pierce":
+      hit(g, f, 2 + u, true);
+      break;
+    case "graft":
+      g.strain = Math.max(0, g.strain - 2 - u);
+      addTrace(g, 1);
+      break;
+    case "relaykey":
+      open(g, 4 + u);
+      addTrace(g, 1);
+      break;
+    case "blackout":
+      if (f) f.skip = true;
+      open(g, 1 + u);
+      break;
+    case "hotwire":
+      if (target === "gate") open(g, 2 + u);
+      else hit(g, f, 3 + u);
+      addTrace(g, 1);
+      break;
+    case "executioner":
+      hit(g, f, 5 + u);
+      if (f && f.hp <= 0) open(g, 2);
+      break;
+  }
+}
+function cleared(g: Game) {
+  return g.gate <= 0 || alive(g).length === 0;
+}
+function endDrivers(g: Game) {
+  for (const d of [...g.drivers]) {
+    if (d.id === "respire") g.strain = Math.max(0, g.strain - 1);
+    expire(g, d, 1);
+  }
+}
+export function execute(g: Game) {
+  if (g.phase !== "fight") return false;
+  g.last = [];
+  g.turns++;
+  log(g, "Cycle " + g.cycle + " · " + node(g).name);
+  if (usedSlots(g) > 3) {
+    hurt(g, overloadCost(g), false);
+    nodeOnce(g, "overload");
+    g.overloads++;
+    log(g, "Overload used.");
+  }
+  const queue = g.queue.slice();
+  for (let i = 0; i < queue.length && g.phase === "fight" && !cleared(g); i++) {
+    const q = queue[i],
+      c = card(g, q.uid),
+      d = CARDS[c.id],
+      prev = i ? card(g, queue[i - 1].uid) : undefined;
+    if (
+      i &&
+      typeof queue[i - 1].target === "number" &&
+      CARDS[prev!.id].kind === "Command" &&
+      !g.flags.includes("earlierFoe")
+    )
+      g.flags.push("earlierFoe");
+    const beforeHP = g.foes.map((f) => f.hp),
+      oldGate = g.gate,
+      oldCash = g.cash,
+      oldStrain = g.strain;
+    if (d.kind === "Command") cmd(g, c, q.target, prev);
+    else if (d.kind === "Driver") {
+      const run = {
+        ...c,
+        time: runtimeOf(d, c.up) + (has(g, "socket") ? 1 : 0),
+      };
+      g.installs++;
+      g.drivers.push(run);
+      driverStart(g, run);
+      log(g, d.name + " installed.");
+    } else if (prev && CARDS[prev.id].kind === "Command") {
+      if (c.id === "repeat" || c.id === "imprint") {
+        const times = c.id === "imprint" ? 2 : 1;
+        for (let j = 0; j < times && !cleared(g) && g.phase === "fight"; j++)
+          cmd(
+            g,
+            prev,
+            queue[i - 1].target,
+            i > 1 ? card(g, queue[i - 2].uid) : undefined,
+          );
+        if (c.up) {
+          if (c.id === "repeat") g.buffer++;
+          else g.mask += 2;
+        }
+      }
+      if (c.id === "splice") {
+        g.mask += c.up ? 2 : 1;
+        g.buffer += c.up ? 2 : 1;
+      }
+      if (c.id === "afterimage") {
+        g.buffer += c.up ? 3 : 2;
+        open(g, c.up ? 2 : 1);
+      }
+      const beats = g.drivers.filter((d) => d.id === "backbeat");
+      if (beats.length && once(g, "backbeat"))
+        for (const d of beats) {
+          const weakest = alive(g).sort(
+            (a, b) => a.hp - b.hp || a.uid - b.uid,
+          )[0];
+          hit(g, weakest, 2 + Number(d.up));
+        }
+      if (g.runner === "underground" && once(g, "bootleg")) open(g, 1);
+      if (hasDriver(g, "loopdeck") && once(g, "loopdeck"))
+        open(g, driverCount(g, "loopdeck"));
+    } else log(g, d.name + " had no preceding Command.");
+    const changes = g.foes.flatMap((f, i) =>
+      f.hp < beforeHP[i]
+        ? [FOES[f.id].name + " −" + (beforeHP[i] - f.hp) + " INT"]
+        : [],
+    );
+    if (g.gate < oldGate)
+      changes.push(
+        oldGate -
+          g.gate +
+          " lock" +
+          (oldGate - g.gate === 1 ? "" : "s") +
+          " opened",
+      );
+    if (g.cash > oldCash) changes.push("₠ +" + (g.cash - oldCash));
+    if (g.strain < oldStrain) changes.push("Strain −" + (oldStrain - g.strain));
+    if (changes.length) log(g, d.name + " · " + changes.join(", ") + ".");
+  }
+  if (g.phase === "fight" && !cleared(g)) {
+    const original = alive(g).map((f) => ({ f, m: intent(g, f) }));
+    for (const { f } of original) f.buffer = 0;
+    for (const { f, m } of original) {
+      if (g.phase !== "fight" || cleared(g)) break;
+      if (f.hp > 0) act(g, f, m);
+    }
+    if (g.phase === "fight") for (const a of alive(g)) rot(g, a);
+  }
+  if (g.phase !== "fight") return true;
+  endDrivers(g);
+  g.discard.push(
+    ...g.hand.filter(
+      (uid) => !g.drivers.some((d) => d.uid === uid) && !g.spent.includes(uid),
+    ),
+  );
+  g.hand = [];
+  if (cleared(g)) {
+    g.lastArchive = g.archive && g.cycle <= 3;
+    g.archives += Number(g.lastArchive);
+    g.lastPay =
+      4 +
+      (node(g).bonus === "bounty" ? 3 : 0) +
+      Math.min(2, g.foes.filter((f) => f.hp <= 0).length) +
+      (has(g, "credit") ? 2 : 0) +
+      (has(g, "archivekey") && g.cycle <= 2 ? 3 : 0);
+    pay(g, g.lastPay);
+    g.strain = Math.max(
+      0,
+      g.strain -
+        Number(has(g, "bandage")) -
+        Number(has(g, "biolink")) -
+        (node(g).bonus === "rest" ? 2 : 0),
+    );
+    g.phase = g.depth === NODES.length - 1 ? "won" : "clear";
+    g.ending =
+      g.phase === "won"
+        ? "The open channel is certified. The ferry landing stays off Meridian’s chart."
+        : "";
+    log(
+      g,
+      g.gate <= 0 ? "Gate opened." : "All Daemons offline. Gate released.",
+    );
+    g.queue = [];
+    g.over = false;
+    return true;
+  }
+  if (g.cycle === 3 && g.archive) log(g, "Optional archive sealed.");
+  if (g.cycle >= 6) {
+    log(g, "Late-cycle sweep: +2 Trace.");
+    addTrace(g, 2);
+    if ((g.phase as Phase) === "lost") return true;
+  }
+  g.cycle++;
+  beginCycle(g);
+  return true;
+}
+export function preview(g: Game) {
+  const out: Game = structuredClone(g);
+  execute(out);
+  return out;
+}
+export function takeClear(g: Game) {
+  if (g.phase !== "clear") return;
+  g.eventId = g.events[g.depth];
+  if (g.lastArchive) {
+    const c = shuffled(
+      g,
+      g.deck.filter(
+        (c) =>
+          !c.up &&
+          !g.spent.includes(c.uid) &&
+          !g.drivers.some((d) => d.uid === c.uid),
+      ),
+    )[0];
+    if (c) {
+      c.up = true;
+      g.history.push("Archive patched " + CARDS[c.id].name);
+    }
+  }
+  g.depth++;
+  g.phase = "event";
+}
+export function eventReason(g: Game, op: string): string {
+  if (op === "clearPing" && (!g.pings || g.strain + 3 >= LIMITS.strain))
+    return !g.pings ? "No confirmed pings" : "Would exceed Strain limit";
+  if (op === "rarePing" && g.pings >= 2) return "Would confirm a third ping";
+  if (op === "runtime" && !g.drivers.length) return "No Driver installed";
+  if (op === "cutTrace" && removable(g).length === 0)
+    return "No removable card";
+  if (op === "patchStrain" && !patchable(g).length) return "No available patch";
+  if (
+    ["burnTrace", "patchStrain"].includes(op) &&
+    g.strain + (op === "burnTrace" ? 2 : 1) >= LIMITS.strain
+  )
+    return "Would exceed Strain limit";
+  if (
+    ["heal2trace", "cutTrace"].includes(op) &&
+    g.pings === 2 &&
+    g.trace + 2 >= LIMITS.trace
+  )
+    return "Would confirm a third ping";
+  return "";
+}
+function removeCard(g: Game, uid: number) {
+  g.deck = g.deck.filter((c) => c.uid !== uid);
+  g.spent = g.spent.filter((x) => x !== uid);
+  g.draw = g.draw.filter((x) => x !== uid);
+  g.discard = g.discard.filter((x) => x !== uid);
+  g.hand = g.hand.filter((x) => x !== uid);
+}
+export function removable(g: Game) {
+  return g.deck.length > 5
+    ? g.deck.filter((c) => !g.drivers.some((d) => d.uid === c.uid))
+    : [];
+}
+export function patchable(g: Game) {
+  return g.deck.filter(
+    (c) =>
+      !c.up &&
+      !g.spent.includes(c.uid) &&
+      !g.drivers.some((d) => d.uid === c.uid),
+  );
+}
+export function rareOffer(g: Game, commit = false) {
+  const pool = Object.values(CARDS).filter(
+    (c) =>
+      c.tier === "rare" && (!EXCLUSIVE[c.id] || EXCLUSIVE[c.id] === g.runner),
+  );
+  return shuffled(commit ? g : { ...g }, pool)[0];
+}
+export function applyEvent(g: Game, op: string, uid?: number) {
+  const ev = EVENTS.find((e) => e.id === g.eventId);
+  if (
+    g.phase !== "event" ||
+    !ev?.choices.some((c) => c.op === op) ||
+    eventReason(g, op)
+  )
+    return false;
+  let desc = ev.choices.find((c) => c.op === op)!.title;
+  switch (op) {
+    case "heal3":
+      g.strain = Math.max(0, g.strain - 3);
+      break;
+    case "clearPing":
+      hurt(g, 3, false);
+      g.pings--;
+      break;
+    case "rarePing": {
+      g.pings++;
+      g.pingDeals++;
+      const id = rareOffer(g, true).id;
+      newCard(g, id);
+      desc += " · " + CARDS[id].name;
+      break;
+    }
+    case "burnTrace":
+      hurt(g, 2, false);
+      g.trace = Math.max(0, g.trace - 4);
+      break;
+    case "scrub":
+      g.trace = Math.max(0, g.trace - 2);
+      break;
+    case "heal2trace":
+      g.strain = Math.max(0, g.strain - 2);
+      addTrace(g, 2);
+      break;
+    case "patchStrain": {
+      const c = shuffled(g, patchable(g))[0];
+      c.up = true;
+      hurt(g, 1, false);
+      desc += " · " + CARDS[c.id].name;
+      break;
+    }
+    case "runtime": {
+      const d =
+        uid === undefined ? g.drivers[0] : g.drivers.find((d) => d.uid === uid);
+      if (!d) return false;
+      d.time += 2;
+      desc += " · " + CARDS[d.id].name;
+      break;
+    }
+    case "cutTrace": {
+      if (!removable(g).some((c) => c.uid === uid)) return false;
+      const name = CARDS[card(g, uid!).id].name;
+      removeCard(g, uid!);
+      addTrace(g, 2);
+      desc += " · " + name;
+      break;
+    }
+    case "scout":
+      g.extraDraw = 1;
+      break;
+  }
+  g.history.push(desc);
+  g.phase = "route";
+  return true;
+}
+export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
+  if (g.phase !== "edit") return false;
+  if (op === "install" || op === "replace") {
+    if (!id || !g.offers.includes(id)) return false;
+    if (op === "replace") {
+      if (
+        !g.deck.some((c) => c.uid === uid) ||
+        g.drivers.some((d) => d.uid === uid)
+      )
+        return false;
+      removeCard(g, uid!);
+    }
+    const c = newCard(g, id);
+    c.up = EXCLUSIVE[id] === g.runner && g.depth >= 3;
+    g.history.push(
+      (op === "replace" ? "Replaced with " : "Installed ") +
+        CARDS[id].name +
+        (c.up ? " +" : ""),
+    );
+  } else if (op === "patch") {
+    if (!g.freePatches || !patchable(g).some((c) => c.uid === uid))
+      return false;
+    g.freePatches--;
+    const c = card(g, uid!);
+    c.up = true;
+    g.history.push("Patched " + CARDS[c.id].name);
+  } else if (op === "cut") {
+    if (!removable(g).some((c) => c.uid === uid)) return false;
+    g.history.push("Cut " + CARDS[card(g, uid!).id].name);
+    removeCard(g, uid!);
+  } else if (op !== "pass") return false;
+  enterNode(g);
+  return true;
+}

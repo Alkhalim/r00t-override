@@ -1,0 +1,20 @@
+{
+  "name": "r00t-override",
+  "version": "0.1.0",
+  "description": "A solo cyberpunk deckbuilder in the DrossFront Neural Mesh.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tools/rules.test.mjs",
+    "playtest": "node tools/playtest.mjs"
+  },
+  "devDependencies": {
+    "vite": "8.4.1"
+  }
+}

@@ -1,0 +1,690 @@
+// Repeatable balance checks. Requires Node 24+. Run from any directory:
+// node tools/playtest.mjs --seeds 20 --seed 731 --policy both
+import { CARDS, EXCLUSIVE, RUNNERS } from "../src/content.ts";
+import { EVENTS, NODES } from "../src/missions.ts";
+import { GEAR, LOADOUTS, MILESTONES } from "../src/gear.ts";
+import { equipmentPool, emptyProfile } from "../src/progression.ts";
+import {
+  LIMITS,
+  PATCH_PRICE,
+  alive,
+  applyEdit,
+  applyEvent,
+  buyHardware,
+  buyPatch,
+  card,
+  createGame,
+  enqueue,
+  equipRig,
+  eventReason,
+  execute,
+  intent,
+  overloadCost,
+  patchable,
+  preview,
+  removable,
+  selectRoute,
+  prepareRig,
+  takeClear,
+  usedSlots,
+  validTargets,
+  routeOptions,
+} from "../src/engine.ts";
+
+const args = process.argv.slice(2);
+function option(flag, fallback) {
+  const index = args.indexOf(flag);
+  return index < 0 ? fallback : args[index + 1];
+}
+const seeds = Number(option("--seeds", 12));
+const initialSeed = Number(option("--seed", 731));
+const policy = option("--policy", "both");
+const runnerOption = option("--runner", "all");
+const buildPolicy = option("--build", "mixed");
+const rankOption = option("--rank", "0");
+const poolOption = option("--pool", "fresh");
+const shopOption = option("--shop", "mixed");
+const preferredGear = option("--prefer-gear", "");
+const tactic = option("--tactic", "balanced");
+if (
+  !Number.isInteger(seeds) ||
+  seeds < 1 ||
+  !Number.isInteger(initialSeed) ||
+  !["both", "quick", "deliberate"].includes(policy) ||
+  !(runnerOption === "all" || runnerOption in RUNNERS) ||
+  !["mixed", "draft", "signature", "patch", "none"].includes(buildPolicy) ||
+  !["0", "1", "2", "all"].includes(rankOption) ||
+  !["fresh", "all"].includes(poolOption) ||
+  !["mixed", "closed"].includes(shopOption) ||
+  (preferredGear && GEAR[preferredGear]?.slot !== "field") ||
+  !["balanced", "breach", "purge"].includes(tactic)
+) {
+  throw Error(
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate --runner all|corpo|underground|specops|biohacker --build mixed|draft|signature|patch|none --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge [--prefer-gear <field ID>] [--fixed-route] [--json]",
+  );
+}
+const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
+const policies = policy === "both" ? ["quick", "deliberate"] : [policy];
+const ranks = rankOption === "all" ? [0, 1, 2] : [Number(rankOption)];
+const profile = emptyProfile();
+if (poolOption === "all") profile.goals = MILESTONES.map((m) => m.id);
+const fieldPool = equipmentPool(profile);
+const emptyCounts = () => Object.create(null);
+function bump(counts, key, increment = 1) {
+  counts[key] = (counts[key] || 0) + increment;
+}
+function die(seed) {
+  // Independent random stream for the playtester. Never consult the game's RNG.
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    return state / 4294967296;
+  };
+}
+function noiseSort(list, weight, random, noise) {
+  return list
+    .map((item) => ({ item, k: weight(item) + noise * random() }))
+    .sort((a, b) => b.k - a.k)
+    .map((x) => x.item);
+}
+function threat(g, f) {
+  const m = intent(g, f);
+  const traceRisk = (g.pings * LIMITS.trace + g.trace) / (LIMITS.trace * 3);
+  const strainRisk = g.strain / LIMITS.strain;
+  if (f.id === "pylon" || f.id === "warden")
+    return f.id === "pylon" ? 4.2 : 2.8;
+  if (m.kind === "trace")
+    return 1.4 + (g.tags + m.n) * (0.18 + traceRisk * 0.6);
+  if (m.kind === "hit")
+    return 1.2 + m.n * (m.times || 1) * (0.2 + strainRisk * 0.65);
+  if (m.kind === "leech" || m.kind === "mirror" || m.kind === "drain")
+    return 1.9 + strainRisk;
+  if (m.kind === "spawn" || m.kind === "amp") return 2.1;
+  return 1.2;
+}
+function cardValue(g, c) {
+  const def = CARDS[c.id];
+  const base =
+    {
+      crack: 2.6,
+      ram: 3,
+      jab: 3.2,
+      brace: 2.7,
+      mask: 2.5,
+      repeat: 4,
+      lever: 3.8,
+      quietoffice: 2,
+      loopdeck: 2.1,
+      rangefinder: 2.4,
+      residue: 2.6,
+      plate: 2.7,
+      limiter: 2.2,
+      wash: 2,
+      audit: 2.8,
+      filing: 2.8,
+      splice: 2.8,
+      mark: 2.7,
+      burst: 4.2,
+      spore: 3.9,
+      culture: 2.8,
+      discharge: 2.5,
+      cutout: 3.1,
+      echo: 2,
+      forkshot: 3.5,
+      caustic: 3.7,
+      bloodkey: 3.8,
+      proxy: 3.4,
+      afterimage: 3.7,
+      pierce: 3.5,
+      graft: 2.8,
+    }[c.id] ?? 4.2;
+  return (
+    base +
+    (def.group === RUNNERS[g.runner].name ? 0.5 : 0) +
+    (c.up ? 1.1 : 0) -
+    (g.deck.filter((other) => other.id === c.id).length > 1 ? 0.5 : 0)
+  );
+}
+function weakCard(g, random) {
+  const cards = removable(g);
+  return noiseSort(
+    cards,
+    (c) => (g.spent.includes(c.uid) ? 4 : -cardValue(g, c)),
+    random,
+    0.5,
+  )[0];
+}
+function gearValue(g, id) {
+  const values = {
+    filter: 2.1,
+    ceramic: 3.1,
+    credit: Math.max(0, 4 - g.depth * 0.68),
+    socket: 1.55,
+    coilpack: 3.1,
+    lockpick: 2.7,
+    lens: 3.5,
+    bandage: 3.25,
+    reserve: 3.6,
+    archivekey: Math.max(0.55, 3.55 - g.depth * 0.55),
+  };
+  const synergy = {
+    corpo: { filter: 0.6, ceramic: 0.4 },
+    underground: { lockpick: 0.7, coilpack: 0.4 },
+    specops: { lens: 0.8, filter: 0.3 },
+    biohacker: { socket: 0.5, filter: 0.45 },
+  }[g.runner];
+  return values[id] + (synergy[id] || 0);
+}
+function chooseRig(g, rank, random, stats) {
+  prepareRig(g, rank, fieldPool);
+  const n = LOADOUTS[g.runner].picks;
+  const picks = noiseSort(
+    g.kitOffers,
+    (id) => gearValue(g, id) + (preferredGear === id ? 100 : 0),
+    random,
+    3.4,
+  ).slice(0, n);
+  if (!equipRig(g, picks)) throw Error("Rejected loadout");
+  for (const id of picks) bump(stats.startingGear, id);
+  return picks;
+}
+function shop(g, random, stats) {
+  if (shopOption === "closed") return;
+  const purchased = [];
+  // Sometimes save for an unaffordable favourite instead of buying a marginal piece.
+  const affordable = g.shop.filter(
+    (id) => !g.gear.includes(id) && g.cash >= GEAR[id].price,
+  );
+  const pick = noiseSort(affordable, (id) => gearValue(g, id), random, 1.8)[0];
+  let preferHardware = pick && random() < (g.depth < 4 ? 0.68 : 0.44);
+  if (pick && g.cash >= GEAR[pick].price + PATCH_PRICE) preferHardware = true;
+  if (preferHardware && buyHardware(g, pick))
+    purchased.push([pick, GEAR[pick].price]);
+  const best = noiseSort(
+    patchable(g),
+    (c) =>
+      cardValue(g, c) +
+      (["crack", "ram", "burst", "spore"].includes(c.id) ? 0.8 : 0),
+    random,
+    1.5,
+  )[0];
+  if (
+    best &&
+    g.cash >= PATCH_PRICE &&
+    (g.depth >= 4 || random() < 0.73) &&
+    buyPatch(g, best.uid)
+  )
+    purchased.push(["paidPatch", PATCH_PRICE]);
+  if (!purchased.length && pick && random() < 0.42 && buyHardware(g, pick))
+    purchased.push([pick, GEAR[pick].price]);
+  for (const [id, price] of purchased) {
+    bump(stats.purchases, id);
+    stats.spend += price;
+  }
+}
+function edit(g, random, stats) {
+  if (g.offers.some((id) => EXCLUSIVE[id] && EXCLUSIVE[id] !== g.runner))
+    throw Error("Other class’s exclusive was offered");
+  for (const offer of g.offers) bump(stats.offeredCards, offer);
+  shop(g, random, stats);
+  const weak = weakCard(g, random);
+  const patch = noiseSort(
+    g.freePatches ? patchable(g) : [],
+    (c) =>
+      cardValue(g, c) +
+      (["crack", "ram", "burst", "spore", "forkshot", "afterimage"].includes(
+        c.id,
+      )
+        ? 1
+        : 0),
+    random,
+    2,
+  )[0];
+  const fieldChoice = noiseSort(
+    g.offers,
+    (id) => cardValue(g, { id, up: false }),
+    random,
+    1.9,
+  );
+  const offered =
+    (buildPolicy === "signature" &&
+      fieldChoice.find((id) => EXCLUSIVE[id] === g.runner)) ||
+    fieldChoice[0];
+  const x = random();
+  let op, uid, id;
+  if (buildPolicy === "none") {
+    op = "pass";
+  } else if (buildPolicy === "patch") {
+    op = patch ? "patch" : "pass";
+    uid = patch?.uid;
+  } else if (
+    (buildPolicy === "draft" || buildPolicy === "signature") &&
+    offered
+  ) {
+    op = weak && x < 0.6 ? "replace" : "install";
+    id = offered;
+    if (op === "replace") uid = weak.uid;
+  } else if (patch && (x < 0.36 || !offered)) {
+    op = "patch";
+    uid = patch.uid;
+  } else if (x < 0.48 && weak) {
+    op = "cut";
+    uid = weak.uid;
+  } else if (x < 0.77 && offered && weak) {
+    op = "replace";
+    uid = weak.uid;
+    id = offered;
+  } else if (offered) {
+    op = "install";
+    id = offered;
+  } else {
+    op = "pass";
+  }
+  if (!applyEdit(g, op, uid, id)) throw Error("Rejected edit " + op);
+  bump(stats.edits, op);
+  if (id) {
+    bump(stats.draftedCards, id);
+    bump(stats.draftClass, EXCLUSIVE[id] ? "exclusive" : "shared");
+  }
+}
+function encounter(g, random, stats) {
+  const event = EVENTS.find((e) => e.id === g.eventId);
+  const score = {
+    heal3: Math.min(g.strain, 3) * 1.25,
+    clearPing: g.pings === 2 && g.strain < 8 ? 6 : 1.6,
+    rarePing: g.pings === 0 && g.depth <= 4 ? 4.8 : 0.25,
+    burnTrace: Math.min(g.trace, 4) * 0.84 - g.strain * 0.13,
+    scrub: Math.min(g.trace, 2) * 0.95,
+    heal2trace: Math.min(g.strain, 2) * 1.32 - g.pings * 0.28,
+    patchStrain: 2.2 - g.strain * 0.12,
+    runtime: 1.9,
+    cutTrace: g.deck.length > 9 ? 2.45 : 0.3,
+    scout: 1.2,
+    leave: 0.35,
+  };
+  const options = event.choices.filter((c) => !eventReason(g, c.op));
+  const choice = noiseSort(options, (c) => score[c.op] || 0, random, 1.3)[0];
+  const target =
+    choice.op === "cutTrace"
+      ? weakCard(g, random)?.uid
+      : choice.op === "runtime"
+        ? g.drivers[0]?.uid
+        : undefined;
+  if (!applyEvent(g, choice.op, target))
+    throw Error("Rejected event " + choice.op);
+  bump(stats.events, choice.op);
+}
+function route(g, random, stats) {
+  const options = routeOptions(g);
+  const preferences = {
+    corpo: ["uplink", "ledger", "spotter"],
+    underground: ["fork", "mirror", "sentry"],
+    specops: ["warden", "coil", "fork"],
+    biohacker: ["warden", "bulwark", "leech"],
+  }[g.runner];
+  const route = noiseSort(
+    options,
+    (n) => n.foes.filter((x) => preferences.includes(x)).length * 0.65,
+    random,
+    3.8,
+  )[0];
+  if (!selectRoute(g, route.id)) throw Error("Rejected route");
+  bump(stats.routes, route.id);
+}
+function routeDistance(g) {
+  const live = alive(g);
+  if (!live.length || g.gate === 0) return 0;
+  let all = 0,
+    blocking = 0;
+  for (const f of live) {
+    const hp = Math.max(
+      0.3,
+      f.hp - Math.min(f.hp, f.rot) * 0.65 - Math.min(f.fault, 2) * 0.25,
+    );
+    all += hp;
+    if (f.id === "pylon" || f.id === "warden") blocking += hp;
+  }
+  // Completing either path releases the node. Assume roughly equivalent
+  // chances of finding 1.6 hit / 1.25 lock removal in a command slot.
+  const attack = all / 1.6,
+    breach = g.gate / 1.25 + blocking / 1.6,
+    closest = Math.min(attack, breach);
+  if (tactic === "breach") return closest * 0.25 + breach * 0.75;
+  if (tactic === "purge") return closest * 0.25 + attack * 0.75;
+  return closest;
+}
+function danger(g) {
+  const hp = g.strain / (LIMITS.strain - 1);
+  const p = (g.pings * LIMITS.trace + g.trace) / (LIMITS.trace * 3 - 1);
+  return 6.5 * hp + 10 * hp ** 3 + 6 * p + 9 * p ** 3;
+}
+function outcome(before, after, actions) {
+  if (after.phase === "lost") return -10000;
+  if (after.phase === "won") return 10000 - danger(after);
+  let value =
+    (routeDistance(before) - routeDistance(after)) * 2.4 +
+    danger(before) -
+    danger(after);
+  const live = new Map(alive(after).map((f) => [f.uid, f]));
+  for (const f of alive(before)) {
+    const next = live.get(f.uid);
+    if (!next) value += threat(before, f) * 0.72;
+    else {
+      value += (Math.max(0, f.hp - next.hp) / f.max) * threat(before, f) * 0.6;
+      value += Math.min(next.hp, next.rot) * 0.19;
+      value += Math.min(next.hp, next.fault) * 0.1;
+    }
+  }
+  if (after.phase === "clear") value += 5 + (after.lastArchive ? 0.65 : 0);
+  const remainingTurns = Math.min(7, (NODES.length - 1 - before.depth) * 2 + 1);
+  const residual = after.drivers.reduce(
+    (v, d) => v + Math.min(d.time, remainingTurns) * 0.2,
+    0,
+  );
+  value += residual - 0.2 * after.tags;
+  // Saving a Driver for a harder layer is useful even if unused actions are free.
+  value -=
+    actions.filter((a) => CARDS[card(before, a.uid).id].kind === "Driver")
+      .length * 0.14;
+  return value;
+}
+function targetsFor(g, c, mode, preferred, random) {
+  const allowed = validTargets(g, c);
+  if (allowed.length <= 1) return allowed[0];
+  if (mode === "gate" && allowed.includes("gate")) return "gate";
+  if (allowed.includes(preferred) && random() < 0.83) return preferred;
+  const foes = allowed.filter((key) => typeof key === "number");
+  return foes[Math.floor(random() * foes.length)] ?? allowed[0];
+}
+function plan(g, kind, random, stats) {
+  const roster = alive(g);
+  const hand = g.hand.map((uid) => card(g, uid));
+  const priority = noiseSort(
+    roster,
+    (f) => threat(g, f) - f.hp * 0.19,
+    random,
+    0.65,
+  );
+  const modes = ["class", "gate", "attack", "defend"];
+  const variant = kind === "quick" ? 8 : 36;
+  let best = [],
+    bestScore = -Infinity;
+  const visited = new Set();
+  function consider(actions, slots) {
+    const key = actions.map((a) => a.uid + ":" + a.target).join(",");
+    if (visited.has(key)) return;
+    visited.add(key);
+    // The preview API also prepares the next hand. outcome() reads only public
+    // effects of THIS cycle: it never reads the new hand, card order or RNG.
+    g.queue = actions;
+    g.over = slots > 3;
+    const next = preview(g);
+    const score = outcome(g, next, actions);
+    if (score > bestScore) {
+      bestScore = score;
+      best = actions;
+    }
+  }
+  consider([], 0);
+  for (let n = 0; n < variant; n++) {
+    const mode = modes[n % modes.length];
+    const preferred =
+      n < 4
+        ? priority[0].uid
+        : priority[Math.floor(random() * priority.length)].uid;
+    const cards = noiseSort(
+      hand,
+      (c) => {
+        const def = CARDS[c.id];
+        let weight = 0;
+        if (mode === "class" && def.group === RUNNERS[g.runner].name)
+          weight += 2;
+        if (mode === "gate" && ["hybrid", "gate"].includes(def.target))
+          weight += 3;
+        if (mode === "attack" && ["attack", "corrupt"].includes(def.mark))
+          weight += 2.5;
+        if (mode === "defend" && ["guard", "cloak"].includes(def.mark))
+          weight += 1.9;
+        if (c.id === "mark" || c.id === "spore") weight += 0.7;
+        if (def.kind === "Driver") weight += 0.4;
+        return weight;
+      },
+      random,
+      n < 4 ? 1.5 : 5,
+    );
+    let actions = [],
+      slots = 0,
+      prev;
+    const firstOperator = cards.find((c) => CARDS[c.id].kind === "Operator");
+    let heldOperator;
+    for (let i = 0; i < cards.length + 1; i++) {
+      let c = cards[i];
+      if (prev && CARDS[prev.id].kind === "Command" && heldOperator) {
+        c = heldOperator;
+        heldOperator = undefined;
+        i--;
+      }
+      if (!c || actions.some((a) => a.uid === c.uid)) continue;
+      const def = CARDS[c.id];
+      if (
+        def.kind === "Operator" &&
+        (!prev || CARDS[prev.id].kind !== "Command")
+      ) {
+        if (c.uid === firstOperator?.uid) heldOperator = c;
+        continue;
+      }
+      if (
+        slots + def.cost > 4 ||
+        (slots + def.cost > 3 && g.strain + overloadCost(g) >= LIMITS.strain)
+      )
+        continue;
+      const target = targetsFor(g, c, mode, preferred, random);
+      slots += def.cost;
+      actions = [...actions, { uid: c.uid, target }];
+      prev = c;
+      consider(actions, slots);
+    }
+  }
+  g.queue = [];
+  g.over = true;
+  for (const a of best)
+    if (!enqueue(g, a.uid, a.target)) throw Error("Generated illegal queue");
+  g.over = usedSlots(g) > 3;
+  if (g.over) bump(stats.uses, "overload");
+  for (const a of best) {
+    const c = card(g, a.uid);
+    bump(stats.cards, c.id);
+    bump(stats.uses, CARDS[c.id].kind);
+  }
+}
+function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[
+    Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))
+  ];
+}
+function runBatch(runner, kind, rank) {
+  const stats = {
+    edits: emptyCounts(),
+    events: emptyCounts(),
+    uses: emptyCounts(),
+    routes: emptyCounts(),
+    cards: emptyCounts(),
+    depths: emptyCounts(),
+    startingGear: emptyCounts(),
+    winningGear: emptyCounts(),
+    purchases: emptyCounts(),
+    offeredCards: emptyCounts(),
+    draftedCards: emptyCounts(),
+    draftClass: emptyCounts(),
+    spend: 0,
+    earned: 0,
+  };
+  const wins = [],
+    turns = [],
+    attackWins = [],
+    gateWins = [];
+  let traceDeaths = 0,
+    strainDeaths = 0,
+    kills = 0;
+  for (let i = 0; i < seeds; i++) {
+    const seed = (initialSeed + i * 1699) >>> 0,
+      g = createGame(runner, seed),
+      random = die((seed ^ 0x9e3779b9) >>> 0);
+    const starter = chooseRig(g, rank, die(seed ^ 0x3f0aa237), stats);
+    let safety = 0;
+    while (!["won", "lost"].includes(g.phase)) {
+      if (++safety > 250)
+        throw Error("Simulation stopped after 250 phase changes");
+      if (g.phase === "route") {
+        // Optional matched routes give build comparisons the same encounters.
+        const routeRandom = args.includes("--fixed-route")
+          ? die((seed + g.depth * 10039) >>> 0)
+          : random;
+        route(g, routeRandom, stats);
+      } else if (g.phase === "edit") edit(g, random, stats);
+      else if (g.phase === "event") encounter(g, random, stats);
+      else if (g.phase === "clear") takeClear(g);
+      else if (g.phase === "fight") {
+        plan(g, kind, random, stats);
+        execute(g);
+        if (g.phase === "won" || g.phase === "clear") {
+          if (g.gate === 0) gateWins.push(g.depth);
+          else attackWins.push(g.depth);
+        }
+      }
+    }
+    turns.push(g.turns);
+    kills += g.kills;
+    stats.earned += g.earned;
+    if (
+      g.gear.some((id) => !(id in GEAR)) ||
+      g.cash < 0 ||
+      g.cash > g.earned ||
+      g.deck.some((c) => EXCLUSIVE[c.id] && EXCLUSIVE[c.id] !== runner)
+    )
+      throw Error("Invalid run economy or foreign exclusive");
+    bump(stats.depths, g.phase === "won" ? "win" : "node" + (g.depth + 1));
+    if (g.phase === "won") {
+      wins.push(g.turns);
+      for (const id of starter) bump(stats.winningGear, id);
+    } else if (g.ending.includes("triangulated")) traceDeaths++;
+    else strainDeaths++;
+  }
+  return {
+    runner,
+    rank,
+    policy: kind,
+    runs: seeds,
+    wins: wins.length,
+    winPct: Math.round((wins.length / seeds) * 100),
+    traceDeaths,
+    strainDeaths,
+    winTurnsP50: percentile(wins, 0.5),
+    winTurnsP90: percentile(wins, 0.9),
+    winTurnsP10: percentile(wins, 0.1),
+    minWinTurns: percentile(wins, 0),
+    maxWinTurns: percentile(wins, 1),
+    within12to24: wins.filter((n) => n >= 12 && n <= 24).length,
+    shortWins: wins.filter((n) => n < 12).length,
+    longWins: wins.filter((n) => n > 24).length,
+    allTurnsP50: percentile(turns, 0.5),
+    averageKills: +(kills / seeds).toFixed(1),
+    gateClears: gateWins.length,
+    daemonClears: attackWins.length,
+    ...stats,
+  };
+}
+const rows = [];
+for (const rank of ranks)
+  for (const kind of policies)
+    for (const runner of runners) rows.push(runBatch(runner, kind, rank));
+if (args.includes("--json"))
+  console.log(
+    JSON.stringify(
+      {
+        initialSeed,
+        seedStep: 1699,
+        buildPolicy,
+        poolOption,
+        shopOption,
+        tactic,
+        rows,
+      },
+      null,
+      2,
+    ),
+  );
+else {
+  console.table(
+    rows.map(
+      ({
+        rank,
+        runner,
+        policy,
+        runs,
+        wins,
+        winPct,
+        traceDeaths,
+        strainDeaths,
+        winTurnsP50,
+        winTurnsP90,
+        gateClears,
+        daemonClears,
+      }) => ({
+        rank,
+        runner,
+        policy,
+        runs,
+        wins,
+        winPct,
+        traceDeaths,
+        strainDeaths,
+        winTurnsP50,
+        winTurnsP90,
+        gateClears,
+        daemonClears,
+      }),
+    ),
+  );
+  const usage = (key) => {
+    const sums = emptyCounts();
+    for (const r of rows)
+      for (const [k, v] of Object.entries(r[key])) bump(sums, k, v);
+    return sums;
+  };
+  console.log(
+    "Edits",
+    JSON.stringify(usage("edits")),
+    "Events",
+    JSON.stringify(usage("events")),
+  );
+  console.log(
+    "Usage",
+    JSON.stringify(usage("uses")),
+    "End depths",
+    JSON.stringify(usage("depths")),
+  );
+  console.log(
+    "Economy:",
+    rows.reduce((s, r) => s + r.spend, 0),
+    "spent of",
+    rows.reduce((s, r) => s + r.earned, 0),
+    "earned.",
+  );
+  console.log(
+    "Hardware / paid patches",
+    JSON.stringify(usage("purchases")),
+    "Field drafts",
+    JSON.stringify(usage("draftClass")),
+  );
+  console.log("Starting field modules", JSON.stringify(usage("startingGear")));
+  console.log(
+    "Variety:",
+    Object.keys(usage("routes")).length,
+    "routes,",
+    Object.keys(usage("cards")).length,
+    "cards actually queued.",
+  );
+}
