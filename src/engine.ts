@@ -4,7 +4,7 @@ import type { RunnerId, CardDef } from "./content.ts";
 import { EVENTS, NODES } from "./missions.ts";
 import type { NodeDef } from "./missions.ts";
 
-export const LIMITS = { strain: 11, trace: 6, pings: 3 };
+export const runnerLimits = (runner: RunnerId) => RUNNERS[runner].limits;
 export type Card = { uid: number; id: string; up: boolean };
 export type Driver = { uid: number; id: string; up: boolean; time: number };
 export type Foe = {
@@ -90,6 +90,7 @@ export interface Game {
   kitOffers: string[];
   shop: string[];
   paidPatch: boolean;
+  nextNodeEffect?: "voucher" | "quiet" | "buffer" | "mapping";
 }
 export function random(g: Game) {
   g.rng = (Math.imul(g.rng, 1664525) + 1013904223) >>> 0;
@@ -270,9 +271,10 @@ export const PATCH_PRICE = 6;
 export function buyPatch(g: Game, uid: number) {
   if (
     g.phase !== "edit" ||
+    serviceKind(g.depth) !== "patch" ||
     g.paidPatch ||
     g.cash < PATCH_PRICE ||
-    !patchable(g).some((c) => c.uid === uid)
+    !patchOffer(g).some((c) => c.uid === uid)
   )
     return false;
   card(g, uid).up = true;
@@ -292,13 +294,16 @@ export function routeOptions(g: Game): NodeDef[] {
   const drop = (mix ^ (mix >>> 13)) >>> 0;
   return pool.filter((_, i) => i !== drop % pool.length);
 }
+export function serviceKind(depth: number) {
+  return depth === 2 || depth === 4 ? "patch" : "draft";
+}
 export function selectRoute(g: Game, id: string) {
   if (g.phase !== "route" || !routeOptions(g).some((n) => n.id === id))
     return false;
   g.nodeId = id;
   if (g.depth === 0) enterNode(g);
   else {
-    g.offers = rewardPool(g);
+    g.offers = serviceKind(g.depth) === "draft" ? rewardPool(g) : [];
     g.shop = shuffled(
       g,
       g.fieldPool.filter((id) => !has(g, id)),
@@ -338,7 +343,6 @@ function enterNode(g: Game) {
   g.over = false;
   g.hand = [];
   g.discard = [];
-  if (has(g, "lockpick")) open(g, 1);
   g.draw = shuffled(
     g,
     g.deck
@@ -353,17 +357,22 @@ function enterNode(g: Game) {
   g.last = [];
   log(g, "Entered " + n.name + ".");
   beginCycle(g);
+  if (has(g, "lockpick")) open(g, 1);
+  if (g.nextNodeEffect === "quiet") g.mask += 4;
+  if (g.nextNodeEffect === "buffer") g.buffer += 4;
+  if (g.nextNodeEffect === "mapping") open(g, 2);
+  if (g.nextNodeEffect === "voucher") g.nodeFlags.push("voucher");
+  delete g.nextNodeEffect;
 }
 function beginCycle(g: Game) {
   g.flags = [];
   g.queue = [];
   g.over = false;
   g.mask = Number(has(g, "diplomatic"));
-  g.buffer = Number(has(g, "breachrig"));
+  g.buffer = 0;
   if (g.cycle === 1) {
     if (has(g, "filter")) g.mask += 2;
     if (has(g, "ceramic")) g.buffer += 3;
-    if (has(g, "biolink")) g.buffer++;
     if (has(g, "reserve")) g.extraDraw++;
   }
   for (const d of g.drivers) driverStart(g, d);
@@ -396,8 +405,8 @@ function setLoss(g: Game, reason: string) {
 function addTrace(g: Game, n: number) {
   if (n <= 0 || g.phase === "lost") return;
   g.trace += n;
-  while (g.trace >= LIMITS.trace) {
-    g.trace -= LIMITS.trace;
+  while (g.trace >= runnerLimits(g.runner).trace) {
+    g.trace -= runnerLimits(g.runner).trace;
     g.pings++;
     log(g, "Meridian confirmed position ping " + g.pings + "/3.");
   }
@@ -406,18 +415,33 @@ function addTrace(g: Game, n: number) {
 function hurt(g: Game, n: number, shield = true) {
   const blocked = shield ? Math.min(g.buffer, n) : 0;
   g.buffer -= blocked;
-  g.strain = Math.min(LIMITS.strain, g.strain + n - blocked);
-  if (g.strain >= LIMITS.strain)
+  g.strain = Math.min(runnerLimits(g.runner).strain, g.strain + n - blocked);
+  if (g.strain >= runnerLimits(g.runner).strain)
     setLoss(g, "The rig exceeded your neural tolerance.");
   return n - blocked;
 }
+export function interlock(f: Foe) {
+  if (f.hp <= Math.floor(f.max / 2)) return 0;
+  return f.id === "pylon" ? 2 : f.id === "warden" ? 1 : 0;
+}
+export function protectedLocks(g: Game) {
+  return alive(g).reduce((x, f) => Math.max(x, interlock(f)), 0);
+}
 function open(g: Game, n: number) {
-  const floor = alive(g).reduce(
-    (x, f) => Math.max(x, f.id === "pylon" ? 2 : f.id === "warden" ? 1 : 0),
-    0,
-  );
+  const floor = protectedLocks(g);
   const old = g.gate;
   g.gate = Math.min(old, Math.max(floor, old - n));
+  if (
+    old > Math.floor(g.gateMax / 2) &&
+    g.gate <= Math.floor(g.gateMax / 2) &&
+    nodeOnce(g, "gateJam")
+  ) {
+    const first = alive(g).find((f) => !f.skip);
+    if (first) {
+      first.skip = true;
+      log(g, "Gate relay tripped · " + FOES[first.id].name + " jammed.");
+    }
+  }
   return old - g.gate;
 }
 function expire(g: Game, d: Driver, amount: number) {
@@ -431,22 +455,22 @@ function expire(g: Game, d: Driver, amount: number) {
 function kill(g: Game, f: Foe) {
   g.kills++;
   log(g, FOES[f.id].name + " offline.");
-  if (g.runner === "specops" && once(g, "kill")) open(g, 1);
-  if (g.runner === "biohacker" && f.rot > 0 && once(g, "heal")) {
-    g.strain = Math.max(0, g.strain - 1);
-    g.trace = Math.max(0, g.trace - 1);
-  }
+}
+function corrupt(g: Game, f: Foe, n: number) {
+  f.rot += n;
+  if (n > 0 && has(g, "biolink") && once(g, "biolink")) g.mask += 2;
 }
 function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
   if (!f || f.hp <= 0) return;
   const residue = g.drivers.filter((d) => d.id === "residue");
   if (residue.length && once(g, "residue"))
-    f.rot += residue.reduce((sum, d) => sum + (d.up ? 2 : 1), 0);
+    corrupt(
+      g,
+      f,
+      residue.reduce((sum, d) => sum + (d.up ? 2 : 1), 0),
+    );
   if (has(g, "lens") && nodeOnce(g, "lens")) f.fault += 2;
-  n +=
-    f.fault +
-    driverCount(g, "rangefinder") +
-    (has(g, "breachrig") && nodeOnce(g, "breachrig") ? 1 : 0);
+  n += f.fault + driverCount(g, "rangefinder");
   f.fault = 0;
   if (!pierce) {
     if (f.plate > 0 && n > 0) {
@@ -459,6 +483,10 @@ function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
   }
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
+  if (has(g, "breachrig") && once(g, "breachrig")) {
+    open(g, 2);
+    g.mask++;
+  }
 }
 function rot(g: Game, f: Foe) {
   if (f.hp <= 0 || !f.rot) return;
@@ -480,7 +508,6 @@ function report(g: Game, f: Foe, n: number) {
     blocked = Math.min(g.mask, total);
   g.mask -= blocked;
   if (total === blocked) {
-    if (g.runner === "corpo" && once(g, "denial")) open(g, 1);
     g.trace = Math.max(0, g.trace - driverCount(g, "deadair"));
     log(g, "Report masked.");
   } else {
@@ -493,6 +520,16 @@ function baseIntent(g: Game, f: Foe): Move {
   const t = g.cycle - f.born,
     odd = t % 2 === 1;
   switch (f.id) {
+    case "beacon":
+      return t % 3 === 0
+        ? { kind: "trace", n: 5 }
+        : { kind: "countdown", n: 3 - (t % 3) };
+    case "surveyor":
+      return { kind: "survey", n: usedSlots(g) >= 3 ? 3 : 1 };
+    case "spooler":
+      return odd ? { kind: "mend", n: 3 } : { kind: "hit", n: 2 };
+    case "medusa":
+      return odd ? { kind: "ground", n: 2 } : { kind: "trace", n: 2 };
     case "sentry":
       return odd ? { kind: "hit", n: 2 } : { kind: "trace", n: 2 };
     case "spotter":
@@ -535,7 +572,12 @@ export function reinforced(depth: number, n: NodeDef) {
 export function intent(g: Game, f: Foe): Move {
   const m = baseIntent(g, f);
   const extra = Number(reinforced(g.depth, node(g)));
-  if (m.kind === "hit" || m.kind === "trace" || m.kind === "leech")
+  if (
+    m.kind === "hit" ||
+    m.kind === "trace" ||
+    m.kind === "survey" ||
+    m.kind === "leech"
+  )
     m.n += extra;
   if (m.kind === "mirror") m.n = Math.max(1, g.queue.length) + extra;
   if (m.kind === "drain") m.times = 2 + extra;
@@ -543,6 +585,14 @@ export function intent(g: Game, f: Foe): Move {
 }
 export function intentText(m: Move) {
   switch (m.kind) {
+    case "countdown":
+      return "Report in " + m.n;
+    case "survey":
+      return "Scan +" + m.n + " Trace";
+    case "mend":
+      return "Mend " + m.n;
+    case "ground":
+      return "Drain " + m.n + " Mask";
     case "hit":
       return "Hit " + m.n + (m.times ? " × " + m.times : "");
     case "trace":
@@ -574,8 +624,25 @@ function act(g: Game, f: Foe, m: Move) {
     return;
   }
   const startStrain = g.strain,
-    startTrace = g.trace + LIMITS.trace * g.pings;
+    startTrace = g.trace + runnerLimits(g.runner).trace * g.pings;
   switch (m.kind) {
+    case "survey":
+      report(g, f, m.n);
+      break;
+    case "mend": {
+      const ally = alive(g)
+        .filter((a) => a.uid !== f.uid)
+        .sort((a, b) => b.max - b.hp - (a.max - a.hp) || a.uid - b.uid)[0];
+      if (ally) ally.hp = Math.min(ally.max, ally.hp + m.n);
+      else f.buffer += m.n;
+      break;
+    }
+    case "ground": {
+      const absorbed = Math.min(g.mask, m.n);
+      g.mask -= absorbed;
+      hurt(g, m.n - absorbed);
+      break;
+    }
     case "hit":
       for (let i = 0; i < (m.times || 1) && g.phase !== "lost"; i++)
         hurt(g, m.n);
@@ -617,8 +684,10 @@ function act(g: Game, f: Foe, m: Move) {
   const effect =
     g.strain > startStrain
       ? " · " + (g.strain - startStrain) + " Strain"
-      : g.trace + LIMITS.trace * g.pings > startTrace
-        ? " · " + (g.trace + LIMITS.trace * g.pings - startTrace) + " Trace"
+      : g.trace + runnerLimits(g.runner).trace * g.pings > startTrace
+        ? " · " +
+          (g.trace + runnerLimits(g.runner).trace * g.pings - startTrace) +
+          " Trace"
         : "";
   log(g, FOES[f.id].name + " · " + intentText(m) + effect + ".");
 }
@@ -653,6 +722,22 @@ export function enqueue(g: Game, uid: number, target: string | number) {
   g.queue.push({ uid, target });
   return true;
 }
+export function reorderQueue(g: Game, from: number, to: number) {
+  if (
+    g.phase !== "fight" ||
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= g.queue.length ||
+    to >= g.queue.length
+  )
+    return false;
+  const [step] = g.queue.splice(from, 1);
+  g.queue.splice(to, 0, step);
+  return true;
+}
 function cmd(
   g: Game,
   c: Card,
@@ -666,6 +751,52 @@ function cmd(
     return;
   }
   switch (c.id) {
+    case "escrow": {
+      const n = Math.min(g.mask, 2 + u);
+      g.mask -= n;
+      open(g, 1 + n);
+      break;
+    }
+    case "spotweld":
+      if (f) {
+        hit(g, f, 2 + u);
+        if (f.hp > 0 && f.hp <= Math.floor(f.max / 2)) f.fault += 2 + u;
+      }
+      break;
+    case "mitosis":
+      if (f) {
+        const amount = Math.min(f.rot, 2 + u);
+        corrupt(g, f, 1);
+        for (const a of alive(g)) if (a.uid !== f.uid) corrupt(g, a, amount);
+      }
+      break;
+    case "shutter":
+      open(g, 1 + u);
+      g.buffer += g.nodeFlags.includes("gateJam") ? 3 : 1;
+      break;
+    case "pullfuse": {
+      const d = g.drivers[0];
+      if (d) {
+        expire(g, d, 1);
+        open(g, 2 + u);
+      } else open(g, 1);
+      break;
+    }
+    case "groundwire": {
+      const spent = Math.min(g.buffer, 2 + u);
+      g.buffer -= spent;
+      g.mask += 1 + spent * 2;
+      break;
+    }
+    case "splitwave":
+      if (f) {
+        hit(g, f, 2 + u);
+        const other = alive(g)
+          .filter((a) => a.uid !== f.uid)
+          .sort((a, b) => a.hp - b.hp || a.uid - b.uid)[0];
+        if (other) other.fault += 2;
+      }
+      break;
     case "settlement": {
       const amount = Math.min(2, g.mask);
       g.mask -= amount;
@@ -699,7 +830,7 @@ function cmd(
     case "bloom": {
       const targets = alive(g);
       const n = (targets.some((f) => f.rot > 0) ? 2 : 1) + u;
-      for (const f of targets) f.rot += n;
+      for (const f of targets) corrupt(g, f, n);
       break;
     }
     case "mandate":
@@ -724,7 +855,7 @@ function cmd(
       g.buffer += (g.flags.includes("earlierFoe") ? 4 : 2) + u;
       break;
     case "biopsy":
-      if (f) f.rot += (g.strain >= 5 ? 3 : 1) + u;
+      if (f) corrupt(g, f, (g.strain >= 5 ? 3 : 1) + u);
       break;
     case "sutures":
       g.buffer += 2 + u;
@@ -769,7 +900,7 @@ function cmd(
       hit(g, f, 2 + u);
       break;
     case "spore":
-      if (f) f.rot += 2 + u;
+      if (f) corrupt(g, f, 2 + u);
       break;
     case "culture": {
       const dirty = !!f && f.rot > 0;
@@ -798,7 +929,7 @@ function cmd(
       break;
     case "caustic":
       if (f) {
-        f.rot += 2 + u;
+        corrupt(g, f, 2 + u);
         rot(g, f);
       }
       break;
@@ -845,7 +976,15 @@ function endDrivers(g: Game) {
     expire(g, d, 1);
   }
 }
-export function execute(g: Game) {
+export type CombatBeat = {
+  kind: "card" | "enemy" | "corruption" | "overload" | "sweep" | "runtime";
+  uid?: number;
+  label: string;
+};
+export function execute(
+  g: Game,
+  beat?: (state: Game, event: CombatBeat) => void,
+) {
   if (g.phase !== "fight") return false;
   g.last = [];
   g.turns++;
@@ -855,6 +994,7 @@ export function execute(g: Game) {
     nodeOnce(g, "overload");
     g.overloads++;
     log(g, "Overload used.");
+    beat?.(g, { kind: "overload", label: "Overload" });
   }
   const queue = g.queue.slice();
   for (let i = 0; i < queue.length && g.phase === "fight" && !cleared(g); i++) {
@@ -898,6 +1038,16 @@ export function execute(g: Game) {
           else g.mask += 2;
         }
       }
+      if (c.id === "ghostbeat") {
+        const aimed = typeof queue[i - 1].target === "number";
+        if (aimed) open(g, c.up ? 3 : 2);
+        else {
+          const weakest = alive(g).sort(
+            (a, b) => a.hp - b.hp || a.uid - b.uid,
+          )[0];
+          hit(g, weakest, c.up ? 4 : 3);
+        }
+      }
       if (c.id === "splice") {
         g.mask += c.up ? 2 : 1;
         g.buffer += c.up ? 2 : 1;
@@ -914,7 +1064,7 @@ export function execute(g: Game) {
           )[0];
           hit(g, weakest, 2 + Number(d.up));
         }
-      if (g.runner === "underground" && once(g, "bootleg")) open(g, 1);
+
       if (hasDriver(g, "loopdeck") && once(g, "loopdeck"))
         open(g, driverCount(g, "loopdeck"));
     } else log(g, d.name + " had no preceding Command.");
@@ -934,18 +1084,34 @@ export function execute(g: Game) {
     if (g.cash > oldCash) changes.push("₠ +" + (g.cash - oldCash));
     if (g.strain < oldStrain) changes.push("Strain −" + (oldStrain - g.strain));
     if (changes.length) log(g, d.name + " · " + changes.join(", ") + ".");
+    beat?.(g, { kind: "card", uid: c.uid, label: d.name });
   }
   if (g.phase === "fight" && !cleared(g)) {
     const original = alive(g).map((f) => ({ f, m: intent(g, f) }));
     for (const { f } of original) f.buffer = 0;
     for (const { f, m } of original) {
       if (g.phase !== "fight" || cleared(g)) break;
-      if (f.hp > 0) act(g, f, m);
+      if (f.hp > 0) {
+        const skipped = f.skip;
+        act(g, f, m);
+        beat?.(g, {
+          kind: "enemy",
+          uid: f.uid,
+          label: skipped ? "Suppressed" : intentText(m),
+        });
+      }
     }
-    if (g.phase === "fight") for (const a of alive(g)) rot(g, a);
+    if (g.phase === "fight")
+      for (const a of alive(g)) {
+        if (!a.rot) continue;
+        rot(g, a);
+        beat?.(g, { kind: "corruption", uid: a.uid, label: "Corruption" });
+      }
   }
   if (g.phase !== "fight") return true;
+  const activeDrivers = g.drivers.length;
   endDrivers(g);
+  if (activeDrivers) beat?.(g, { kind: "runtime", label: "Driver runtime" });
   g.discard.push(
     ...g.hand.filter(
       (uid) => !g.drivers.some((d) => d.uid === uid) && !g.spent.includes(uid),
@@ -957,6 +1123,7 @@ export function execute(g: Game) {
     g.archives += Number(g.lastArchive);
     g.lastPay =
       4 +
+      (g.nodeFlags.includes("voucher") ? 5 : 0) +
       (node(g).bonus === "bounty" ? 3 : 0) +
       Math.min(2, g.foes.filter((f) => f.hp <= 0).length) +
       (has(g, "credit") ? 2 : 0) +
@@ -986,6 +1153,7 @@ export function execute(g: Game) {
   if (g.cycle >= 6) {
     log(g, "Late-cycle sweep: +2 Trace.");
     addTrace(g, 2);
+    beat?.(g, { kind: "sweep", label: "Mesh sweep" });
     if ((g.phase as Phase) === "lost") return true;
   }
   g.cycle++;
@@ -997,29 +1165,37 @@ export function preview(g: Game) {
   execute(out);
   return out;
 }
-export function takeClear(g: Game) {
-  if (g.phase !== "clear") return;
-  g.eventId = g.events[g.depth];
-  if (g.lastArchive) {
-    const c = shuffled(
-      g,
-      g.deck.filter(
-        (c) =>
-          !c.up &&
-          !g.spent.includes(c.uid) &&
-          !g.drivers.some((d) => d.uid === c.uid),
-      ),
-    )[0];
-    if (c) {
-      c.up = true;
-      g.history.push("Archive patched " + CARDS[c.id].name);
-    }
+export function takeClear(g: Game, patchUid?: number | null) {
+  if (g.phase !== "clear") return false;
+  const offers = g.lastArchive ? patchOffer(g) : [];
+  const c =
+    patchUid === undefined ? offers[0] : offers.find((v) => v.uid === patchUid);
+  if (patchUid != null && !c) return false;
+  if (c) {
+    c.up = true;
+    g.history.push("Archive patched " + CARDS[c.id].name);
   }
+  g.eventId = g.events[g.depth];
   g.depth++;
   g.phase = "event";
+  return true;
 }
 export function eventReason(g: Game, op: string): string {
-  if (op === "clearPing" && (!g.pings || g.strain + 3 >= LIMITS.strain))
+  const prices: Record<string, number> = {
+    benchPatch: 3,
+    clinic: 4,
+    reboot: 2,
+    mapping: 3,
+  };
+  if (g.cash < (prices[op] || 0)) return "Need " + prices[op] + " e-cash";
+  if (op === "benchPatch" && !patchOffer(g).length) return "No eligible card";
+  if (op === "reboot" && !g.spent.length) return "No spent Driver";
+  if (op === "manifest" && g.strain + 2 >= runnerLimits(g.runner).strain)
+    return "Would exceed Strain limit";
+  if (
+    op === "clearPing" &&
+    (!g.pings || g.strain + 3 >= runnerLimits(g.runner).strain)
+  )
     return !g.pings ? "No confirmed pings" : "Would exceed Strain limit";
   if (op === "rarePing" && g.pings >= 2) return "Would confirm a third ping";
   if (op === "runtime" && !g.drivers.length) return "No Driver installed";
@@ -1028,13 +1204,13 @@ export function eventReason(g: Game, op: string): string {
   if (op === "patchStrain" && !patchable(g).length) return "No available patch";
   if (
     ["burnTrace", "patchStrain"].includes(op) &&
-    g.strain + (op === "burnTrace" ? 2 : 1) >= LIMITS.strain
+    g.strain + (op === "burnTrace" ? 2 : 1) >= runnerLimits(g.runner).strain
   )
     return "Would exceed Strain limit";
   if (
-    ["heal2trace", "cutTrace"].includes(op) &&
+    ["heal2trace", "cutTrace", "sellBearing"].includes(op) &&
     g.pings === 2 &&
-    g.trace + 2 >= LIMITS.trace
+    g.trace + 2 >= runnerLimits(g.runner).trace
   )
     return "Would confirm a third ping";
   return "";
@@ -1059,12 +1235,39 @@ export function patchable(g: Game) {
       !g.drivers.some((d) => d.uid === c.uid),
   );
 }
+export function patchOffer(g: Game): Card[] {
+  const local = {
+    ...g,
+    rng: (g.seed ^ Math.imul(g.depth + 1, 0x9e3779b1)) >>> 0,
+  };
+  const eligible = new Set(patchable(g).map((c) => c.uid));
+  const order = shuffled(local, g.deck).filter((c) => eligible.has(c.uid));
+  const distinct = order.filter(
+    (c, i) => order.findIndex((other) => other.id === c.id) === i,
+  );
+  return [...distinct, ...order.filter((c) => !distinct.includes(c))].slice(
+    0,
+    3,
+  );
+}
 export function rareOffer(g: Game, commit = false) {
   const pool = Object.values(CARDS).filter(
     (c) =>
       c.tier === "rare" && (!EXCLUSIVE[c.id] || EXCLUSIVE[c.id] === g.runner),
   );
   return shuffled(commit ? g : { ...g }, pool)[0];
+}
+export function recoveredCard(g: Game) {
+  const options = Object.values(CARDS).filter(
+    (d) =>
+      d.tier === "field" &&
+      (!EXCLUSIVE[d.id] || EXCLUSIVE[d.id] === g.runner) &&
+      !g.deck.some((c) => c.id === d.id),
+  );
+  return (
+    shuffled({ ...g, rng: (g.seed + g.depth * 3331) >>> 0 }, options)[0] ||
+    CARDS.splitwave
+  );
 }
 export function applyEvent(g: Game, op: string, uid?: number) {
   const ev = EVENTS.find((e) => e.id === g.eventId);
@@ -1076,6 +1279,48 @@ export function applyEvent(g: Game, op: string, uid?: number) {
     return false;
   let desc = ev.choices.find((c) => c.op === op)!.title;
   switch (op) {
+    case "benchPatch": {
+      const c = patchOffer(g).find((c) => c.uid === uid);
+      if (!c) return false;
+      g.cash -= 3;
+      c.up = true;
+      desc += " · " + CARDS[c.id].name;
+      break;
+    }
+    case "recoverCard": {
+      const d = recoveredCard(g);
+      newCard(g, d.id);
+      desc += " · " + d.name;
+      break;
+    }
+    case "sellBox":
+      pay(g, 4);
+      break;
+    case "sellBearing":
+      pay(g, 4);
+      addTrace(g, 2);
+      break;
+    case "manifest":
+      pay(g, 6);
+      hurt(g, 2, false);
+      break;
+    case "reboot":
+      g.cash -= 2;
+      g.spent.pop();
+      break;
+    case "clinic":
+      g.cash -= 4;
+      g.strain = Math.max(0, g.strain - 4);
+      break;
+    case "mapping":
+      g.cash -= 3;
+      g.nextNodeEffect = "mapping";
+      break;
+    case "quiet":
+    case "buffer":
+    case "voucher":
+      g.nextNodeEffect = op;
+      break;
     case "heal3":
       g.strain = Math.max(0, g.strain - 3);
       break;
@@ -1136,6 +1381,7 @@ export function applyEvent(g: Game, op: string, uid?: number) {
 export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
   if (g.phase !== "edit") return false;
   if (op === "install" || op === "replace") {
+    if (serviceKind(g.depth) !== "draft") return false;
     if (!id || !g.offers.includes(id)) return false;
     if (op === "replace") {
       if (
@@ -1153,16 +1399,16 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
         (c.up ? " +" : ""),
     );
   } else if (op === "patch") {
-    if (!g.freePatches || !patchable(g).some((c) => c.uid === uid))
+    if (
+      serviceKind(g.depth) !== "patch" ||
+      !g.freePatches ||
+      !patchOffer(g).some((c) => c.uid === uid)
+    )
       return false;
     g.freePatches--;
     const c = card(g, uid!);
     c.up = true;
     g.history.push("Patched " + CARDS[c.id].name);
-  } else if (op === "cut") {
-    if (!removable(g).some((c) => c.uid === uid)) return false;
-    g.history.push("Cut " + CARDS[card(g, uid!).id].name);
-    removeCard(g, uid!);
   } else if (op !== "pass") return false;
   enterNode(g);
   return true;

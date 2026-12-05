@@ -23,10 +23,9 @@ export type CardDef = {
   time?: number;
 };
 export type Runner = {
+  limits: { strain: number; trace: number };
   name: string;
   role: string;
-  passive: string;
-  trait: string;
   color: string;
   deck: string[];
   signature: string;
@@ -34,10 +33,9 @@ export type Runner = {
 };
 export const RUNNERS: Record<RunnerId, Runner> = {
   corpo: {
+    limits: { strain: 17, trace: 8 },
     name: "Corpo",
-    role: "Counterintelligence",
-    trait: "Plausible denial",
-    passive: "The first report you fully mask each cycle opens 1 lock.",
+    role: "Port-security auditor",
     color: "#c8de83",
     signature: "Quiet Office",
     portrait: "corpo",
@@ -55,11 +53,9 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     ],
   },
   underground: {
+    limits: { strain: 15, trace: 9 },
     name: "Underground",
     role: "Signal pirate",
-    trait: "Bootleg sequence",
-    passive:
-      "The first valid Operator you execute each cycle opens 1 extra lock.",
     color: "#f5a45f",
     signature: "Loop Deck",
     portrait: "underground",
@@ -77,10 +73,9 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     ],
   },
   specops: {
+    limits: { strain: 21, trace: 6 },
     name: "Spec Ops",
-    role: "Field interdiction",
-    trait: "Forced entry",
-    passive: "The first Daemon you disable each cycle opens 1 lock.",
+    role: "Interdiction officer",
     color: "#86dce5",
     signature: "Rangefinder",
     portrait: "specops",
@@ -98,11 +93,9 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     ],
   },
   biohacker: {
+    limits: { strain: 19, trace: 7 },
     name: "Biohacker",
     role: "Wetware specialist",
-    trait: "Metabolism",
-    passive:
-      "The first corrupted Daemon disabled each cycle heals 1 Strain and clears 1 partial Trace.",
     color: "#c6a2ee",
     signature: "Residue",
     portrait: "biohacker",
@@ -155,7 +148,7 @@ define(
   1,
   "hybrid",
   "breach",
-  "Open 1 lock or hit a Daemon for 1.",
+  "Open 1 lock or hit for 1.",
   "Open 2 locks or hit for 2.",
   "Neutral",
   "base",
@@ -191,7 +184,7 @@ define(
   1,
   "self",
   "guard",
-  "Gain 2 Buffer against hits this cycle.",
+  "Gain 2 Buffer.",
   "Gain 4 Buffer.",
   "Neutral",
   "base",
@@ -203,8 +196,8 @@ define(
   1,
   "self",
   "cloak",
-  "Block the next 2 Trace this cycle.",
-  "Block the next 4 Trace.",
+  "Gain 2 Mask.",
+  "Gain 4 Mask.",
   "Neutral",
   "base",
 );
@@ -215,8 +208,8 @@ define(
   1,
   "self",
   "operator",
-  "Replay the Command immediately before this, on its original target.",
-  "Replay it and gain 1 Buffer.",
+  "Replay the preceding Command on the same target.",
+  "Replay the preceding Command on the same target. Gain 1 Buffer.",
   "Neutral",
 );
 define(
@@ -238,7 +231,7 @@ define(
   "hybrid",
   "cloak",
   "Open 1 lock or hit for 1. Gain 1 Mask.",
-  "Also gain 1 extra Mask.",
+  "Open 1 lock or hit for 1. Gain 2 Mask.",
   "Corpo",
 );
 define(
@@ -248,8 +241,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. Open 1 more if you have Mask available.",
-  "Open 1 additional lock.",
+  "Open 1 lock, plus 1 if you have Mask.",
+  "Open 2 locks, plus 1 if you have Mask.",
   "Corpo",
 );
 define(
@@ -259,8 +252,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. The first Expense Account each node earns 2 e-cash.",
-  "Open 2 locks instead.",
+  "Open 1 lock. First use per node earns 2 e-cash.",
+  "Open 2 locks. First use per node earns 2 e-cash.",
   "Corpo",
 );
 define(
@@ -271,7 +264,7 @@ define(
   "self",
   "cloak",
   "Gain 2 Mask and 1 Buffer. Gain 3 Buffer instead if you have a confirmed ping.",
-  "Gain 3 Mask instead.",
+  "Gain 3 Mask and 1 Buffer. Gain 3 Buffer instead if you have a confirmed ping.",
   "Corpo",
 );
 define(
@@ -281,8 +274,8 @@ define(
   1,
   "self",
   "operator",
-  "If preceded by a Command, gain 1 Mask and 1 Buffer.",
-  "Gain 2 of each instead.",
+  "After a Command, gain 1 Mask and 1 Buffer.",
+  "After a Command, gain 2 Mask and 2 Buffer.",
   "Underground",
 );
 define(
@@ -303,8 +296,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 1 Mask. The first Counterfeit each node earns 3 e-cash.",
-  "Gain 3 Mask instead.",
+  "Gain 1 Mask. First use per node earns 3 e-cash.",
+  "Gain 3 Mask. First use per node earns 3 e-cash.",
   "Underground",
 );
 define(
@@ -314,7 +307,7 @@ define(
   1,
   "foe",
   "attack",
-  "Apply 2 Fault. The next direct hit spends it for bonus damage.",
+  "Apply 2 Fault.",
   "Apply 3 Fault.",
   "Spec Ops",
 );
@@ -348,7 +341,7 @@ define(
   "self",
   "guard",
   "Gain 2 Buffer, or 4 if an earlier Command in this queue targeted a Daemon.",
-  "Gain 3 Buffer, or 5 after a targeted Command.",
+  "Gain 3 Buffer, or 5 if an earlier Command in this queue targeted a Daemon.",
   "Spec Ops",
 );
 define(
@@ -358,7 +351,7 @@ define(
   1,
   "foe",
   "corrupt",
-  "Apply 2 Corruption. It ticks after Daemons act, then decays by 1.",
+  "Apply 2 Corruption.",
   "Apply 3 Corruption.",
   "Biohacker",
 );
@@ -370,7 +363,7 @@ define(
   "foe",
   "corrupt",
   "Hit for 1. If target is corrupted, heal 1 Strain.",
-  "Hit for 2 instead.",
+  "Hit for 2. If the target is corrupted, heal 1 Strain.",
   "Biohacker",
 );
 define(
@@ -392,7 +385,7 @@ define(
   "self",
   "guard",
   "Gain 2 Buffer. Heal 1 Strain if any online Daemon has Corruption.",
-  "Gain 3 Buffer instead.",
+  "Gain 3 Buffer. Heal 1 Strain if any online Daemon has Corruption.",
   "Biohacker",
 );
 define(
@@ -402,8 +395,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. The first Relay Dividend each node earns 2 e-cash.",
-  "Earn 3 e-cash instead.",
+  "Open 1 lock. First use per node earns 2 e-cash.",
+  "Open 1 lock. First use per node earns 3 e-cash.",
   "Neutral",
 );
 define(
@@ -414,7 +407,7 @@ define(
   "foe",
   "attack",
   "Hit for 1. With an active Driver, burn 1 Runtime from the oldest to hit for 4.",
-  "Hit for 2 or 5.",
+  "Hit for 2. With an active Driver, burn 1 Runtime from the oldest to hit for 5.",
   "Neutral",
 );
 define(
@@ -424,8 +417,8 @@ define(
   1,
   "self",
   "driver",
-  "Gain 1 Mask on install and at the start of each later cycle.",
-  "Gain 2 Mask instead.",
+  "Gain 1 Mask each cycle, starting now.",
+  "Gain 2 Mask each cycle, starting now.",
   "Corpo",
   "field",
   3,
@@ -437,8 +430,8 @@ define(
   1,
   "self",
   "driver",
+  "First valid Operator each cycle opens 1 lock.",
   "The first valid Operator each cycle also opens 1 lock.",
-  "Lasts 5 cycles.",
   "Underground",
   "field",
   3,
@@ -451,7 +444,7 @@ define(
   "self",
   "driver",
   "Every direct hit deals +1 damage.",
-  "Lasts 4 cycles.",
+  "Every direct hit deals +1 damage.",
   "Spec Ops",
   "field",
   2,
@@ -464,7 +457,7 @@ define(
   "self",
   "driver",
   "Your first direct hit each cycle applies 1 Corruption before damage.",
-  "Apply 2 Corruption instead.",
+  "Your first direct hit each cycle applies 2 Corruption before damage.",
   "Biohacker",
   "field",
   3,
@@ -476,8 +469,8 @@ define(
   1,
   "self",
   "driver",
-  "Gain 2 Buffer on install and at the start of each later cycle.",
-  "Lasts 5 cycles.",
+  "Gain 2 Buffer each cycle, starting now.",
+  "Gain 2 Buffer each cycle, starting now.",
   "Neutral",
   "field",
   3,
@@ -490,7 +483,7 @@ define(
   "self",
   "driver",
   "Overload costs 1 less Strain while installed (minimum 1).",
-  "Lasts 5 cycles.",
+  "Overload costs 1 less Strain while installed (minimum 1).",
   "Neutral",
   "field",
   3,
@@ -502,7 +495,7 @@ define(
   2,
   "self",
   "cloak",
-  "Remove 3 partial Trace. Confirmed pings stay.",
+  "Remove 3 partial Trace.",
   "Remove 5 partial Trace.",
   "Corpo",
 );
@@ -514,7 +507,7 @@ define(
   "foe",
   "cloak",
   "Weaken this Daemon's next report by 2. Also hit for 1.",
-  "Weaken by 3 and hit for 2.",
+  "Weaken this Daemon's next report by 3. Also hit for 2.",
   "Corpo",
 );
 define(
@@ -525,7 +518,7 @@ define(
   "gate",
   "breach",
   "Open 2 locks if preceded by an Operator, otherwise 1.",
-  "Open 3 after an Operator.",
+  "Open 3 locks if preceded by an Operator, otherwise 1.",
   "Underground",
 );
 define(
@@ -536,7 +529,7 @@ define(
   "self",
   "attack",
   "Hit every online Daemon for 2.",
-  "Hit each for 3.",
+  "Hit every online Daemon for 3.",
   "Spec Ops",
 );
 define(
@@ -547,7 +540,7 @@ define(
   "foe",
   "corrupt",
   "Apply 2 Corruption, then trigger one Corruption tick immediately.",
-  "Apply 3 before triggering.",
+  "Apply 3 Corruption, then trigger one Corruption tick immediately.",
   "Biohacker",
 );
 define(
@@ -558,7 +551,7 @@ define(
   "gate",
   "breach",
   "Take 1 Strain to open 3 locks.",
-  "Open 4 locks for the same cost.",
+  "Take 1 Strain to open 4 locks.",
   "Biohacker",
 );
 define(
@@ -580,7 +573,7 @@ define(
   "self",
   "operator",
   "After a Command, gain 2 Buffer and open 1 lock.",
-  "Gain 3 Buffer and open 2 locks.",
+  "After a Command, gain 3 Buffer and open 2 locks.",
   "Underground",
 );
 define(
@@ -591,7 +584,7 @@ define(
   "foe",
   "attack",
   "Hit for 2, ignoring Buffer and Plating.",
-  "Hit for 3.",
+  "Hit for 3, ignoring Buffer and Plating.",
   "Spec Ops",
 );
 define(
@@ -602,7 +595,7 @@ define(
   "self",
   "corrupt",
   "Heal 2 Strain. Add 1 partial Trace.",
-  "Heal 3 Strain.",
+  "Heal 3 Strain. Add 1 partial Trace.",
   "Biohacker",
 );
 define(
@@ -613,7 +606,7 @@ define(
   "gate",
   "breach",
   "Open 4 locks. Add 1 partial Trace.",
-  "Open 5 locks.",
+  "Open 5 locks. Add 1 partial Trace.",
   "Neutral",
   "rare",
 );
@@ -625,7 +618,7 @@ define(
   "foe",
   "cloak",
   "Cancel the target's next action this cycle. Open 1 lock.",
-  "Also open a second lock.",
+  "Cancel the target's next action this cycle. Open 2 locks.",
   "Neutral",
   "rare",
 );
@@ -637,7 +630,7 @@ define(
   "hybrid",
   "attack",
   "Open 2 locks or hit for 3. Add 1 partial Trace.",
-  "Open 3 locks or hit for 4.",
+  "Open 3 locks or hit for 4. Add 1 partial Trace.",
   "Neutral",
   "rare",
 );
@@ -649,7 +642,7 @@ define(
   "self",
   "operator",
   "Replay the previous Command twice on its original target.",
-  "Also gain 2 Mask.",
+  "Replay the preceding Command twice on its original target. Gain 2 Mask.",
   "Underground",
   "rare",
 );
@@ -661,7 +654,7 @@ define(
   "self",
   "driver",
   "At cycle end heal 1 Strain, including on a node exit.",
-  "Lasts 5 cycles.",
+  "At cycle end heal 1 Strain, including on a node exit.",
   "Biohacker",
   "rare",
   3,
@@ -674,7 +667,7 @@ define(
   "self",
   "driver",
   "Fully masked reports subtract 1 partial Trace.",
-  "Lasts 5 cycles.",
+  "Fully masked reports subtract 1 partial Trace.",
   "Corpo",
   "rare",
   3,
@@ -687,7 +680,7 @@ define(
   "foe",
   "attack",
   "Hit for 5. On a kill open 2 locks.",
-  "Hit for 6.",
+  "Hit for 6. On a kill open 2 locks.",
   "Spec Ops",
   "rare",
 );
@@ -699,7 +692,7 @@ define(
   "foe",
   "attack",
   "Spend up to 2 unused Mask. Hit for 1, plus 2 for each Mask spent.",
-  "Base hit rises to 2.",
+  "Spend up to 2 unused Mask. Hit for 2, plus 2 for each Mask spent.",
   "Corpo",
 );
 define(
@@ -710,7 +703,7 @@ define(
   "self",
   "cloak",
   "Gain 2 Mask. Once per node, extend your oldest online Driver by 1 Runtime.",
-  "Gain 3 Mask instead.",
+  "Gain 3 Mask. Once per node, extend your oldest online Driver by 1 Runtime.",
   "Corpo",
 );
 define(
@@ -721,7 +714,7 @@ define(
   "self",
   "driver",
   "Your first valid Operator each cycle also hits the weakest Daemon for 2.",
-  "Hit for 3 instead.",
+  "Your first valid Operator each cycle also hits the weakest Daemon for 3.",
   "Underground",
   "field",
   3,
@@ -734,7 +727,7 @@ define(
   "foe",
   "operator",
   "Hit for 2. If the preceding card was an Operator, gain 2 Mask.",
-  "Hit for 3.",
+  "Hit for 3. If the preceding card was an Operator, gain 2 Mask.",
   "Underground",
 );
 define(
@@ -745,7 +738,7 @@ define(
   "foe",
   "attack",
   "Hit for 2. The first kill by Field Strip in a node pays 3 e-cash.",
-  "Hit for 3.",
+  "Hit for 3. The first kill by Field Strip in a node pays 3 e-cash.",
   "Spec Ops",
 );
 define(
@@ -756,7 +749,7 @@ define(
   "self",
   "cloak",
   "Hit every online Daemon for 1, then gain 3 Mask.",
-  "Gain 4 Mask instead.",
+  "Hit every online Daemon for 1, then gain 4 Mask.",
   "Spec Ops",
 );
 define(
@@ -767,7 +760,7 @@ define(
   "foe",
   "corrupt",
   "Remove up to 2 Corruption from the target. Heal that much Strain, then hit for 2.",
-  "Hit for 3 after healing.",
+  "Remove up to 2 Corruption from the target. Heal that much Strain, then hit for 3.",
   "Biohacker",
 );
 define(
@@ -778,14 +771,102 @@ define(
   "self",
   "corrupt",
   "Apply 1 Corruption to every Daemon, or 2 each if any is already corrupted.",
-  "Apply 1 additional stack to each.",
+  "Apply 2 Corruption to every Daemon, or 3 each if any is already corrupted.",
   "Biohacker",
+);
+define(
+  "escrow",
+  "Escrow Key",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Spend up to 2 Mask. Open 1 lock plus 1 per Mask spent.",
+  "Spend up to 3 Mask. Open 1 lock plus 1 per Mask spent.",
+  "Corpo",
+);
+define(
+  "ghostbeat",
+  "Ghost Beat",
+  "Operator",
+  1,
+  "self",
+  "operator",
+  "After a Command targeting a Daemon, open 2 locks. After any other Command, hit the weakest Daemon for 3.",
+  "After a Command targeting a Daemon, open 3 locks. After any other Command, hit the weakest Daemon for 4.",
+  "Underground",
+);
+define(
+  "spotweld",
+  "Spot Weld",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Hit for 2. If the target survives at half Integrity or lower, apply 2 Fault.",
+  "Hit for 3. If the target survives at half Integrity or lower, apply 3 Fault.",
+  "Spec Ops",
+);
+define(
+  "mitosis",
+  "Mitosis",
+  "Command",
+  1,
+  "foe",
+  "corrupt",
+  "Copy up to 2 of this target’s Corruption to every other Daemon. Add 1 to the target.",
+  "Copy up to 3 of this target’s Corruption to every other Daemon. Add 1 to the target.",
+  "Biohacker",
+);
+define(
+  "shutter",
+  "Drop Shutter",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock. Gain 1 Buffer, or 3 if the half-gate relay has tripped.",
+  "Open 2 locks. Gain 1 Buffer, or 3 if the half-gate relay has tripped.",
+);
+define(
+  "pullfuse",
+  "Pull Fuse",
+  "Command",
+  1,
+  "gate",
+  "driver",
+  "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 2 locks instead.",
+  "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 3 locks instead.",
+);
+define(
+  "groundwire",
+  "Ground Wire",
+  "Command",
+  1,
+  "self",
+  "guard",
+  "Spend up to 2 Buffer. Gain 1 Mask plus 2 Mask per Buffer spent.",
+  "Spend up to 3 Buffer. Gain 1 Mask plus 2 Mask per Buffer spent.",
+);
+define(
+  "splitwave",
+  "Split Wave",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Hit for 2. Apply 2 Fault to the weakest other Daemon.",
+  "Hit for 3. Apply 2 Fault to the weakest other Daemon.",
 );
 export const CARDS: Record<string, CardDef> = Object.fromEntries(
   catalog.map((c) => [c.id, c]),
 );
 // Group is an affinity for themed offers. Only entries here require a specific runner.
 export const EXCLUSIVE: Record<string, RunnerId> = {
+  escrow: "corpo",
+  ghostbeat: "underground",
+  spotweld: "specops",
+  mitosis: "biohacker",
   settlement: "corpo",
   retainer: "corpo",
   backbeat: "underground",
@@ -838,86 +919,114 @@ export function runtimeOf(d: CardDef, up: boolean) {
 }
 export type FoeDef = { name: string; hp: number; role: string; about: string };
 export const FOES: Record<string, FoeDef> = {
+  beacon: {
+    name: "Beacon",
+    hp: 12,
+    role: "Transmitter",
+    about:
+      "Charges for two cycles, then reports 5 Trace on the third. Time a gate jam or build Mask for the broadcast.",
+  },
+  surveyor: {
+    name: "Surveyor",
+    hp: 10,
+    role: "Tracker",
+    about:
+      "Reports 1 Trace, or 3 if you execute three or more slots. Mask blocks the scan.",
+  },
+  spooler: {
+    name: "Spooler",
+    hp: 10,
+    role: "Maintenance",
+    about:
+      "Alternates restoring 3 Integrity to the most damaged ally and hitting for 2. Alone, its repair grants itself 3 Buffer.",
+  },
+  medusa: {
+    name: "Medusa",
+    hp: 10,
+    role: "Discharger",
+    about:
+      "Alternates draining 2 Mask and reporting 2 Trace. Missing Mask becomes direct damage that Buffer can absorb.",
+  },
   sentry: {
     name: "Sentry",
-    hp: 4,
+    hp: 9,
     role: "Patrol",
     about: "Alternates physical feedback and a position report.",
   },
   spotter: {
     name: "Spotter",
-    hp: 3,
+    hp: 6,
     role: "Observer",
     about:
       "Marks you. The next unblocked report consumes all Tags for extra Trace.",
   },
   uplink: {
     name: "Uplink",
-    hp: 5,
+    hp: 10,
     role: "Reporter",
     about: "Broadcasts your position every cycle. Tags strengthen the report.",
   },
   bulwark: {
     name: "Bulwark",
-    hp: 6,
+    hp: 13,
     role: "Shield",
     about:
       "Starts with Plating. Alternates a physical hit and shielding an ally.",
   },
   coil: {
     name: "Feedback Coil",
-    hp: 4,
+    hp: 9,
     role: "Striker",
     about:
       "Charges Amplify, then strikes twice. Amplify persists until disabled.",
   },
   reaper: {
     name: "Reaper",
-    hp: 5,
+    hp: 9,
     role: "Disruptor",
     about:
       "Drains the oldest active Driver. Without a Driver it strikes instead.",
   },
   fork: {
     name: "Fork",
-    hp: 2,
+    hp: 4,
     role: "Replicator",
     about:
       "Alternates a report and replication, up to three live Daemons total.",
   },
   ledger: {
     name: "Ledger",
-    hp: 5,
+    hp: 9,
     role: "Auditor",
     about:
       "Alternates reporting your position and restoring damaged gate locks.",
   },
   leech: {
     name: "Leech",
-    hp: 4,
+    hp: 9,
     role: "Parasite",
     about:
       "Deals physical feedback and repairs itself when damage gets through.",
   },
   warden: {
     name: "Warden",
-    hp: 6,
+    hp: 12,
     role: "Interlock",
     about:
-      "While online, holds the gate's final lock. Alternates a hit and a report.",
+      "Holds the final lock while above half Integrity. Alternates a hit and a report.",
   },
   mirror: {
     name: "Mirror",
-    hp: 4,
+    hp: 8,
     role: "Reflector",
     about:
       "Alternates gaining Buffer and a feedback hit that grows with your queue length.",
   },
   pylon: {
     name: "Black Pylon",
-    hp: 10,
+    hp: 18,
     role: "Anchor",
     about:
-      "Holds the last two locks. Cycles through a report, a double hit and a gate repair.",
+      "Holds the final two locks while above half Integrity. Cycles through a report, a double hit and a gate repair.",
   },
 };

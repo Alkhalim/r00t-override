@@ -8,20 +8,24 @@ Open **index.html** in a modern desktop or mobile browser. Keep it alongside **g
 
 Choose a runner, fit the offered equipment, and select a route. Each cycle, draw five and queue up to three execution slots. Click a hand card, then its highlighted target. Overload opens a fourth slot at a Strain cost. The forecast shows the result before you commit. Clear the gate or disable every Daemon to leave a node.
 
-Every service stop offers an exclusive signature and shared cards. Install, replace, patch, or cut a card. Two free patch kits last the run; additional patches are available for e-cash. You can also spend e-cash on hardware or a paid patch before using the free edit. Drivers run immediately and carry their remaining Runtime across nodes. Confirmed pings, partial Trace and Strain persist throughout the run.
+Card exchanges offer one class signature and two shared cards. Install one or replace a card. At patch benches before nodes 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each bench also sells an extra patch for 6 e-cash. Hardware is available at both stops. Drivers run immediately and carry their remaining Runtime across nodes. Confirmed pings, partial Trace and Strain persist throughout the run.
 
-See **Field manual** for timing, statuses, and controls. **Registry** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
+Drag queued cards to reorder them or use the arrow keys on a focused grip. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the sound switch in the toolbar.
+
+See **Help** for timing, statuses, and controls. **Unlocks** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
 
 ## Runner choices
 
-| Runner | Starting hardware | A possible deck direction |
-| --- | --- | --- |
-| Corpo | Diplomatic Seal and one of three field modules | Mask reports to open locks. Draft Settlement to convert spare Mask into direct damage. |
-| Underground | Choose three of five field modules | Chain Operators to advance through gates. Backbeat turns a valid chain into a hit against the weakest Daemon. |
-| Spec Ops | Breach Rig with built-in protection and an opening damage bonus | Disable Daemons to open locks. Field Strip pays e-cash on a finishing hit. |
-| Biohacker | Somatic Link and one of three field modules | Stack Corruption, spread it with Cross Culture, or consume it with Harvest to recover Strain. |
+A runner loses at the Strain limit or on the third confirmed ping. Trace per ping is the number of unmasked reports’ Trace points required to fill a bar. Overflow carries over. The limits belong to the runner. Passive effects come from equipped gear.
 
-The roster contains 55 cards and 12 Daemon types. Each six-node run visits a selection of 15 locations, with five between-node encounters drawn without replacement from 10 events. Every class has a unique ten-card starting program, dedicated signature offers, and access to shared strategies.
+| Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
+| --- | ---: | ---: | --- | --- |
+| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Mask reports, then convert spare Mask into damage with Settlement. |
+| Underground | 15 | 9 | 3 modules of choice | Chain Operators to open locks. Use Backbeat to hit the weakest Daemon. |
+| Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Keep targeting reporters while opening the gate. |
+| Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
+
+The roster contains 63 cards and 16 Daemon types. Each six-node run visits a selection of 15 locations, with five between-node encounters drawn without replacement from 13 events. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies.
 
 ## Publish on GitHub Pages
 
@@ -53,7 +57,7 @@ The build refreshes the playable `game.js` in the project root and produces a de
 
 | File | What it controls |
 | --- | --- |
-| `src/content.ts` | Runner decks and traits, card text and values, exclusivity, Daemon descriptions |
+| `src/content.ts` | Runner decks and limits, card text and values, exclusivity, Daemon descriptions |
 | `src/engine.ts` | Card effects, turn order, enemy actions, Trace, Strain, rewards, shops, and deck edits |
 | `src/missions.ts` | Branches, enemy lineups, route rewards, and street encounters |
 | `src/gear.ts` | Starting kits, hardware, registry milestones, skins, and security levels |
@@ -70,13 +74,19 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
-The release check covered 1,920 runs: 80 seeds × four classes × two policies × three security ranks. Rank 0 used the fresh hardware pool; the higher ranks used the unlocked pool. Strategies could see the same one-cycle forecast available on the board. The maximum length of a winning run in this sample was 22 cycles.
+The balance check covered 1,920 runs with 80 seeds, four classes, two policies and three security ranks. Perimeter used the fresh hardware pool. Higher ranks used the unlocked pool. Both policies use the visible one-cycle forecast.
 
 | Security | Quick-policy wins | Deliberate-policy wins |
 | --- | ---: | ---: |
-| Perimeter | 266 / 320 (83%) | 300 / 320 (94%) |
-| Hardpoint | 209 / 320 (65%) | 282 / 320 (88%) |
-| Black Site | 165 / 320 (52%) | 220 / 320 (69%) |
+| Perimeter | 223 / 320 (70%) | 279 / 320 (87%) |
+| Hardpoint | 134 / 320 (42%) | 226 / 320 (71%) |
+| Black Site | 107 / 320 (33%) | 203 / 320 (63%) |
 
-These figures distinguish the ranks and show the value of planning. Actual player difficulty and the 30-minute pacing target still need human playtest data.
+The deliberate policy’s median winning Perimeter run took 14–19 cycles depending on class. The longest win across all ranks in this sample took 32 cycles. The 30-minute target still needs human timing data. Spec Ops was the most vulnerable to Trace at Black Site, winning 39 of 80 deliberate runs.
+
+For a strategy comparison, pass `--tactic purge-only` to exclude direct gate targets. With Perimeter and the deliberate policy, this won 105 of 320 runs. Gear and cards can still open locks indirectly. Use `--tactic breach` to favor the gate.
+
+## Artwork and audio
+
+The [sprite generation briefs](art/briefs.txt) document the Dockside OS artwork. The interface includes [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) list the original Kenney CC0 clips and the edits used here. Assets ship with the game for offline play.
 

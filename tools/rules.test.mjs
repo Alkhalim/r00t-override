@@ -8,6 +8,7 @@ import {
   equipmentPool,
   checkProfile,
   maxRank,
+  kitLabel,
 } from "../src/progression.ts";
 import {
   createGame,
@@ -28,6 +29,11 @@ import {
   takeClear,
   buyHardware,
   buyPatch,
+  runnerLimits,
+  patchOffer,
+  reorderQueue,
+  protectedLocks,
+  serviceKind,
 } from "../src/engine.ts";
 
 function battle(ids, runner = "corpo", nodeId = "bell-buoy") {
@@ -70,7 +76,7 @@ test("all mission, deck and unlock references resolve; every class sees signatur
     }
   }
 });
-test("late signatures arrive patched and paid work preserves the free edit and patch kits", () => {
+test("late signatures arrive patched and exchanges preserve free patch kits", () => {
   const g = createGame("biohacker", 19);
   g.depth = 3;
   selectRoute(g, routeOptions(g)[0].id);
@@ -79,7 +85,7 @@ test("late signatures arrive patched and paid work preserves the free edit and p
   assert.equal(EXCLUSIVE[id], "biohacker");
   assert.ok(!g.deck.some((c) => c.id === id));
   g.cash = 20;
-  assert.ok(buyPatch(g, uid));
+  assert.equal(buyPatch(g, uid), false);
   assert.equal(g.freePatches, 2);
   assert.ok(applyEdit(g, "install", undefined, id));
   assert.ok(g.deck.find((c) => c.id === id).up);
@@ -148,11 +154,11 @@ test("rig choices enforce class rules, selection uniqueness, unlock gates and a 
 test("a full partial bar confirms a ping, retains overflow, and the third ends the run", () => {
   const g = battle(["brace"], "underground", "ticket-window");
   g.pings = 1;
-  g.trace = 5;
+  g.trace = runnerLimits(g.runner).trace - 1;
   execute(g);
   assert.equal(g.pings, 2);
   assert.equal(g.trace, 1);
-  g.trace = 5;
+  g.trace = runnerLimits(g.runner).trace - 1;
   execute(g);
   assert.equal(g.phase, "lost");
   assert.equal(g.pings, 3);
@@ -165,17 +171,18 @@ test("overload only charges on using a fourth slot, before a lethal opening comm
   assert.equal(g.overloads, 0);
   const h = battle(["mask", "brace", "brace", "brace"]);
   h.over = true;
-  h.strain = 9;
+  h.strain = runnerLimits(h.runner).strain - 2;
   for (let i = 0; i < 4; i++) queue(h, i);
   assert.equal(usedSlots(h), 4);
   assert.equal(overloadCost(h), 2);
   execute(h);
   assert.equal(h.phase, "lost");
-  assert.equal(h.strain, 11);
+  assert.equal(h.strain, runnerLimits(h.runner).strain);
 });
 test("preview leaves state and RNG untouched and agrees exactly with resolution", () => {
   const g = battle(["ram", "repeat", "mask"]);
   const id = alive(g)[0].uid;
+  g.deck[0].up = true;
   queue(g, 0, id);
   queue(g, 1);
   const original = structuredClone(g);
@@ -250,6 +257,7 @@ test("node card payouts cannot be farmed by Repeat and a shop transaction cannot
   assert.ok(buyHardware(g, "filter"));
   assert.ok(!buyHardware(g, "filter"));
   assert.equal(g.cash, 10);
+  g.depth = 2;
   assert.ok(buyPatch(g, 100));
   assert.ok(!buyPatch(g, 101));
   assert.equal(g.cash, 4);
@@ -282,14 +290,14 @@ test("class victory unlocks just the next security rank for that class and saves
   assert.equal(maxRank(p, "corpo"), 0);
   assert.ok(equipmentPool(p).includes("lens"));
 });
-test("stronger ranks add locks and Integrity; last two locks stay held by a live Pylon", () => {
+test("stronger ranks add locks and Integrity; last two locks stay held by an intact Pylon", () => {
   const g = createGame("corpo", 12);
   prepareRig(g, 2, equipmentPool(emptyProfile()));
   equipRig(g, [g.kitOffers[0]]);
   g.depth = 5;
   selectRoute(g, "black-pylon");
   applyEdit(g, "pass");
-  assert.equal(g.gateMax, 10);
+  assert.equal(g.gateMax, 12);
   assert.equal(g.foes[0].hp, FOES.pylon.hp + 2);
   g.gate = 2;
   g.deck = [{ uid: 999, id: "lever", up: true }];
@@ -299,4 +307,101 @@ test("stronger ranks add locks and Integrity; last two locks stay held by a live
   enqueue(g, 999, "gate");
   execute(g);
   assert.equal(g.gate, 2);
+});
+
+test("each runner survives below its limits and loses exactly at the threshold", () => {
+  const classes = Object.keys(RUNNERS);
+  for (const key of ["strain", "trace"])
+    assert.equal(new Set(classes.map((r) => runnerLimits(r)[key])).size, 4);
+  for (const r of classes) {
+    const caps = runnerLimits(r);
+    assert.ok(caps.strain > 11);
+    for (const [node, key] of [
+      ["ticket-window", "trace"],
+      ["bell-buoy", "strain"],
+    ]) {
+      for (const delta of [0, 1]) {
+        const g = battle(["brace"], r, node);
+        g.pings = 2;
+        g[key] = caps[key] - 2 - delta;
+        assert.equal(preview(g).phase, delta ? "fight" : "lost");
+        execute(g);
+        if (delta) assert.equal(g[key], caps[key] - 1);
+        else if (key === "trace") assert.equal(g.pings, 3);
+        else assert.equal(g.strain, caps.strain);
+      }
+    }
+    const g = createGame(r, 50);
+    g.strain = caps.strain - 2;
+    assert.ok(eventReason(g, "manifest"));
+    g.strain--;
+    assert.ok(!eventReason(g, "manifest"));
+  }
+});
+test("rig labels summarize choices without changing the offer pools", () => {
+  assert.equal(kitLabel("biohacker"), "Somatic Link + 1 module of choice");
+  assert.equal(kitLabel("corpo"), "Diplomatic Seal + 1 module of choice");
+  assert.equal(kitLabel("specops"), "Breach Rig");
+  assert.equal(kitLabel("underground"), "3 modules of choice");
+});
+test("the first direct hit opens two locks only with the Breach Rig", () => {
+  for (const equipped of [true, false]) {
+    const g = battle(["jab"], equipped ? "corpo" : "specops");
+    g.foes[0].hp = 2;
+    if (equipped) g.gear = ["breachrig"];
+    queue(g, 0, g.foes[0].uid);
+    execute(g);
+    assert.equal(g.gateMax - g.gate, equipped ? 2 : 0);
+  }
+});
+test("queue moves keep targets bound to commands and affect chained effects", () => {
+  const g = battle(["jab", "repeat"]);
+  const f = g.foes[0];
+  queue(g, 0, f.uid);
+  queue(g, 1);
+  const chained = preview(g);
+  assert.ok(!reorderQueue(g, 0, 2));
+  assert.ok(reorderQueue(g, 0, 1));
+  assert.equal(g.queue[1].target, f.uid);
+  assert.equal(preview(g).foes[0].hp, chained.foes[0].hp + 2);
+});
+test("a patch bench offers three stable eligible choices and honors only those choices", () => {
+  const g = createGame("corpo", 51);
+  g.depth = 2;
+  g.cash = 20;
+  selectRoute(g, routeOptions(g)[0].id);
+  assert.equal(serviceKind(g.depth), "patch");
+  const opts = patchOffer(g);
+  assert.equal(new Set(opts.map((c) => c.id)).size, 3);
+  const non = g.deck.find((c) => !opts.includes(c));
+  assert.ok(!buyPatch(g, non.uid));
+  assert.ok(!applyEdit(g, "patch", non.uid));
+  assert.deepEqual(opts, patchOffer(g));
+  const free = g.freePatches;
+  assert.ok(buyPatch(g, opts[0].uid));
+  assert.equal(g.cash, 14);
+  assert.equal(g.freePatches, free);
+  assert.ok(!patchOffer(g).includes(opts[0]));
+  assert.ok(applyEdit(g, "patch", patchOffer(g)[0].uid));
+  assert.equal(g.freePatches, free - 1);
+});
+test("a half-open gate jams once and a half-damaged interlock releases", () => {
+  const g = battle(["lever"]);
+  queue(g, 0, "gate");
+  execute(g);
+  assert.equal(g.gate, 3);
+  assert.equal(g.strain, 0);
+  assert.ok(g.nodeFlags.includes("gateJam"));
+  g.gate = g.gateMax;
+  g.hand = [100];
+  queue(g, 0, "gate");
+  execute(g);
+  assert.equal(g.trace, 2);
+  const f = g.foes[0];
+  f.id = "pylon";
+  f.hp = f.max = 18;
+  f.hp = 10;
+  assert.equal(protectedLocks(g), 2);
+  f.hp--;
+  assert.equal(protectedLocks(g), 0);
 });

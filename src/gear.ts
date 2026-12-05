@@ -33,14 +33,14 @@ export const GEAR: Record<string, Hardware> = {
     name: "Breach Rig",
     slot: "fixed",
     price: 0,
-    desc: "Gain 1 Buffer each cycle. Your first direct hit in each node deals +1 damage.",
+    desc: "Your first direct hit each cycle opens 2 locks and grants 1 Mask.",
   },
   biolink: {
     id: "biolink",
     name: "Somatic Link",
     slot: "fixed",
     price: 0,
-    desc: "Enter each node with 1 Buffer. Clear a node to recover 1 Strain.",
+    desc: "Gain 2 Mask the first time you apply Corruption each cycle. Clear a node to recover 1 Strain.",
   },
   filter: {
     id: "filter",
@@ -179,7 +179,7 @@ export const MILESTONES: Milestone[] = [
 ];
 
 export const SKINS: Record<string, { name: string; filter: string }> = {
-  stock: { name: "Factory Teal", filter: "none" },
+  stock: { name: "Dockside OS", filter: "none" },
   phosphor: {
     name: "Longwave Green",
     filter: "hue-rotate(-48deg) saturate(.9)",

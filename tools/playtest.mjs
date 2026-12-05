@@ -5,7 +5,7 @@ import { EVENTS, NODES } from "../src/missions.ts";
 import { GEAR, LOADOUTS, MILESTONES } from "../src/gear.ts";
 import { equipmentPool, emptyProfile } from "../src/progression.ts";
 import {
-  LIMITS,
+  runnerLimits,
   PATCH_PRICE,
   alive,
   applyEdit,
@@ -20,7 +20,8 @@ import {
   execute,
   intent,
   overloadCost,
-  patchable,
+  patchOffer,
+  serviceKind,
   preview,
   removable,
   selectRoute,
@@ -57,10 +58,10 @@ if (
   !["fresh", "all"].includes(poolOption) ||
   !["mixed", "closed"].includes(shopOption) ||
   (preferredGear && GEAR[preferredGear]?.slot !== "field") ||
-  !["balanced", "breach", "purge"].includes(tactic)
+  !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate --runner all|corpo|underground|specops|biohacker --build mixed|draft|signature|patch|none --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge [--prefer-gear <field ID>] [--fixed-route] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate --runner all|corpo|underground|specops|biohacker --build mixed|draft|signature|patch|none --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -89,8 +90,10 @@ function noiseSort(list, weight, random, noise) {
 }
 function threat(g, f) {
   const m = intent(g, f);
-  const traceRisk = (g.pings * LIMITS.trace + g.trace) / (LIMITS.trace * 3);
-  const strainRisk = g.strain / LIMITS.strain;
+  const traceRisk =
+    (g.pings * runnerLimits(g.runner).trace + g.trace) /
+    (runnerLimits(g.runner).trace * 3);
+  const strainRisk = g.strain / runnerLimits(g.runner).strain;
   if (f.id === "pylon" || f.id === "warden")
     return f.id === "pylon" ? 4.2 : 2.8;
   if (m.kind === "trace")
@@ -201,7 +204,7 @@ function shop(g, random, stats) {
   if (preferHardware && buyHardware(g, pick))
     purchased.push([pick, GEAR[pick].price]);
   const best = noiseSort(
-    patchable(g),
+    patchOffer(g),
     (c) =>
       cardValue(g, c) +
       (["crack", "ram", "burst", "spore"].includes(c.id) ? 0.8 : 0),
@@ -229,7 +232,7 @@ function edit(g, random, stats) {
   shop(g, random, stats);
   const weak = weakCard(g, random);
   const patch = noiseSort(
-    g.freePatches ? patchable(g) : [],
+    serviceKind(g.depth) === "patch" && g.freePatches ? patchOffer(g) : [],
     (c) =>
       cardValue(g, c) +
       (["crack", "ram", "burst", "spore", "forkshot", "afterimage"].includes(
@@ -267,9 +270,6 @@ function edit(g, random, stats) {
   } else if (patch && (x < 0.36 || !offered)) {
     op = "patch";
     uid = patch.uid;
-  } else if (x < 0.48 && weak) {
-    op = "cut";
-    uid = weak.uid;
   } else if (x < 0.77 && offered && weak) {
     op = "replace";
     uid = weak.uid;
@@ -296,7 +296,17 @@ function encounter(g, random, stats) {
     burnTrace: Math.min(g.trace, 4) * 0.84 - g.strain * 0.13,
     scrub: Math.min(g.trace, 2) * 0.95,
     heal2trace: Math.min(g.strain, 2) * 1.32 - g.pings * 0.28,
-    patchStrain: 2.2 - g.strain * 0.12,
+    benchPatch: 2.9,
+    mapping: 3.4,
+    recoverCard: 2.4,
+    sellBox: 2.1,
+    voucher: 2.5,
+    quiet: 2,
+    buffer: 2,
+    reboot: 2.3,
+    clinic: Math.min(4, g.strain),
+    sellBearing: 1.4,
+    manifest: g.strain < 3 ? 1.8 : 0.1,
     runtime: 1.9,
     cutTrace: g.deck.length > 9 ? 2.45 : 0.3,
     scout: 1.2,
@@ -305,11 +315,13 @@ function encounter(g, random, stats) {
   const options = event.choices.filter((c) => !eventReason(g, c.op));
   const choice = noiseSort(options, (c) => score[c.op] || 0, random, 1.3)[0];
   const target =
-    choice.op === "cutTrace"
-      ? weakCard(g, random)?.uid
-      : choice.op === "runtime"
-        ? g.drivers[0]?.uid
-        : undefined;
+    choice.op === "benchPatch"
+      ? patchOffer(g)[0]?.uid
+      : choice.op === "cutTrace"
+        ? weakCard(g, random)?.uid
+        : choice.op === "runtime"
+          ? g.drivers[0]?.uid
+          : undefined;
   if (!applyEvent(g, choice.op, target))
     throw Error("Rejected event " + choice.op);
   bump(stats.events, choice.op);
@@ -342,7 +354,8 @@ function routeDistance(g) {
       f.hp - Math.min(f.hp, f.rot) * 0.65 - Math.min(f.fault, 2) * 0.25,
     );
     all += hp;
-    if (f.id === "pylon" || f.id === "warden") blocking += hp;
+    if (f.id === "pylon" || f.id === "warden")
+      blocking += Math.max(0, hp - Math.floor(f.max / 2));
   }
   // Completing either path releases the node. Assume roughly equivalent
   // chances of finding 1.6 hit / 1.25 lock removal in a command slot.
@@ -350,12 +363,15 @@ function routeDistance(g) {
     breach = g.gate / 1.25 + blocking / 1.6,
     closest = Math.min(attack, breach);
   if (tactic === "breach") return closest * 0.25 + breach * 0.75;
+  if (tactic === "purge-only") return attack;
   if (tactic === "purge") return closest * 0.25 + attack * 0.75;
   return closest;
 }
 function danger(g) {
-  const hp = g.strain / (LIMITS.strain - 1);
-  const p = (g.pings * LIMITS.trace + g.trace) / (LIMITS.trace * 3 - 1);
+  const hp = g.strain / (runnerLimits(g.runner).strain - 1);
+  const p =
+    (g.pings * runnerLimits(g.runner).trace + g.trace) /
+    (runnerLimits(g.runner).trace * 3 - 1);
   return 6.5 * hp + 10 * hp ** 3 + 6 * p + 9 * p ** 3;
 }
 function outcome(before, after, actions) {
@@ -475,10 +491,12 @@ function plan(g, kind, random, stats) {
       }
       if (
         slots + def.cost > 4 ||
-        (slots + def.cost > 3 && g.strain + overloadCost(g) >= LIMITS.strain)
+        (slots + def.cost > 3 &&
+          g.strain + overloadCost(g) >= runnerLimits(g.runner).strain)
       )
         continue;
       const target = targetsFor(g, c, mode, preferred, random);
+      if (tactic === "purge-only" && target === "gate") continue;
       slots += def.cost;
       actions = [...actions, { uid: c.uid, target }];
       prev = c;

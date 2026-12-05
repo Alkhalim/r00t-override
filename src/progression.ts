@@ -98,9 +98,9 @@ export function kitLabel(r: RunnerId) {
   return [
     a.fixed.map((id) => GEAR[id].name).join(" + "),
     a.picks
-      ? "choose " + a.picks + " of " + a.offerCount + " field modules"
+      ? a.picks + (a.picks === 1 ? " module" : " modules") + " of choice"
       : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(" + ");
 }

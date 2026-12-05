@@ -1,0 +1,262 @@
+const definitions = {
+  Jam: "Skip one Daemon action. The first time you open half the gate, the first available Daemon is jammed for this cycle.",
+  Archive:
+    "Clear this node by the end of cycle 3 to choose a free patch from up to three cards.",
+  Reinforced:
+    "This node adds 1 to standard Daemon hits and reports. The intent shows the increased value.",
+  Scan: "The Surveyor reports 1 Trace, or 3 if you use at least three slots. Mask absorbs the report.",
+  Mend: "The Spooler restores Integrity to its most damaged ally. When alone it gains Buffer.",
+  Drain:
+    "A Reaper spends Runtime from your oldest Driver. Medusa spends your Mask and deals a hit for the remainder.",
+  Siphon: "A Leech repairs itself for each point of Strain it deals.",
+  Reflect: "Mirror deals a hit based on the number of cards in your queue.",
+  Replicate:
+    "Adds a Fork if the node has fewer than three online Daemons. The new Fork acts next cycle.",
+  Mask: "Each point blocks 1 Trace from a Daemon report. Unused Mask expires after this cycle.",
+  Buffer:
+    "Each point absorbs 1 damage from a direct hit. Your unused Buffer expires after this cycle.",
+  Daemon:
+    "A security program defending this node. It takes one action per cycle while online. At zero Integrity it goes offline.",
+  ICE: "The security around a Mesh node. Its Daemons and gate stand between you and the next node.",
+  Subroutine:
+    "A Daemon’s queued action. The board shows what each surviving Daemon will do after your queue resolves.",
+  Driver:
+    "Install this card to keep its effect active across cycles and nodes. At zero Runtime it is spent for the run.",
+  Runtime:
+    "Cycles remaining on an installed Driver. Installation counts as its first cycle. Each cycle end spends 1 Runtime.",
+  Command:
+    "A card that acts once when its place in the queue resolves. An Operator immediately after it can use that Command.",
+  Operator:
+    "Requires a Command in the preceding queue position. Without one it spends its slots and does nothing.",
+  Integrity:
+    "A Daemon’s remaining health. Direct hits and Corruption reduce it. At zero the Daemon stops acting.",
+  Lock: "One unit of the exit gate. Open all locks to advance immediately, even with Daemons online. Taking every Daemon offline also clears the node.",
+  Interlock:
+    "A Warden holds the final lock and a Black Pylon holds two. Reduce it to half Integrity or lower to release its locks.",
+  Overload:
+    "Arms a fourth queue slot. You pay the displayed Strain only when executing a queue using all four slots.",
+  Strain:
+    "Physical stress on your runner. Reaching your limit ends the run. It carries between nodes.",
+  Trace:
+    "Progress toward locating your runner. Filling the bar confirms a ping. Excess Trace carries over.",
+  Ping: "One confirmed fix on your position. The third ping ends the run. Some encounters let you remove one.",
+  Tag: "Adds 1 Trace to the next report per stack. Tags are consumed when a report gets through your Mask.",
+  Corruption:
+    "After Daemons act, the target loses Integrity equal to its stacks, then loses 1 stack.",
+  Plating:
+    "Spends 1 stack to reduce a direct hit by 1. Piercing hits ignore Plating and Buffer.",
+  Fault:
+    "The next direct hit spends all Fault on this Daemon for 1 bonus damage per stack.",
+  Amplify:
+    "Each stack permanently adds 1 damage to each of the Feedback Coil’s two hits.",
+  Report:
+    "A Daemon attempts to add the displayed Trace. Your Mask absorbs points before they reach the Trace meter.",
+  Relock:
+    "Restores the indicated number of gate locks, up to the gate’s starting total.",
+  Slot: "Queue capacity. Each card costs one or two slots. You normally have three each cycle.",
+  "e-cash":
+    "Spend run currency on hardware or an extra card patch at service stops.",
+};
+type Term = keyof typeof definitions;
+const aliases: Record<string, Term> = {};
+for (const name of Object.keys(definitions) as Term[])
+  aliases[name.toLowerCase()] = name;
+Object.assign(aliases, {
+  jammed: "Jam",
+  daemons: "Daemon",
+  drivers: "Driver",
+  commands: "Command",
+  operators: "Operator",
+  locks: "Lock",
+  pings: "Ping",
+  tags: "Tag",
+  tagged: "Tag",
+  amplified: "Amplify",
+  amp: "Amplify",
+  reports: "Report",
+  slots: "Slot",
+  subroutines: "Subroutine",
+  corrupted: "Corruption",
+});
+const pattern = new RegExp(
+  "\\b(?:" +
+    Object.keys(aliases)
+      .sort((a, b) => b.length - a.length)
+      .join("|") +
+    ")\\b",
+  "gi",
+);
+const tip = document.createElement("aside");
+tip.id = "rule-tip";
+tip.setAttribute("role", "tooltip");
+tip.hidden = true;
+document.body.append(tip);
+let anchor: HTMLElement | null = null;
+let openedBy: "hover" | "focus" | "tap" = "hover";
+let timer: ReturnType<typeof setTimeout>;
+function hide() {
+  clearTimeout(timer);
+  if (anchor?.getAttribute("aria-describedby") === tip.id)
+    anchor.removeAttribute("aria-describedby");
+  anchor = null;
+  tip.hidden = true;
+}
+export function setRunnerTerms(limits: { strain: number; trace: number }) {
+  definitions.Strain = `At ${limits.strain} Strain, your neural link fails and the run ends. Strain carries between nodes.`;
+  definitions.Trace = `Every ${limits.trace} Trace confirms a ping. Excess Trace carries over. The third ping ends the run.`;
+}
+export function decorateTerms(root: HTMLElement) {
+  hide();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) {
+    const n = walker.currentNode as Text;
+    if (
+      n.parentElement &&
+      !n.parentElement.closest(
+        "svg,.term,nav,.brand,.qslot,footer,.mast,.toast,.tiny,script",
+      ) &&
+      n.textContent?.match(pattern)
+    )
+      nodes.push(n);
+  }
+  for (const n of nodes) {
+    const value = n.data,
+      fragment = document.createDocumentFragment();
+    let end = 0;
+    for (const match of value.matchAll(pattern)) {
+      fragment.append(value.slice(end, match.index));
+      const mark = document.createElement("span");
+      mark.className = "term";
+      mark.dataset.term = aliases[match[0].toLowerCase()];
+      mark.textContent = match[0];
+      if (!n.parentElement?.closest("button")) mark.tabIndex = 0;
+      fragment.append(mark);
+      end = match.index! + match[0].length;
+    }
+    fragment.append(value.slice(end));
+    n.replaceWith(fragment);
+  }
+}
+function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
+  hide();
+  if (!terms.length) return;
+  anchor = el;
+  openedBy = by;
+  const rows = terms.map((k) => {
+    const row = document.createElement("div"),
+      name = document.createElement("strong"),
+      body = document.createElement("p");
+    name.textContent = k;
+    body.textContent = definitions[k];
+    row.append(name, body);
+    return row;
+  });
+  tip.replaceChildren(...rows);
+  tip.hidden = false;
+  el.setAttribute("aria-describedby", tip.id);
+  const r = el.getBoundingClientRect(),
+    w = tip.offsetWidth,
+    h = tip.offsetHeight;
+  tip.style.left =
+    Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) +
+    "px";
+  tip.style.top =
+    (r.bottom + h + 10 < innerHeight
+      ? r.bottom + 7
+      : Math.max(7, r.top - h - 7)) + "px";
+}
+const find = (e: Event) => (e.target as Element).closest<HTMLElement>(".term");
+document.addEventListener("pointerover", (e) => {
+  const el = find(e);
+  if (el && e.pointerType !== "touch")
+    show(el, [el.dataset.term as Term], "hover");
+});
+document.addEventListener("pointerout", (e) => {
+  if (openedBy === "hover" && find(e)) timer = setTimeout(hide, 180);
+});
+tip.addEventListener("pointerenter", () => clearTimeout(timer));
+tip.addEventListener("pointerleave", hide);
+document.addEventListener("focusin", (e) => {
+  const el = e.target as HTMLElement;
+  if (!el.matches(":focus-visible")) return;
+  const terms = el.dataset.term
+    ? [el.dataset.term]
+    : Array.from(
+        el.querySelectorAll<HTMLElement>(".term"),
+        (n) => n.dataset.term!,
+      );
+  if (terms.length) show(el, [...new Set(terms)] as Term[], "focus");
+  else hide();
+});
+document.addEventListener("focusout", () => {
+  if (openedBy === "focus") hide();
+});
+// Handle taps directly so the explanation still opens if no click follows a drag.
+let touchTerm: HTMLElement | null = null;
+let handled: HTMLElement | null = null;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    handled = null;
+    touchTerm = null;
+    const target = find(e);
+    if (!target && !tip.contains(e.target as Node)) hide();
+    if (!target || !["touch", "pen"].includes(e.pointerType)) return;
+    if (
+      target.closest("button") &&
+      !target.closest(
+        ".card-copy,.card-foot,.gate-rule,.comparison,.gear-box small,.foe-tags,.intent,.event-choice p",
+      )
+    )
+      return;
+    touchTerm = target;
+  },
+  true,
+);
+document.addEventListener(
+  "pointercancel",
+  () => {
+    touchTerm = null;
+  },
+  true,
+);
+document.addEventListener(
+  "pointerup",
+  (e) => {
+    const el = touchTerm;
+    touchTerm = null;
+    if (!el || !el.contains(document.elementFromPoint(e.clientX, e.clientY)))
+      return;
+    if (openedBy === "tap" && el === anchor) {
+      hide();
+      return;
+    }
+    handled = el;
+    show(el, [el.dataset.term as Term], "tap");
+  },
+  true,
+);
+document.addEventListener(
+  "click",
+  (e) => {
+    if (e.detail && handled && (e.target as Element).contains(handled)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    handled = null;
+  },
+  true,
+);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Escape" && !tip.hidden) {
+      hide();
+      e.stopImmediatePropagation();
+    }
+  },
+  true,
+);
+window.addEventListener("resize", hide);
+document.addEventListener("scroll", hide, true);

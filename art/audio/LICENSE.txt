@@ -1,0 +1,21 @@
+R00T Override combat audio
+
+Kenney released the source recordings under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Kenney — Interface Sounds 1.0
+https://kenney.nl/assets/interface-sounds
+  queue.ogg    select_002.ogg
+  gate.ogg     open_002.ogg
+  clear.ogg    confirmation_001.ogg
+
+Kenney Vleugels — Digital SFX Set
+https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
+  execute.ogg  phaserUp5.mp3
+  impact.ogg   laser5.mp3 (short impact excerpt)
+  report.ogg   threeTone2.mp3
+  strain.ogg   phaserDown1.mp3
+  loss.ogg     lowDown.mp3 mixed with highDown.mp3
+
+Game edits use mono mixes, filtering, level adjustment, short fades and
+Ogg Vorbis encoding. These edits are also made available under CC0 1.0.

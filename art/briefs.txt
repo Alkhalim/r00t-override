@@ -1,0 +1,156 @@
+Dockside OS artwork / R00T Override
+
+Generated with built-in image generation, then packed as transparent WebP sprites. The directory uses class and role labels only. Working names here are part of the generation record.
+
+Shared atlas prompt
+Sprite atlas for a bleak retro cyberpunk tactical card game. Severe late-1990s industrial noir PIXEL ART, a dockyard full of salvaged obsolete electronics, adult graphic novel sensibility. Draw dramatic angular readable silhouettes, jagged deliberate stepped clusters, strong faceted planes, small brushed-metal highlights, scratch pixels confined inside the objects. Low resolution 80-pixel sprite aesthetic, like densely hand-pixelled cyberpunk point-and-click inventory. Clearly illustrated, limited flat pixel shading. Palette dominated by charcoal, black rubber, oxidized gunmetal, warm steel, tarnished copper and bone. Every object has one bold coloured accent (hazard amber, red, verdigris cyan or ultraviolet), keep the remainder steel and charcoal. Described colours refer to the accent. Physical objects feel used, repaired, unsafe and heavy. Avoid cute, cartoon, chibi, toy, emoji, pastel, rounded plastic, googly eyes, faces on objects, glossy gradients, photorealism, painterly rendering. No labels, letters, numbers, border or background. TRANSPARENT negative space. No scenery or floor. Square sheet. Exact
+
+Sheet 1
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. A severe rectangular brass industrial padlock with a sheared silver shackle sticking up
+2. An insulated black contact probe terminating in three bare copper tines with a short orange arc
+3. A green vintage logic chip encircled by two stencilled amber loop arrows
+4. Two rugged cable junctions, their cracked black backs exposing copper and a teal status light
+5. A black pirate cassette sampler with two exposed reels, dented metal and one orange button
+6. A blunt red hydraulic piston thrusting into a square contact
+7. A industrial cobalt blue shield with cyan inset
+8. A black angular wearable cranial visor with narrow cyan viewport
+9. A big gold lever lifting a toothed steel bar
+10. A gold magnifying glass examining a white file folder
+11. A rolled sheet of perforated paper with gold punch holes
+12. A gold corporate charge card with raised chip
+13. A white insurance slip behind a small orange shield
+14. A hinged fluorescent orange stamp pressing a blue circuit board
+15. Three crooked yellow coins atop a magenta printing plate
+16. A coral ceramic chip with a single large black lightning-shaped fissure
+
+Sheet 2
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. Two coral triangular pulses springing from a teal contact
+2. A hefty tungsten calibration weight on a blue electronic scale
+3. A cobalt safety harness with industrial yellow clasps
+4. A violet pathogen capsule with a wisp of residue
+5. A purple petri dish with three large mint colonies
+6. A steel sample clamp around a specimen tube with purple label
+7. Two strips of synthetic cobalt tissue bridged by a silver suture
+8. A blue coin hopper dispensing golden tokens
+9. A industrial purple capacitor with a yellow electric arc
+10. A corporate black desk terminal with privacy hood and muted amber status line
+11. A triple-lens teal binocular device with orange centre
+12. Veins of purple moss branching across a mint circuit chip
+13. Three thick stacked steel-blue armour tiles
+14. A heavy yellow regulator with a big red stop dial
+15. A industrial aqua water drop with a blue circuit inset
+16. Orange-handled scissors cutting a gold receipt
+
+Sheet 3
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. A brass skeleton key in front of two violet offset echoes
+2. A blue forked signal splitter with two red pulses
+3. A partially dissolved chip in a green retort flask
+4. A black nickel key with glass ruby capillary
+5. A teal ID pass with a gold clip
+6. Two offset orange silhouettes of one angular visor
+7. A thin cyan laser piercing a dark purple square panel
+8. A violet and steel stitched implant membrane
+9. A silver master key with four oversized gold teeth
+10. A switched-off blue desk lamp with a severed yellow cord
+11. Two red and yellow snapped bare wires sparking together
+12. An industrial foil strip with two acid-yellow fingerprints
+13. A pair of pink mechanical lungs with a lavender connecting tube
+14. A folded golden antenna crossed out by one magenta bar
+15. A big rectangular coral electromagnetic block splitting a door seal
+16. Two brass balance pans holding a gold coin and a teal chip
+
+Sheet 4
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. A gold signet ring encircling a violet microchip
+2. A round orange electronic drum pad with a joystick
+3. A small yellow antenna with twin blue waves
+4. A broken aqua sensor with three gold screws falling out
+5. A lilac smoke coil drifting around a coral optic
+6. Silver tweezers holding a tuft of bright purple moss
+7. Two linked purple culture jars filled with rose bubbles
+8. A gold key clasped inside a mint smartcard
+9. A bright orange cassette with a zigzag white waveform
+10. A blue welding clamp pinching a red contact
+11. Two joined purple seed pods splitting on a pink seam
+12. A mint sliding shutter with a large yellow tab
+13. A yellow glass fuse lifting from a purple socket
+14. A yellow alligator clip clamped to a blue cable
+15. A square yellow radio carrying two branching red waves
+16. A closed heavy silver padlock with a black keyhole and yellow hazard tab
+
+Sheet 5
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. A brutal asymmetrical floating patrol drone: heavy bevelled gunmetal wedge hull, horizontal narrow RED linear optical slit, copper vents, three short blade fins and hanging wires. No eye or head
+2. A tall surveying tripod drone with two gold antennae and a industrial blue optic
+3. An upright purple dish antenna drone with cyan bowl and gold receiver
+4. A squat walking purple hexagonal shield with heavy legs
+5. Two tall orange induction coils on a squat silver mechanical foot
+6. A lilac mechanical scissor beetle on industrial legs with two steel snips
+7. A split autonomous Y-shaped relay with two sharp transmitter tips
+8. A heavy slab thermal printer with a curled grey receipt and red slot
+9. A curved robotic lamprey of linked blue segments with a suction cup mouth
+10. A monolithic steel barrier with large brass bolts and a horizontal red slit
+11. A hovering silver diamond prism with industrial cyan mirrored facets
+12. A black three-sided transmission spire with crimson signal strip
+13. An angular low slung survey drone with partial concentric goniometer rings
+14. A depot repair machine with three crooked legs and rotating fan housing
+15. A mantaray-shaped steel drone trailing three braided cables
+16. A heavy purple capsule with three glowing amber lenses
+
+Sheet 6
+2×2 grid of FOUR adult pixel portrait busts. Hard, expressive faces and anatomical adult proportions, narrow natural eyes, strong angular graphic shadows, no anime. Chest up facing right, fill each quadrant. Row by row from upper left:
+1. An exacting female corporate security director in her fifties, dark brown skin, stern jaw and fine lines, tight hair shaved on one side, thin gold optic fitted into temple, heavyweight black coat, brass collar pins
+2. A street radio operator in her late thirties, severe expression, dark uneven side-shaved hair, battered steel and copper over-ear headphones, a scar across a cheek and a weathered high-collared rust orange work jacket
+3. A tired male dock interdiction officer in his forties, broad East Asian face, salt-and-pepper stubble, black armoured field helmet with narrow cyan optic above one eye, slate ballistic collar
+4. A weathered South Asian female implant surgeon in her forties with cropped white hair, fine seams of a copper implant along her temple, deep violet insulated collar and an exposed bundle of interface leads
+
+Sheet 7
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. A polished gold wax seal with a blue ribbon
+2. A bulky blue forearm console with a gold contact pin
+3. A paired purple neural patch on a silver collar
+4. A teal cylindrical mesh filter with a gold rim
+5. A curved white ceramic plate lined in navy
+6. A blue freight ticket with a gold coin attached
+7. A industrial lilac microchip socket with a industrial clock face
+8. A thick red copper surge coil with a blue plug
+9. A gold service key with a square purple head
+10. A single cobalt surveyor’s optical lens
+11. A pink rolled medical bandage and a white tab
+12. A blue and yellow memory module slotted into a small grey rack
+13. A squat brass dispatch stamp with a teal handle
+14. A silver gate swung wide open on a yellow base
+15. An open yellow program folder with blue tabs
+16. A cobalt blue floppy disk with a creamy white label
+
+Sheet 8
+4×4 grid of SIXTEEN isolated individual sprites. Draw each single object centred within its equal square cell, strong readable form with empty margins. Exaggerated large shapes to read at 96px. No contact between neighbouring subjects. Row by row from upper left:
+1. A gold key gripped in a lilac bench vise
+2. A bright orange flight recorder with a blue grab handle
+3. A vintage brass diver’s helmet with a teal porthole
+4. A steaming blue enamel mug with gold rim
+5. A golden ticket puncher biting a violet fare ticket
+6. An empty purple swivel chair beside a gold handset
+7. A pair of charging plugs in a white double outlet
+8. A stack of two wrapped parcels with a blue luggage tag
+9. A industrial lilac arch bridge spanning a blue launch
+10. A yellow rain jacket draped over a blue bench
+11. A blue circuit board beneath three large turquoise drops
+12. A rolled contract held by a golden clip
+13. A industrial lavender first aid case with a coral cross
+14. A corroded harbour buoy with a brass bell
+15. A hard-edged municipal ferry with a flat wheelhouse and yellow hull strip
+16. A cobalt terminal with an amber triangle on its screen
+
+Portrait prompts
+
+Single isolated portrait sprite of Claire Vasseur, a fictional former port-security auditor from Marseille, France, now a corporate network runner in the Venetian lagoon. Severe late-1990s industrial noir PIXEL ART for an adult cyberpunk point-and-click game, low resolution 100-pixel portrait aesthetic. French woman around 50, light olive complexion, sharply defined angular face with lines by her eyes, short dark bob tucked behind one ear with a streak of silver, spare brass temple implant tracing above the cheekbone. Tailored charcoal high-collared transit-authority coat with a single gold service pin. Calm exacting stare to the right. Strong asymmetrical light across her face. Natural adult proportions and narrow eyes, serious and weathered. Sharp hard pixel clusters, solid angular shadow shapes, limited warm steel, olive, charcoal, tarnished brass and bone palette, tiny amber signal light. Graphic and distinctly illustrated. No realism, photography, anime, cartoon, cute style, caricature, gradients, soft shading, flags, labels, lettering, borders or scenery. Square canvas, head and shoulders to mid chest, whole head fully visible with margin above, facing three quarters toward right. TRANSPARENT background.
+
+Edit the reference portrait to finish its missing top edge, keeping this exact adult, same facial features, clothing, posture, profile direction, lighting, palette and hard-edged industrial noir pixel-art style. One single chest-up bust centred on a larger square transparent canvas. Complete the silhouette all the way around the top of the head with a generous clear transparent margin ABOVE the highest point (at least 14% of canvas height), and clear side margins. No elements touching top edge. Preserve all remaining head, neck and shoulder details. Natural head shape and adult proportions. No text, background, props, border or other changes. Specific repair: complete the whole crown of the swept black hair and the full aerial above the headset
+
+Edit the reference portrait to finish its missing top edge, keeping this exact adult, same facial features, clothing, posture, profile direction, lighting, palette and hard-edged industrial noir pixel-art style. One single chest-up bust centred on a larger square transparent canvas. Complete the silhouette all the way around the top of the head with a generous clear transparent margin ABOVE the highest point (at least 14% of canvas height), and clear side margins. No elements touching top edge. Preserve all remaining head, neck and shoulder details. Natural head shape and adult proportions. No text, background, props, border or other changes. Specific repair: reconstruct the rounded armoured crown of the helmet, with the full outline against empty space
+
+Edit the reference portrait to finish its missing top edge, keeping this exact adult, same facial features, clothing, posture, profile direction, lighting, palette and hard-edged industrial noir pixel-art style. One single chest-up bust centred on a larger square transparent canvas. Complete the silhouette all the way around the top of the head with a generous clear transparent margin ABOVE the highest point (at least 14% of canvas height), and clear side margins. No elements touching top edge. Preserve all remaining head, neck and shoulder details. Natural head shape and adult proportions. No text, background, props, border or other changes. Specific repair: complete the crown of the short jagged white hair with individual angular locks fully silhouetted

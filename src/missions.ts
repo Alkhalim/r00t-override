@@ -26,7 +26,7 @@ export const NODES: NodeDef[][] = [
       place: "Lagoon entrance",
       brief:
         "The pilots agree to share the channel soundings. One condition: the unlisted landing stays off Meridian’s chart.",
-      gate: 4,
+      gate: 6,
       foes: ["sentry"],
     },
     {
@@ -35,7 +35,7 @@ export const NODES: NodeDef[][] = [
       place: "Ferry office",
       brief:
         "A pilot slips you the tide sheet through a shutter. The next printed copy will carry Meridian’s stamp.",
-      gate: 4,
+      gate: 6,
       foes: ["uplink"],
     },
   ],
@@ -46,7 +46,7 @@ export const NODES: NodeDef[][] = [
       place: "Tidal sluice",
       brief:
         "The water rises past a line of blue paint. The pump station has its own reading of the tide and a stubborn little guard.",
-      gate: 5,
+      gate: 7,
       foes: ["bulwark", "sentry"],
       bonus: "bounty",
     },
@@ -56,7 +56,7 @@ export const NODES: NodeDef[][] = [
       place: "East channel",
       brief:
         "A buoy has logged the ferry’s draft. Two lights blink on its mast: one for a sighting, one for a report.",
-      gate: 5,
+      gate: 7,
       foes: ["spotter", "uplink"],
     },
     {
@@ -65,7 +65,7 @@ export const NODES: NodeDef[][] = [
       place: "Mobile clinic",
       brief:
         "A medic will cool your neural contacts if you bring the supply skiff onto her chart. A toll daemon still owns the berth.",
-      gate: 5,
+      gate: 7,
       foes: ["leech", "sentry"],
       bonus: "rest",
     },
@@ -77,7 +77,7 @@ export const NODES: NodeDef[][] = [
       place: "Old repair berth",
       brief:
         "Under a welding blanket, an old yard console still carries a working copy of the channel plan. Its load meter is climbing.",
-      gate: 6,
+      gate: 9,
       foes: ["coil", "leech", "sentry"],
       bonus: "bounty",
     },
@@ -87,7 +87,7 @@ export const NODES: NodeDef[][] = [
       place: "Harbour records",
       brief:
         "A clerk kept both versions of the survey. Her marginal notes are in the archive drawer with the closing timer.",
-      gate: 6,
+      gate: 9,
       foes: ["ledger", "warden", "fork"],
       hazard: "shutter",
     },
@@ -97,8 +97,8 @@ export const NODES: NodeDef[][] = [
       place: "Salt warehouse",
       brief:
         "The net menders rent their roof to a Meridian antenna. Rent is four months overdue. They have a spare key to the service hatch.",
-      gate: 6,
-      foes: ["reaper", "uplink"],
+      gate: 9,
+      foes: ["reaper", "surveyor"],
     },
   ],
   [
@@ -108,7 +108,7 @@ export const NODES: NodeDef[][] = [
       place: "Outer moorings",
       brief:
         "Each lantern repeats the last one’s bearing. A single icon in the pilot’s display becomes a chain stretching across the water.",
-      gate: 7,
+      gate: 10,
       foes: ["fork", "mirror"],
     },
     {
@@ -117,8 +117,8 @@ export const NODES: NodeDef[][] = [
       place: "Customs float",
       brief:
         "The ferry passes under an empty inspection booth. The booth sends Meridian a neat little report anyway.",
-      gate: 7,
-      foes: ["reaper", "spotter", "uplink"],
+      gate: 10,
+      foes: ["beacon", "reaper", "uplink"],
       bonus: "bounty",
     },
     {
@@ -127,8 +127,8 @@ export const NODES: NodeDef[][] = [
       place: "Freight lighter",
       brief:
         "The pilot knows which crate holds the authentic sounding sheet. Its seal calls the harbour office every time the tide changes.",
-      gate: 7,
-      foes: ["mirror", "ledger", "uplink"],
+      gate: 10,
+      foes: ["spooler", "ledger", "uplink"],
       hazard: "shutter",
     },
   ],
@@ -139,7 +139,7 @@ export const NODES: NodeDef[][] = [
       place: "Meridian chart office",
       brief:
         "Two versions of the route wait for a signature. The pilots’ copy ends at open water. The office copy adds a landing.",
-      gate: 8,
+      gate: 11,
       foes: ["mirror", "ledger", "warden"],
       hazard: "shutter",
     },
@@ -149,7 +149,7 @@ export const NODES: NodeDef[][] = [
       place: "Pylon service quay",
       brief:
         "Someone has marked the dry rungs on the pylon ladder in yellow. The lowest mark is underwater now.",
-      gate: 8,
+      gate: 11,
       foes: ["bulwark", "coil", "reaper"],
       bonus: "rest",
     },
@@ -159,8 +159,8 @@ export const NODES: NodeDef[][] = [
       place: "North approach",
       brief:
         "The wreck still reports its position twice a shift. A salvage crew will pay for a route wide enough to lift its bucket chain.",
-      gate: 8,
-      foes: ["warden", "leech", "spotter"],
+      gate: 11,
+      foes: ["warden", "medusa", "spotter"],
       bonus: "bounty",
     },
   ],
@@ -171,7 +171,7 @@ export const NODES: NodeDef[][] = [
       place: "Meridian root",
       brief:
         "The courier is waiting for one blue stamp. Certify the open channel and leave the last few metres in the pilots’ hands.",
-      gate: 9,
+      gate: 11,
       foes: ["pylon", "spotter", "uplink"],
     },
   ],
@@ -185,10 +185,53 @@ const leave = () => ({
 
 export const EVENTS: EventDef[] = [
   {
+    id: "locksmith",
+    name: "The Locksmith’s Bench",
+    place: "Dry dock",
+    body: "The locksmith can machine one of your connectors before the tide turns. She slides three compatible sockets onto the counter.",
+    choices: [
+      {
+        title: "Machine one connector",
+        detail: "Choose one of three cards to patch for 3 e-cash.",
+        op: "benchPatch",
+      },
+      leave(),
+    ],
+  },
+  {
+    id: "blackbox",
+    name: "Recovered Black Box",
+    place: "Sunken ferry",
+    body: "The recorder has one legible instruction. Keep the recovered code or sell the sealed box to the dockmaster.",
+    choices: [
+      {
+        title: "Read the recorder",
+        detail: "Install the recovered card shown below.",
+        op: "recoverCard",
+      },
+      { title: "Sell it unopened", detail: "Earn 4 e-cash.", op: "sellBox" },
+      leave(),
+    ],
+  },
+  {
+    id: "diver",
+    name: "Diver on the Line",
+    place: "Maintenance lock",
+    body: "A diver is tracing the next gate by hand. She offers you a route through its first two pins if you cover her air bill.",
+    choices: [
+      {
+        title: "Buy the gate map",
+        detail: "Pay 3 e-cash. Begin the next node with 2 locks open.",
+        op: "mapping",
+      },
+      leave(),
+    ],
+  },
+  {
     id: "warm-cup",
     name: "A Cup in Both Hands",
     place: "Pilot station",
-    body: "The pilot takes one look at your hands and turns your cup so you can hold it by the rim. She has a spare tide chart, too.",
+    body: "The pilot takes one look at your hands and turns your cup so you can hold it by the rim. The cabin also has a window onto the channel ahead.",
     choices: [
       { title: "Sit with the pilot", detail: "Recover 3 Strain.", op: "heal3" },
       {
@@ -211,9 +254,9 @@ export const EVENTS: EventDef[] = [
         op: "rarePing",
       },
       {
-        title: "Buy the cheap patch",
-        detail: "Take 1 Strain to upgrade a random unpatched card.",
-        op: "patchStrain",
+        title: "Sell a bearing",
+        detail: "Gain 4 e-cash and 2 partial Trace.",
+        op: "sellBearing",
       },
       leave(),
     ],
@@ -249,9 +292,10 @@ export const EVENTS: EventDef[] = [
         op: "runtime",
       },
       {
-        title: "Try the marked socket",
-        detail: "Take 1 Strain to upgrade a random unpatched card.",
-        op: "patchStrain",
+        title: "Recharge a spent Driver",
+        detail:
+          "Pay 2 e-cash to return your most recently spent Driver to your deck.",
+        op: "reboot",
       },
       leave(),
     ],
@@ -268,9 +312,9 @@ export const EVENTS: EventDef[] = [
         op: "cutTrace",
       },
       {
-        title: "Read his freight chart",
-        detail: "Draw 1 extra card at the next node’s opening.",
-        op: "scout",
+        title: "Take a salvage voucher",
+        detail: "The next node pays 5 extra e-cash if you clear it.",
+        op: "voucher",
       },
       leave(),
     ],
@@ -303,8 +347,8 @@ export const EVENTS: EventDef[] = [
       { title: "Take the break", detail: "Recover 3 Strain.", op: "heal3" },
       {
         title: "Borrow the credentials",
-        detail: "Take 3 Strain to remove 1 confirmed ping.",
-        op: "clearPing",
+        detail: "Begin the next node with 4 extra Mask.",
+        op: "quiet",
       },
       leave(),
     ],
@@ -321,9 +365,9 @@ export const EVENTS: EventDef[] = [
         op: "runtime",
       },
       {
-        title: "Read the loose contacts",
-        detail: "Remove up to 2 partial Trace.",
-        op: "scrub",
+        title: "Salvage its casing",
+        detail: "Begin the next node with 4 extra Buffer.",
+        op: "buffer",
       },
       leave(),
     ],
@@ -332,12 +376,12 @@ export const EVENTS: EventDef[] = [
     id: "small-print",
     name: "The Small Print",
     place: "Meridian tender",
-    body: "A contractor will license you one rare instruction. The receipt includes a single use of your location, payable immediately.",
+    body: "A contractor is clearing old licences. He can strike one instruction from the ledger or pay you to carry a sealed manifest.",
     choices: [
       {
-        title: "Sign the receipt",
-        detail: "Gain 1 confirmed ping and a rare card for your class.",
-        op: "rarePing",
+        title: "Carry the manifest",
+        detail: "Earn 6 e-cash. Take 2 Strain hauling the signal.",
+        op: "manifest",
       },
       {
         title: "Return a license",
@@ -359,9 +403,9 @@ export const EVENTS: EventDef[] = [
         op: "heal2trace",
       },
       {
-        title: "Tune the contacts",
-        detail: "Take 1 Strain to upgrade a random unpatched card.",
-        op: "patchStrain",
+        title: "Buy a quiet treatment",
+        detail: "Pay 4 e-cash to recover 4 Strain.",
+        op: "clinic",
       },
       leave(),
     ],
