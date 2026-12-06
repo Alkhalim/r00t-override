@@ -27,8 +27,8 @@ function ghost(source: HTMLElement) {
   el.className = "drag-chip";
   el.dataset.kind = source.dataset.kind;
   el.setAttribute("aria-hidden", "true");
-  const thumb = source.querySelector("img");
-  if (thumb) el.appendChild(thumb.cloneNode());
+  const thumb = source.querySelector(".program-art, img");
+  if (thumb) el.appendChild(thumb.cloneNode(true));
   el.append(source.querySelector(".window-title strong")?.textContent || "");
   document.body.appendChild(el);
   return el;

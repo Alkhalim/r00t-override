@@ -1,4 +1,5 @@
 import { queueForecast } from "../src/queue-forecast.ts";
+import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CARDS, EXCLUSIVE, FOES, RUNNERS } from "../src/content.ts";
@@ -38,6 +39,34 @@ import {
   protectedLocks,
   serviceKind,
 } from "../src/engine.ts";
+
+test("art colors cover every program and change when a patch adds an effect", () => {
+  const palette = new Set(Object.keys(EFFECTS));
+  const used = new Set();
+  assert.equal(
+    new Set(Object.values(EFFECTS).map((effect) => effect.color)).size,
+    palette.size,
+  );
+  for (const id of Object.keys(CARDS)) {
+    const base = effectsOf(id);
+    const patched = effectsOf(id, true);
+    assert.ok(
+      base.length > 0 && base.every((key) => patched.includes(key)),
+      id,
+    );
+    for (const key of patched) {
+      assert.ok(palette.has(key), id + " " + key);
+      used.add(key);
+    }
+  }
+  assert.deepEqual(used, palette);
+  assert.deepEqual(effectsOf("biopsy"), ["corruption"]);
+  assert.deepEqual(effectsOf("bloodkey"), ["locks", "strain"]);
+  assert.deepEqual(effectsOf("repeat"), ["replay"]);
+  assert.deepEqual(effectsOf("repeat", true), ["replay", "buffer"]);
+  assert.deepEqual(effectsOf("imprint"), ["replay"]);
+  assert.deepEqual(effectsOf("imprint", true), ["replay", "mask"]);
+});
 
 function battle(ids, runner = "corpo", nodeId = "bell-buoy") {
   const g = createGame(runner, 713);

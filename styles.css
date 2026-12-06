@@ -132,7 +132,8 @@ small {
 em {
   font-style: normal;
 }
-img.sprite {
+img.sprite,
+.program-art {
   display: block;
   object-fit: contain;
   user-select: none;
@@ -699,7 +700,7 @@ progress::-moz-progress-bar {
   padding: 2px 6px;
   border-color: var(--wire);
 }
-.resident img {
+.resident :is(img, .program-art) {
   height: 24px;
   width: 25px;
 }
@@ -1060,7 +1061,7 @@ progress::-moz-progress-bar {
   background: #101527 var(--wash) center/cover;
   padding: 4px;
 }
-.card-art img {
+.card-art :is(img, .program-art) {
   width: 100%;
   height: 100%;
   filter: drop-shadow(2px 3px 1px #02020bb3);
@@ -1116,7 +1117,7 @@ progress::-moz-progress-bar {
 .pcard.drop-after {
   outline: 2px solid var(--cream);
 }
-.pcard[aria-disabled="true"] .card-art img {
+.pcard[aria-disabled="true"] .card-art :is(img, .program-art) {
   opacity: 0.6;
   filter: saturate(0.45);
 }
@@ -1368,8 +1369,8 @@ progress::-moz-progress-bar {
 }
 .gear-box img,
 .shoprow img,
-.patch-name img,
-.listcard img {
+.patch-name :is(img, .program-art),
+.listcard :is(img, .program-art) {
   width: 50px;
   height: 50px;
 }
@@ -2169,7 +2170,7 @@ progress::-moz-progress-bar {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto;
   }
-  .patch-name img {
+  .patch-name :is(img, .program-art) {
     width: 38px;
     height: 38px;
   }
@@ -2185,7 +2186,7 @@ progress::-moz-progress-bar {
   .listcard {
     padding: 7px;
   }
-  .listcard img {
+  .listcard :is(img, .program-art) {
     width: 39px;
     height: 39px;
   }
@@ -2455,7 +2456,7 @@ progress::-moz-progress-bar {
   z-index: 15;
   border-radius: 3px;
 }
-.drag-chip img {
+.drag-chip :is(img, .program-art) {
   width: 25px;
   height: 25px;
   object-fit: contain;
@@ -2657,7 +2658,7 @@ progress::-moz-progress-bar {
   border-top: 2px solid var(--wire);
   text-align: center;
 }
-.art-key-grid figure img {
+.art-key-grid figure :is(img, .program-art) {
   display: block;
   width: 100%;
   height: clamp(62px, 10vw, 110px);
@@ -2760,7 +2761,7 @@ progress::-moz-progress-bar {
   transform: rotate(30deg);
   transform-origin: bottom;
 }
-.pcard[aria-disabled="true"] .card-art img {
+.pcard[aria-disabled="true"] .card-art :is(img, .program-art) {
   opacity: 0.7;
   filter: saturate(0.78);
 }
@@ -2808,7 +2809,7 @@ progress::-moz-progress-bar {
   border-left: 3px solid var(--wire);
   padding: 8px;
 }
-.plan-list li img {
+.plan-list li :is(img, .program-art) {
   width: 56px;
   height: 44px;
 }
@@ -2846,7 +2847,7 @@ progress::-moz-progress-bar {
   font-size: 0.78rem;
 }
 .key-examples .card-art,
-.key-examples .card-art img {
+.key-examples .card-art :is(img, .program-art) {
   height: 62px;
   width: 100%;
   object-fit: contain;
@@ -2863,7 +2864,7 @@ progress::-moz-progress-bar {
     text-align: center;
   }
   .key-examples .card-art,
-  .key-examples .card-art img {
+  .key-examples .card-art :is(img, .program-art) {
     height: 55px;
   }
   .key-examples span {
@@ -2877,4 +2878,71 @@ progress::-moz-progress-bar {
     transform: scale(0.86);
     transform-origin: bottom left;
   }
+}
+
+.ink-library {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.effect-key {
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  margin-bottom: 8px;
+}
+.effect-key summary {
+  cursor: pointer;
+}
+.effect-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0;
+}
+.effect-pick {
+  padding: 5px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  background: #151824;
+  color: var(--cream);
+  font: inherit;
+  font-size: 0.81rem;
+}
+.effect-pick i {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--pigment);
+}
+.effect-pick[aria-pressed="true"] {
+  border-color: var(--pigment);
+  box-shadow: inset 0 -2px var(--pigment);
+}
+.effect-demo p {
+  margin: 0 0 8px;
+}
+.effect-examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.effect-examples figure {
+  margin: 0;
+  min-width: 0;
+  background: #111322;
+  border: 1px solid var(--edge);
+}
+.effect-examples .card-art {
+  height: clamp(72px, 12vw, 128px);
+}
+.effect-examples figcaption {
+  padding: 5px 7px;
+}
+.effect-examples figcaption small {
+  display: block;
+  color: var(--muted);
 }

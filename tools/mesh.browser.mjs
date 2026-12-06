@@ -8,6 +8,7 @@ import {
 } from "../src/engine.ts";
 import { EVENTS, LAYERS, NODES } from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
+import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
   process.env.PLAYWRIGHT_MODULE || "playwright",
 );
@@ -96,6 +97,25 @@ try {
     [],
   );
   await hit(p, "help");
+  await p.locator(".effect-key summary").click();
+  for (const effect of Object.keys(EFFECTS)) {
+    await hit(p, "showcolor", effect);
+    const examples = await p
+      .locator(".effect-demo .program-art")
+      .evaluateAll((images) => images.map((image) => image.dataset.card));
+    assert.ok(
+      examples.length > 0 &&
+        examples.every((id) => effectsOf(id).includes(effect)),
+      effect,
+    );
+    assert.equal(
+      await p
+        .locator('.effect-pick[aria-pressed="true"]')
+        .getAttribute("data-v"),
+      effect,
+    );
+  }
+  await p.locator(".effect-key summary").click();
   await p.locator(".sound-check summary").click();
   await p.locator("#mix-volume").fill("31");
   let count = 0;

@@ -1,3 +1,4 @@
+import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
 import { queueForecast } from "./queue-forecast.ts";
 import { mountPatchBay } from "./patch-bay.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
@@ -298,8 +299,8 @@ function route() {
     .join("")}</div>`;
 }
 const cardInfo = (c: CardDef, up = false) => (up ? c.patch : c.text);
-function artField(c: CardDef) {
-  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${sprite("cards", c.id)}<i class="art-trace" aria-hidden="true"></i></div>`;
+function artField(c: CardDef, patched = false) {
+  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${programArt(c.id, patched)}<i class="art-trace" aria-hidden="true"></i></div>`;
 }
 function artCard(
   c: CardDef,
@@ -328,7 +329,7 @@ function artCard(
           : "";
   return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
     <div class="window-title"><strong>${c.name}${upgraded ? "+" : ""}</strong>${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
-    ${artField(c)}
+    ${artField(c, upgraded)}
     <div class="card-copy"><p>${text}</p></div>
     <div class="card-foot">${typeLabel(c)}<small>${cost}</small></div>${c.time ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>` : opt.act === "offer" && EXCLUSIVE[c.id] ? `<small class="card-flag">${state}</small>` : ""}
   </button>`;
@@ -390,7 +391,7 @@ function previewLine(p: Game) {
   return out.join(" <i>·</i> ") || "Vitals stable";
 }
 function resident(d: Game["drivers"][number]) {
-  return `<button class="resident" data-kind="Driver" data-resident="${d.uid}" data-a="rigview">${sprite("cards", d.id)}<b>${CARDS[d.id].name}</b><span>${d.time} Runtime</span></button>`;
+  return `<button class="resident" data-kind="Driver" data-resident="${d.uid}" data-a="rigview">${programArt(d.id, d.up)}<b>${CARDS[d.id].name}</b><span>${d.time} Runtime</span></button>`;
 }
 function fight() {
   const x = g!,
@@ -555,7 +556,7 @@ function collectionRows(list: Card[], act = "") {
   return `<div class="listcards">${list
     .map((c) => {
       const d = CARDS[c.id];
-      return `<${act ? "button" : "div"} class="listcard ${d.mark}" ${act ? `data-a="${act}" data-v="${c.uid}"` : ""}>${sprite("cards", c.id)}<div><strong>${d.name}${c.up ? " +" : ""}</strong><p>${cardInfo(d, c.up)}</p></div><small>${typeLabel(d)} · ${d.cost} SL</small></${act ? "button" : "div"}>`;
+      return `<${act ? "button" : "div"} class="listcard ${d.mark}" ${act ? `data-a="${act}" data-v="${c.uid}"` : ""}>${programArt(c.id, c.up)}<div><strong>${d.name}${c.up ? " +" : ""}</strong><p>${cardInfo(d, c.up)}</p></div><small>${typeLabel(d)} · ${d.cost} SL</small></${act ? "button" : "div"}>`;
     })
     .join("")}</div>`;
 }
@@ -568,7 +569,7 @@ function patchChoices(x: Game, action: string) {
   return `<p class="muted">Choose one of ${choices.length} from your deck.</p><div class="patch-choices">${choices
     .map((c) => {
       const d = CARDS[c.id];
-      return `<button class="patch-choice" data-a="${action}" data-v="${c.uid}"><div class="patch-name">${sprite("cards", d.id)}<strong>${d.name}</strong><small>${typeLabel(d)} · ${d.cost} SL</small></div><div class="comparison"><div><b>Before</b>${describe(d, false)}</div><div><b>After</b>${describe(d, true)}</div></div></button>`;
+      return `<button class="patch-choice" data-a="${action}" data-v="${c.uid}"><div class="patch-name">${programArt(d.id, true)}<strong>${d.name}</strong><small>${typeLabel(d)} · ${d.cost} SL</small></div><div class="comparison"><div><b>Before</b>${describe(d, false)}</div><div><b>After</b>${describe(d, true)}</div></div></button>`;
     })
     .join("")}</div>`;
 }
@@ -609,6 +610,41 @@ function soundCheck() {
     .map(([id, name]) => btn("audition", name, "btn", id, !soundOn()))
     .join("")}</div></details>`;
 }
+const colorExamples: Record<Effect, string[]> = {
+  damage: ["ram", "crack", "culture"],
+  locks: ["lever", "crack", "bloodkey"],
+  trace: ["wash", "graft", "cutout"],
+  buffer: ["brace", "splice", "shutter"],
+  mask: ["mask", "splice", "settlement"],
+  corruption: ["spore", "caustic", "mitosis"],
+  fault: ["mark", "spotweld", "splitwave"],
+  recovery: ["respire", "graft", "harvest"],
+  strain: ["limiter", "bloodkey"],
+  cash: ["dividend", "counterfeit", "mandate"],
+  runtime: ["retainer", "discharge", "pullfuse"],
+  replay: ["repeat", "imprint"],
+  jam: ["blackout"],
+};
+let guideEffect: Effect = "damage";
+function effectExamples(key: Effect) {
+  const effect = EFFECTS[key];
+  return `<p><b>${effect.name} · ${effect.label}</b> ${effect.description}</p><div class="effect-examples">${colorExamples[
+    key
+  ]
+    .map((id) => {
+      const d = CARDS[id];
+      return `<figure>${artField(d)}<figcaption><strong>${d.name}</strong><small>${effectsOf(
+        id,
+      )
+        .map((k) => EFFECTS[k].label)
+        .join(" · ")}</small></figcaption></figure>`;
+    })
+    .join("")}</div>`;
+}
+function effectKey() {
+  const keys = Object.keys(EFFECTS) as Effect[];
+  return `<details class="effect-key"><summary>Artwork colors</summary><p>Each accent marks an effect the card can produce or a cost it can pay.</p><div class="effect-palette" role="group" aria-label="Choose an effect">${keys.map((k) => `<button type="button" class="effect-pick" data-a="showcolor" data-v="${k}" aria-pressed="${k === guideEffect}" style="--pigment:${EFFECTS[k].color}"><i aria-hidden="true"></i>${EFFECTS[k].label}</button>`).join("")}</div><div class="effect-demo" aria-live="polite">${effectExamples(guideEffect)}</div></details>`;
+}
 function artKey() {
   const groups = [
     {
@@ -630,7 +666,7 @@ function artKey() {
   return `<details class="art-key"><summary>Read the card art</summary><div class="art-key-grid">${groups.map((g) => `<figure data-kind="${g.type}"><figcaption><b>${g.type}</b><small>${g.rule}</small></figcaption><div class="key-examples">${g.ids.map((id) => `<div>${artField(CARDS[id])}<span>${CARDS[id].name}</span></div>`).join("")}</div></figure>`).join("")}</div></details>`;
 }
 function glossary() {
-  return `<div class="manual">${artKey()}${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. The linked slot number appears on their strip. Select Forecast to inspect each card’s effects and any unused slots. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards, spanning at least two types. Skip a draft to preload an existing card into the next opening hand. Patch compilers offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
+  return `<div class="manual">${effectKey()}${artKey()}${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. The linked slot number appears on their strip. Select Forecast to inspect each card’s effects and any unused slots. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards, spanning at least two types. Skip a draft to preload an existing card into the next opening hand. Patch compilers offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
 }
 function recentRuns() {
   if (!profile.finished.length) return "";
@@ -700,7 +736,7 @@ function renderModal() {
           step.predecessor !== undefined
             ? CARDS[card(x, step.predecessor).id].name
             : "";
-        return `<li data-kind="${def.kind}" class="${step.reached ? "" : "unreached"}"><b class="order-badge">${pad(i + 1)}</b>${sprite("cards", def.id)}<div><strong>${def.name}${instance.up ? "+" : ""}</strong>${prev ? `<small>Linked to ${prev}</small>` : ""}<p>${[step.note, ...step.changes].filter(Boolean).map(escape).join(" · ")}</p></div></li>`;
+        return `<li data-kind="${def.kind}" class="${step.reached ? "" : "unreached"}"><b class="order-badge">${pad(i + 1)}</b>${programArt(def.id, instance.up)}<div><strong>${def.name}${instance.up ? "+" : ""}</strong>${prev ? `<small>Linked to ${prev}</small>` : ""}<p>${[step.note, ...step.changes].filter(Boolean).map(escape).join(" · ")}</p></div></li>`;
       })
       .join(
         "",
@@ -1015,6 +1051,20 @@ app.addEventListener("pointerleave", () =>
     .forEach((n) => n.classList.remove("link-lit")),
 );
 function action(a: string, v: string, position?: number) {
+  if (a === "showcolor" && modal === "help" && Object.hasOwn(EFFECTS, v)) {
+    guideEffect = v as Effect;
+    const demo = overlay.querySelector<HTMLElement>(".effect-demo");
+    if (demo) {
+      demo.innerHTML = effectExamples(guideEffect);
+      decorateTerms(demo);
+    }
+    overlay
+      .querySelectorAll<HTMLElement>(".effect-pick")
+      .forEach((el) =>
+        el.setAttribute("aria-pressed", String(el.dataset.v === v)),
+      );
+    return;
+  }
   if (a === "skipfx") {
     skipAnimation();
     return;
