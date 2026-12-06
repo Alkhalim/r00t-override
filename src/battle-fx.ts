@@ -218,7 +218,8 @@ export async function playBattle(
                 ? (state.pings - before.pings) * runnerLimits(g.runner).trace
                 : 0);
         if (!n) continue;
-        const el = resEl(k) || get(".ward-row")!;
+        const el = resEl(k)!;
+        if (k === "tags" && state.tags > 0) el.hidden = false;
         signal(
           el,
           signed(n) + " " + names[k],
@@ -232,10 +233,14 @@ export async function playBattle(
             if (value) value.textContent = String(state[k]);
             const bar = el.querySelector("progress");
             if (bar) bar.value = state[k];
-            if (k === "pings")
+            if (k === "pings") {
+              el
+                .querySelector(".pips")
+                ?.setAttribute("aria-label", state.pings + " of 3 pings");
               el.querySelectorAll(".pips i").forEach((v, i) =>
                 v.classList.toggle("lit", i < state.pings),
               );
+            }
           },
         );
       }

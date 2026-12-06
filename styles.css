@@ -253,7 +253,6 @@ footer,
   font: 400 clamp(22px, 2.1vw, 32px) / 1.1 var(--display);
 }
 .location,
-.cycle,
 .hand-title h2 {
   font: 400 1rem var(--display);
   letter-spacing: 0.05em;
@@ -263,9 +262,6 @@ footer,
   color: var(--accent);
   border-left: 2px solid var(--accent);
   padding-left: 13px;
-}
-.cycle {
-  font-size: 0.82rem;
 }
 nav {
   gap: 5px;
@@ -385,28 +381,27 @@ footer .saved {
     );
 }
 .runner-pane {
-  display: grid;
   position: relative;
-  grid-template-columns: minmax(100px, 30%) 1fr;
-  grid-template-rows: 1fr auto;
-  align-items: center;
-  gap: 4px;
   min-height: var(--scene-height);
 }
 .status-runner {
   position: relative;
 }
 .runner-pane .status-runner {
-  grid-column: 2;
-  grid-row: 1/3;
-  align-self: stretch;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 .runner-pane .status-runner img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-position: bottom;
+  object-position: center bottom;
 }
 .status-runner > b {
   font: 400 1rem var(--display);
@@ -425,16 +420,9 @@ footer .saved {
   box-shadow: 2px 2px #131521;
   white-space: nowrap;
 }
-.instruments {
-  display: grid;
-  gap: 6px;
-  grid-column: 1;
-  grid-row: 1;
-}
 .meter,
 .enemy-metrics,
-.gate,
-.ward-row {
+.gate {
   background: #0d0d17ee;
 }
 .meter {
@@ -485,20 +473,123 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--val);
 }
-.ward-row,
 .pips,
 .ping-count {
   display: flex;
   align-items: center;
   gap: 4px;
 }
+.battle-stats,
+.vital-meters,
 .ward-row {
-  grid-column: 1;
-  grid-row: 2;
+  display: flex;
+  align-items: center;
+}
+.battle-stats {
+  gap: clamp(12px, 2vw, 28px);
   flex-wrap: wrap;
-  font-size: 0.71rem;
-  margin-bottom: 5px;
-  padding: 3px 5px;
+  row-gap: 6px;
+  min-width: 0;
+}
+.vital-meters {
+  gap: 8px;
+}
+.battle-stats .meter {
+  width: clamp(98px, 10vw, 138px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 6px;
+  padding: 2px 6px 3px;
+  border-left: 2px solid var(--val);
+}
+.battle-stats .meter .window-title {
+  font: 700 0.79rem/1.1 var(--body);
+  text-transform: uppercase;
+}
+.battle-stats .meter-body {
+  display: contents;
+}
+.battle-stats .meter-body b {
+  font: 600 1.08rem/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.battle-stats .meter-body small {
+  color: var(--muted);
+  font-size: 0.77em;
+}
+.battle-stats progress {
+  height: 3px;
+  grid-column: 1/-1;
+}
+.ward-row {
+  gap: clamp(7px, 1.3vw, 16px);
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+.ward-row .rig-stat,
+.ward-row .ping-count {
+  white-space: nowrap;
+}
+.ward-row .live-value {
+  font: 700 0.91rem var(--mono);
+}
+.ward-row [hidden] {
+  display: none;
+}
+.battle-stats .pips i {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border-color: #98738c;
+}
+.battle-stats .pips {
+  gap: 4px;
+  margin-inline: 3px;
+}
+.card-flag.chamber {
+  color: var(--cream);
+}
+.card-flag.chamber[data-charged="true"] {
+  color: var(--effect-damage);
+  border-color: currentColor;
+}
+@media (max-width: 880px) {
+  .topinner:has(.battle-stats) {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .battle-stats {
+    column-gap: 13px;
+  }
+}
+@media (max-width: 560px) {
+  .topinner:has(.battle-stats) {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .battle-stats {
+    width: 100%;
+    gap: 5px 10px;
+  }
+  .battle-stats .vital-meters,
+  .battle-stats .ward-row {
+    width: 100%;
+  }
+  .battle-stats .meter {
+    flex: 1;
+    width: auto;
+  }
+  .battle-stats .ward-row {
+    justify-content: space-between;
+  }
+  .battle-stats .ward-row {
+    gap: 9px;
+    font-size: 0.74rem;
+  }
+  .battle-stats .rig-stat .live-value {
+    font-size: 0.78rem;
+  }
 }
 .pips i {
   width: 7px;
@@ -1070,9 +1161,12 @@ progress::-moz-progress-bar {
   font: 0.72rem var(--mono);
   white-space: nowrap;
 }
+.pcard .card-art {
+  position: relative;
+}
 .card-flag {
   position: absolute;
-  top: 40px;
+  top: 4px;
   right: 5px;
   background: #10121dde;
   border: 1px solid #62606a;
@@ -1775,8 +1869,8 @@ progress::-moz-progress-bar {
   white-space: nowrap;
   animation: readout-arrive 0.25s ease-out both;
 }
-.ward-row .fx-stack {
-  inset: auto auto calc(100% + 6px) 0;
+.battle-stats .fx-stack {
+  inset: calc(100% + 4px) auto auto 0;
   align-items: flex-start;
 }
 .fx-float b {
@@ -1813,9 +1907,6 @@ progress::-moz-progress-bar {
   }
   .opponents[data-count="1"] {
     grid-template-columns: 40% minmax(0, 1fr) 82px;
-  }
-  .runner-pane {
-    grid-template-columns: 85px 1fr;
   }
   .opponents:not([data-count="1"]) .status-runner img {
     object-position: center;
@@ -1933,17 +2024,6 @@ progress::-moz-progress-bar {
   }
   .opponents:not([data-count="1"]) .runner-pane {
     min-height: 90px;
-    grid-template-columns: 100px 1fr;
-    grid-template-rows: auto auto;
-  }
-  .opponents:not([data-count="1"]) .status-runner {
-    grid-column: 1;
-  }
-  .opponents:not([data-count="1"]) :is(.instruments, .ward-row) {
-    grid-column: 2;
-  }
-  .opponents:not([data-count="1"]) .instruments {
-    grid-template-columns: 1fr 1fr;
   }
   .opponents:not([data-count="1"]) .foes {
     grid-column: 1/-1;
@@ -2012,10 +2092,6 @@ progress::-moz-progress-bar {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr) minmax(56px, 0.45fr);
     gap: 4px;
   }
-  .opponents[data-count="1"] .runner-pane {
-    grid-template-columns: 54px 1fr;
-    gap: 2px;
-  }
   .opponents[data-count="1"] .runner-pane .status-runner img {
     object-position: center;
   }
@@ -2026,9 +2102,6 @@ progress::-moz-progress-bar {
   .runner-pane .status-runner > b {
     padding: 2px 4px;
   }
-  .instruments {
-    gap: 3px;
-  }
   .meter {
     padding: 4px;
   }
@@ -2037,11 +2110,6 @@ progress::-moz-progress-bar {
   }
   .meter-body > b {
     font-size: 1rem;
-  }
-  .ward-row {
-    font-size: 0.64rem;
-    padding: 2px;
-    gap: 2px;
   }
   .pips {
     gap: 2px;
@@ -2078,9 +2146,6 @@ progress::-moz-progress-bar {
   .opponents:not([data-count="1"]) {
     grid-template-columns: 1fr 86px;
   }
-  .opponents:not([data-count="1"]) .runner-pane {
-    grid-template-columns: 30% 1fr;
-  }
   .gate-count {
     font-size: 1rem;
   }
@@ -2103,7 +2168,7 @@ progress::-moz-progress-bar {
     padding: 5px;
   }
   .card-flag {
-    top: 30px;
+    top: 3px;
     font-size: 0.59rem;
     right: 2px;
   }
@@ -2301,15 +2366,6 @@ progress::-moz-progress-bar {
     right: 12px;
     bottom: 10px;
   }
-  .opponents[data-count="1"] .meter {
-    padding: 5px 9px;
-  }
-  .opponents[data-count="1"] .meter .window-title {
-    font-size: 1rem;
-  }
-  .opponents[data-count="1"] .meter-body > b {
-    font-size: 1.55rem;
-  }
 }
 @media (min-width: 721px) {
   .card-copy {
@@ -2326,9 +2382,6 @@ progress::-moz-progress-bar {
   }
   .commit {
     font-size: 0.91rem;
-  }
-  .ward-row {
-    font-size: 0.78rem;
   }
 }
 .qslot.dragging .qgrip {
@@ -2403,12 +2456,6 @@ progress::-moz-progress-bar {
   }
   .opponents .runner-pane {
     min-height: clamp(202px, 30vh, 300px);
-  }
-  .opponents[data-count="1"] .status-runner img {
-    object-position: 74% bottom;
-  }
-  .opponents[data-count="1"] .runner-pane .status-runner b {
-    left: 55%;
   }
   .topinner .brand {
     font-size: 1.85rem;

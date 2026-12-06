@@ -177,6 +177,108 @@ function battle(ids, runner = "corpo", nodeId = "bell-buoy") {
 function queue(g, index, target = "self") {
   assert.ok(enqueue(g, 100 + index, target));
 }
+test("Corpo shots count actual executions across copies and replays and reset on entry", () => {
+  const g = battle(["proxyrevolver", "repeat", "proxyrevolver"]);
+  delete g.revolverShots; // A run saved before the cartridge was introduced.
+  g.foes[0].hp = g.foes[0].max = 30;
+  g.deck[2].up = true;
+  queue(g, 0, g.foes[0].uid);
+  queue(g, 1);
+  queue(g, 2, g.foes[0].uid);
+  const plan = queueForecast(g);
+  assert.deepEqual(
+    plan.steps.map((s) => s.shot),
+    [1, undefined, 3],
+  );
+  const hits = [];
+  execute(g, (state, e) => {
+    if (e.kind === "card") hits.push(state.foes[0].hp);
+  });
+  assert.deepEqual(hits, [28, 26, 20]);
+  assert.equal(g.revolverShots, 3);
+  assert.deepEqual(g, plan.final);
+  const resume = JSON.parse(JSON.stringify(g));
+  resume.phase = "route";
+  resume.depth = 0;
+  selectRoute(resume, routeOptions(resume)[0].id);
+  assert.equal(resume.revolverShots, 0);
+  const fresh = createGame("corpo", 9);
+  assert.ok(fresh.deck.some((c) => c.id === "proxyrevolver"));
+  assert.ok(fresh.deck.some((c) => c.id === "pawnadvance"));
+});
+test("chess combinations follow queue position, the linked target and the live gate", () => {
+  const g = battle(["proxyrevolver", "knightfork", "chessblade"]);
+  g.gate = g.gateMax = 12;
+  const f = g.foes[0];
+  f.hp = f.max = 30;
+  g.deck[1].up = true;
+  queue(g, 0, f.uid);
+  queue(g, 1);
+  queue(g, 2, f.uid);
+  const sequence = [];
+  execute(g, (state, e) => {
+    if (e.kind === "card") sequence.push([state.gate, f.fault, f.hp]);
+  });
+  assert.deepEqual(sequence, [
+    [12, 0, 28],
+    [10, 2, 28],
+    [8, 0, 24],
+  ]);
+  for (const leading of [true, false]) {
+    const h = battle(["pawnadvance", "brace", "knightfork"]);
+    h.gate = h.gateMax = 12;
+    h.deck[0].up = true;
+    if (!leading) queue(h, 1);
+    queue(h, 0, "gate");
+    queue(h, 2);
+    const receipts = [];
+    execute(h, (state, e) => {
+      if (e.kind === "card")
+        receipts.push([state.gate, state.mask, state.foes[0].fault]);
+    });
+    assert.deepEqual(receipts.at(-1), [9, leading ? 2 : 0, 0]);
+  }
+  const plain = battle(["chessblade", "knightfork"]);
+  plain.gate = 8;
+  queue(plain, 1);
+  queue(plain, 0, plain.foes[0].uid);
+  const frames = [];
+  execute(plain, (state, e) => {
+    if (e.kind === "card") frames.push([state.gate, state.foes[0].fault]);
+  });
+  assert.deepEqual(frames, [
+    [8, 0],
+    [8, 0],
+  ]);
+});
+test("Castle Rook only fires on a lock opening, once per installed copy per cycle", () => {
+  const g = battle(["castlerook", "pawnadvance", "crack"]);
+  g.deck[0].up = true;
+  g.gate = g.gateMax = 12;
+  queue(g, 0);
+  queue(g, 1, "gate");
+  queue(g, 2, "gate");
+  const pulses = [];
+  execute(g, (state, e) => {
+    if (e.kind === "card")
+      pulses.push([state.buffer, e.driverPulses?.map((p) => p.effect)]);
+  });
+  assert.deepEqual(pulses, [
+    [0, undefined],
+    [3, ["buffer"]],
+    [3, undefined],
+  ]);
+  g.hand = [101];
+  g.draw = [];
+  g.discard = [];
+  queue(g, 1, "gate");
+  const next = queueForecast(g);
+  assert.ok(next.steps[0].changes.includes("Buffer +3"));
+  g.foes[0].id = "pylon";
+  g.foes[0].hp = g.foes[0].max = 15;
+  g.gate = 2;
+  assert.ok(!queueForecast(g).steps[0].changes.includes("Buffer +3"));
+});
 function fightEvent(id, op) {
   const g = createGame("corpo", 51);
   g.phase = "event";

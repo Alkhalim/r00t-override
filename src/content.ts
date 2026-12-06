@@ -41,12 +41,12 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     portrait: "corpo",
     deck: [
       "crack",
-      "ram",
+      "proxyrevolver",
       "brace",
       "repeat",
       "quietoffice",
       "audit",
-      "filing",
+      "pawnadvance",
       "cutout",
       "mandate",
       "indemnity",
@@ -858,11 +858,73 @@ define(
   "Hit for 2. Apply 2 Fault to the weakest other Daemon.",
   "Hit for 3. Apply 2 Fault to the weakest other Daemon.",
 );
+define(
+  "proxyrevolver",
+  "Proxy Revolver",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Hit for 2. Every third Revolver shot this layer hits for 5 instead.",
+  "Hit for 3. Every third Revolver shot this layer hits for 6 instead.",
+  "Corpo",
+);
+define(
+  "pawnadvance",
+  "Pawn Advance",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock. Gain 2 Mask if queued first.",
+  "Open 2 locks. Gain 2 Mask if queued first.",
+  "Corpo",
+);
+define(
+  "knightfork",
+  "Knight Fork",
+  "Operator",
+  1,
+  "self",
+  "operator",
+  "After a Command, open 1 lock. Give its target 2 Fault if it is a live Daemon.",
+  "After a Command, open 2 locks. Give its target 2 Fault if it is a live Daemon.",
+  "Corpo",
+);
+define(
+  "castlerook",
+  "Castle Rook",
+  "Driver",
+  1,
+  "self",
+  "driver",
+  "Once per cycle, opening a lock grants 2 Buffer.",
+  "Once per cycle, opening a lock grants 3 Buffer.",
+  "Corpo",
+  "field",
+  3,
+);
+define(
+  "chessblade",
+  "Chess Blade",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Hit for 2. If the target had Fault, open 2 locks.",
+  "Hit for 3. If the target had Fault, open 2 locks.",
+  "Corpo",
+);
 export const CARDS: Record<string, CardDef> = Object.fromEntries(
   catalog.map((c) => [c.id, c]),
 );
 // Group is an affinity for themed offers. Only entries here require a specific runner.
 export const EXCLUSIVE: Record<string, RunnerId> = {
+  proxyrevolver: "corpo",
+  pawnadvance: "corpo",
+  knightfork: "corpo",
+  castlerook: "corpo",
+  chessblade: "corpo",
   escrow: "corpo",
   ghostbeat: "underground",
   spotweld: "specops",

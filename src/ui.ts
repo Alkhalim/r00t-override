@@ -212,16 +212,19 @@ function titleContext() {
 }
 function header() {
   const live = g && !hangar;
-  const cycle =
+  const identity =
     live && g!.phase === "fight"
-      ? `<span class="cycle">Cycle ${String(g!.cycle).padStart(2, "0")}</span>`
-      : "";
+      ? battleStats()
+      : btn("hangar", logo(), "brand", "", false, "Runner directory") +
+        '<span class="location">' +
+        titleContext() +
+        "</span>";
   const actions = live
     ? btn("deck", "Program", "navbtn") +
       btn("rigview", "Rig", "navbtn") +
       btn("log", "Log", "navbtn")
     : btn("registry", "Unlocks", "navbtn");
-  return `<header class="topbar"><div class="topinner">${btn("hangar", logo(), "brand", "", false, "Runner directory")}<span class="location">${titleContext()}</span>${cycle}<nav aria-label="Game tools">${actions}${btn("help", "Help", "navbtn")}<button type="button" class="navbtn audio-control" data-a="audio" aria-label="Sound effects" aria-pressed="${soundOn()}">${soundOn() ? "Sound on" : "Sound off"}</button></nav></div></header>`;
+  return `<header class="topbar"><div class="topinner">${identity}<nav aria-label="Game tools">${actions}${btn("help", "Help", "navbtn")}<button type="button" class="navbtn audio-control" data-a="audio" aria-label="Sound effects" aria-pressed="${soundOn()}">${soundOn() ? "Sound on" : "Sound off"}</button></nav></div></header>`;
 }
 function intro() {
   const r = RUNNERS[runner],
@@ -250,24 +253,46 @@ function intro() {
  <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite("gear", LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><small class="base-stats">Strain limit <b>${r.limits.strain}</b> · Trace per ping <b>${r.limits.trace}</b></small><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
 }
 function resource(key: "buffer" | "mask" | "tags" | "cash", name: string) {
-  return `<span class="rig-stat" data-res="${key}">${name} <b class="live-value">${g![key]}</b></span>`;
+  return `<span class="rig-stat" data-res="${key}" ${key === "tags" && !g!.tags ? "hidden" : ""}>${name} <b class="live-value">${g![key]}</b></span>`;
 }
 function meter(id: "strain" | "trace", name: string) {
   const x = g!;
   return `<div class="meter ${id}" data-res="${id}"><span class="window-title">${name}</span><div class="meter-body"><b><span class="live-value">${x[id]}</span><small>/${runnerLimits(x.runner)[id]}</small></b><progress style="--n:${runnerLimits(x.runner)[id]}" aria-label="${name}" max="${runnerLimits(x.runner)[id]}" value="${x[id]}"></progress></div></div>`;
 }
-function status(combat = false) {
+function pingMeter() {
   const x = g!;
   const pips = Array.from(
     { length: 3 },
     (_, i) => `<i class="${i < x.pings ? "lit" : ""}"></i>`,
   ).join("");
-  const ping = `<div class="ping-count" data-res="pings">Pings <span class="pips" aria-label="${x.pings} of 3 pings">${pips}</span></div>`;
-  const face = `<div class="status-runner"><img alt="" class="sprite" src="./art/${x.runner}.webp"><b>${RUNNERS[x.runner].name}</b></div>`;
+  return `<div class="ping-count" data-res="pings">Pings <span class="pips" aria-label="${x.pings} of 3 pings">${pips}</span></div>`;
+}
+function runnerFace() {
+  return (
+    '<img alt="" class="sprite" src="./art/' +
+    g!.runner +
+    '.webp"><b>' +
+    RUNNERS[g!.runner].name +
+    "</b>"
+  );
+}
+function battleStats() {
+  return (
+    '<section class="battle-stats" aria-label="Runner status"><div class="vital-meters">' +
+    meter("strain", "Strain") +
+    meter("trace", "Trace") +
+    '</div><div class="ward-row">' +
+    pingMeter() +
+    resource("buffer", "Buffer") +
+    resource("mask", "Mask") +
+    resource("cash", "E-cash") +
+    resource("tags", "Tags") +
+    "</div></section>"
+  );
+}
+function status() {
   const meters = meter("strain", "Strain") + meter("trace", "Trace");
-  if (combat)
-    return `<section class="runner-pane" aria-label="Runner status">${face}<div class="instruments">${meters}</div><div class="ward-row">${ping}${resource("buffer", "Buffer")}${resource("mask", "Mask")}${resource("cash", "₠")}${x.tags ? resource("tags", "Tags") : ""}</div></section>`;
-  return `<section class="statusline" aria-label="Runner status">${face}${meters}${ping}${resource("cash", "₠")}</section>`;
+  return `<section class="statusline" aria-label="Runner status"><div class="status-runner">${runnerFace()}</div>${meters}${pingMeter()}${resource("cash", "₠")}</section>`;
 }
 function pathbar() {
   const x = g!;
@@ -307,8 +332,8 @@ for (const [key, effect] of Object.entries(EFFECTS)) {
 }
 const typeIcon = '<i class="art-trace" aria-hidden="true"></i>';
 const cardInfo = (c: CardDef, up = false) => (up ? c.patch : c.text);
-function artField(c: CardDef, patched = false) {
-  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${programArt(c.id, patched)}</div>`;
+function artField(c: CardDef, patched = false, badge = "") {
+  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${programArt(c.id, patched)}${badge}</div>`;
 }
 function artCard(
   c: CardDef,
@@ -320,11 +345,13 @@ function artCard(
     selected?: boolean;
     act?: string;
     disabled?: boolean;
+    shot?: number;
   } = {},
 ) {
   const upgraded = opt.up || false;
   const v = opt.uid ?? c.id;
   const text = cardInfo(c, upgraded);
+  const shot = opt.shot === undefined ? "" : "Shot " + opt.shot + "/3";
   const cost = c.cost + " slot" + (c.cost > 1 ? "s" : "");
   const state = opt.queued
     ? "Position " + pad(opt.order!)
@@ -335,11 +362,18 @@ function artCard(
         : opt.act === "offer" && EXCLUSIVE[c.id]
           ? RUNNERS[EXCLUSIVE[c.id]].name
           : "";
-  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
+  const badge = shot
+    ? `<small class="card-flag chamber" data-charged="${opt.shot === 3}">${shot}</small>`
+    : c.time
+      ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>`
+      : opt.act === "offer" && EXCLUSIVE[c.id]
+        ? `<small class="card-flag">${state}</small>`
+        : "";
+  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state + " " + shot)}">
     <div class="window-title" data-kind="${c.kind}"><strong>${c.name}${upgraded ? "+" : ""}</strong>${typeIcon}${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
-    ${artField(c, upgraded)}
+    ${artField(c, upgraded, badge)}
     <div class="card-copy"><p>${text}</p></div>
-    <div class="card-foot">${typeLabel(c)}<small>${cost}</small></div>${c.time ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>` : opt.act === "offer" && EXCLUSIVE[c.id] ? `<small class="card-flag">${state}</small>` : ""}
+    <div class="card-foot">${typeLabel(c)}<small>${cost}</small></div>
   </button>`;
 }
 function daemonArt(id: string) {
@@ -502,7 +536,7 @@ function fight() {
           "Inspect the effects of each queued card",
         )
       : `<span class="forecast-label">On pass</span><span>${previewLine(forecast)}</span>`;
-  return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}">${status(true)}
+  return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}"><div class="runner-pane"><button class="status-runner" data-a="hangar" title="Runner directory" aria-label="Return to runner directory">${runnerFace()}</button></div>
     <div class="foes">${alive(x)
       .map((f) => enemy(f, forecast, daemons[f.uid]))
       .join("")}</div>
@@ -538,6 +572,12 @@ function fight() {
        order: plan.findIndex((q) => q.uid === uid) + 1,
        selected: uid === selected,
        act: "hand",
+       shot:
+         c.id === "proxyrevolver"
+           ? queued
+             ? steps.find((step) => step.uid === uid)?.shot
+             : ((forecast.revolverShots ?? 0) % 3) + 1
+           : undefined,
        disabled: !queued && usedSlots(x) + d.cost > slotCapacity(x),
      });
    })
@@ -920,7 +960,7 @@ function render() {
   app.innerHTML =
     header() +
     body +
-    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Meridian / Neural Mesh</span>' : pathbar()}${!hangar && g?.phase === "fight" ? resource("cash", "₠") : ""}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
+    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Meridian / Neural Mesh</span>' : pathbar()}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
     (flash || unlockFlash
       ? `<div class="toast" role="status">${escape(flash || unlockFlash)}${btn("dismiss", "×", "tiny", "", false, "Dismiss")}</div>`
       : "");

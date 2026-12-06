@@ -740,6 +740,62 @@ try {
   );
   await hit(p, "skipfx");
   await p.locator("#app.running").waitFor({ state: "detached" });
+  const corpo = board([
+    "proxyrevolver",
+    "pawnadvance",
+    "knightfork",
+    "castlerook",
+    "chessblade",
+  ]);
+  corpo.runner = "corpo";
+  corpo.revolverShots = 2;
+  corpo.cash = 11;
+  corpo.mask = 2;
+  corpo.pings = 1;
+  await seed(p, corpo);
+  for (const width of [320, 390, 720, 940, 1280]) {
+    await p.setViewportSize({ width, height: 820 });
+    assert.equal(
+      await p
+        .locator(
+          "header .brand, header .location, header .cycle, .opponents [data-res], footer [data-res]",
+        )
+        .count(),
+      0,
+    );
+    for (const key of ["strain", "trace", "pings", "buffer", "mask", "cash"]) {
+      const metric = p.locator('header [data-res="' + key + '"]');
+      assert.equal(await metric.count(), 1);
+      const rect = await metric.boundingBox();
+      assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width);
+    }
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth === innerWidth,
+      ),
+    );
+  }
+  assert.equal(
+    await p.locator('[data-hand-uid="101"] .chamber').textContent(),
+    "Shot 3/3",
+  );
+  if (process.env.CORPO_PREVIEW) {
+    await p.waitForLoadState("networkidle");
+    await p.screenshot({ path: process.env.CORPO_PREVIEW });
+  }
+  await hit(p, "hand", 102);
+  await hit(p, "execute");
+  await p
+    .locator('header [data-res="mask"] .fx-float[data-effect="mask"]')
+    .waitFor();
+  assert.equal(
+    await p.locator('header [data-res="mask"] .live-value').textContent(),
+    "4",
+  );
+  await hit(p, "skipfx");
+  await p.locator("#app.running").waitFor({ state: "detached" });
+  await hit(p, "hangar");
+  await p.locator('[data-a="resume"]').waitFor();
   await effectSignals(p);
   await daemonSignals(p);
   assert.deepEqual(errors, []);

@@ -86,6 +86,7 @@ export interface Game {
   pingDeals: number;
   archives: number;
   nodeFlags: string[];
+  revolverShots?: number;
   gear: string[];
   fieldPool: string[];
   kitOffers: string[];
@@ -360,6 +361,7 @@ function enterNode(g: Game, staged?: number) {
   g.foes = n.foes.map((i) => makeFoe(g, i));
   g.gate = g.gateMax = n.gate + (g.rank > 0 ? 1 : 0);
   g.nodeFlags = [];
+  g.revolverShots = 0;
   g.tags = 0;
   g.cycle = 1;
   g.queue = [];
@@ -476,6 +478,14 @@ function open(g: Game, n: number) {
     if (first) {
       first.skip = true;
       log(g, "Gate relay tripped · " + FOES[first.id].name + " jammed.");
+    }
+  }
+  if (g.gate < old) {
+    for (const d of g.drivers) {
+      if (d.id === "castlerook" && once(g, "rook:" + d.uid)) {
+        g.buffer += d.up ? 3 : 2;
+        driverFired(g, d, "buffer");
+      }
     }
   }
   return old - g.gate;
@@ -806,6 +816,20 @@ function cmd(
     return;
   }
   switch (c.id) {
+    case "proxyrevolver":
+      g.revolverShots = (g.revolverShots ?? 0) + 1;
+      hit(g, f, (g.revolverShots % 3 === 0 ? 5 : 2) + u);
+      break;
+    case "pawnadvance":
+      open(g, 1 + u);
+      if (g.queue[0]?.uid === c.uid) g.mask += 2;
+      break;
+    case "chessblade": {
+      const marked = !!f && f.fault > 0;
+      hit(g, f, 2 + u);
+      if (marked) open(g, 2);
+      break;
+    }
     case "escrow": {
       const n = Math.min(g.mask, 2 + u);
       g.mask -= n;
@@ -1152,6 +1176,11 @@ function resolveCycle(
           if (c.id === "repeat") g.buffer++;
           else g.mask += 2;
         }
+      }
+      if (c.id === "knightfork") {
+        open(g, c.up ? 2 : 1);
+        const forked = foe(g, queue[i - 1].target);
+        if (forked && forked.hp > 0) forked.fault += 2;
       }
       if (c.id === "ghostbeat") {
         const aimed = typeof queue[i - 1].target === "number";

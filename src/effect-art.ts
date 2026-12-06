@@ -114,12 +114,9 @@ function register(id: string) {
     `<image id="${ref}" href="./art/cards/${url}.webp" width="${w}" height="${h}"/>`;
   library.insertAdjacentHTML(
     "beforeend",
-    image("card-shell-" + id, id) +
-      effectsOf(id, true)
-        .map((k) =>
-          image("card-ink-" + id + "-" + k, "emitters/" + id + "-" + k),
-        )
-        .join(""),
+    effectsOf(id, true)
+      .map((k) => image("card-ink-" + id + "-" + k, "emitters/" + id + "-" + k))
+      .join(""),
   );
   loaded.add(id);
 }
@@ -128,7 +125,7 @@ export function programArt(id: string, patched = false) {
   register(id);
   const [w, h] = CARD_EMITTERS[id].size,
     extra = patched && PATCH_PART[id];
-  return `<svg class="sprite program-art" viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><use class="program-shell" href="#card-shell-${id}"/>${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
+  return `<svg class="sprite program-art" viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/cards/${id}.webp" width="${w}" height="${h}"/>${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
 }
 
 /** Play only the ink from the component that supplied this effect. */

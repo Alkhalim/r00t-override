@@ -38,6 +38,7 @@ export const names = {
 };
 export const snapshot = (g: Game) => ({
   gate: g.gate,
+  revolverShots: g.revolverShots ?? 0,
   strain: g.strain,
   trace: g.trace,
   pings: g.pings,
@@ -54,6 +55,7 @@ export type CardOutcome = {
   uid: number;
   predecessor?: number;
   reached: boolean;
+  shot?: number;
   note: string;
   changes: string[];
 };
@@ -136,6 +138,11 @@ export function queueForecast(g: Game) {
           step.predecessor !== undefined
             ? g.queue[i - 1].target
             : q.target;
+        if (
+          d.id === "proxyrevolver" &&
+          before.revolverShots !== after.revolverShots
+        )
+          step.shot = (before.revolverShots % 3) + 1;
         step.changes = changes(before, after, runnerLimits(g.runner).trace);
         if (d.kind === "Operator" && step.predecessor === undefined)
           step.note = "Needs a preceding Command";

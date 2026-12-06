@@ -211,6 +211,21 @@ A coiled grounding braid with a square terminator at each end. BLUE protective c
 Split Wave (Command, splitwave) — exec-1f2f2629-1a33-43af-ae26-1d4f2d7d51ae.png
 A sharply triangular splitter prism. VERMILION incoming pulse wedge on the left; ORANGE fault-marking ray bending off the right face into a broken sawtooth.
 
+Proxy Revolver (Command, proxyrevolver) — exec-d148c45a-980f-45f2-85c6-563a5b469253.png
+A software revolver shown in three-quarter side silhouette, its six enormous hexagonal register cells forming a rotating cylinder. A short floating cursor projects forward and the grip disintegrates into square data. Single VERMILION active register and outgoing pulse, no other hues. An impossible abstract software glyph.
+
+Pawn Advance (Command, pawnadvance) — exec-7436197d-b4f4-4d67-84e3-dd717204a6ba.png
+One heavy ivory chess pawn advancing over a single lifted black board tile. A broad AMBER key-shaped stepping path extends in front of its base at lower right. A separate VIOLET cloaking mantle curves along the pawn's upper left shoulder. Its carved spherical pawn head reads instantly.
+
+Knight Fork (Operator, knightfork) — exec-e599df5a-c697-4f8d-a856-439994aeca88.png
+An ivory chess knight horse head with severe faceted profile above two diverging signal branches. One branch ends in an AMBER open square lock at lower left. The other ends in an ORANGE zigzag fracture cut into a separate graphite target tile at upper right. Use strongly separate lemon-gold and orange regions. No reins, human or other chess pieces.
+
+Castle Rook (Driver, castlerook) — exec-3faaee49-1b57-4697-8b89-a155d455f96d.png
+A single broad black and ivory chess rook tower with square battlements, floating on a pair of graphite mounting contacts. Two rich BLUE interlocking shield facets stand out on the front wall. Tall, architectural silhouette; digitally segmented base.
+
+Chess Blade (Command, chessblade) — exec-bb005273-0cb7-4304-afa3-f69bb0261ff7.png
+A single long diagonal blade made of staggered black-and-ivory chessboard squares. The chessboard blade is a solid impossible projected shape with a glowing VERMILION cutting edge up the right. A large distinct AMBER key-shaped crossguard at the lower left. Full diagonal silhouette including tip and hilt; few digital fragments.
+
 Daemon illustrations
 
 Generate one isolated transparent illustration for each security program. Use a dark European cyberpunk screenprint treatment with graphite planes, bone highlights and sparse etched pixel hatching. Give each program a distinct silhouette. Paint each functional component a saturated gameplay color and leave space around it so it can signal on its own.

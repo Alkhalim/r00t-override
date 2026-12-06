@@ -22,12 +22,12 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
-| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Mask reports, then convert spare Mask into damage with Settlement. |
+| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Lead with Pawn Advance for Mask, replay Proxy Revolver to advance its charge, or draft Knight Fork to set up Chess Blade. |
 | Underground | 15 | 9 | 3 modules of choice | Chain Operators to open locks. Use Backbeat to hit the weakest Daemon. |
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Keep targeting reporters while opening the gate. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
-The roster contains 63 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies.
+The roster contains 68 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies.
 
 ## Publish on GitHub Pages
 
@@ -106,7 +106,7 @@ Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json
 
 ## Artwork and audio
 
-Each card illustration uses colored accents on the parts that carry its effects. Crack has an amber lock and a vermilion fracture. On Blood Key, rose marks the Strain cost. A patch lights up a new accent if it adds an effect. **Help → Artwork colors** lets you compare examples for all 13 colors. The same hues identify keywords, the lit part of the resolving card, its signal, and the value changed at the destination. A Command arrow, Operator link, or Driver dial sits at the upper right of the card name. The effect palette lives in `src/effect-art.ts`. Each of the 63 programs has its own illustration. Transparent layers in `art/cards/emitters` isolate the actual painted components, and `src/card-emitters.ts` locates their output points. Each signal travels from that component to the affected object. Its arrival takes the shape of the effect, such as a shackle releasing or a Buffer assembling.
+Each card illustration uses colored accents on the parts that carry its effects. Crack has an amber lock and a vermilion fracture. On Blood Key, rose marks the Strain cost. A patch lights up a new accent if it adds an effect. **Help → Artwork colors** lets you compare examples for all 13 colors. The same hues identify keywords, the lit part of the resolving card, its signal, and the value changed at the destination. A Command arrow, Operator link, or Driver dial sits at the upper right of the card name. The effect palette lives in `src/effect-art.ts`. Each of the 68 programs has its own illustration. Transparent layers in `art/cards/emitters` isolate the actual painted components, and `src/card-emitters.ts` locates their output points. Each signal travels from that component to the affected object. Its arrival takes the shape of the effect, such as a shackle releasing or a Buffer assembling.
 
 All 16 Daemons have original illustrations with their functional colors painted into the machinery. A Daemon’s intent and its armed component share a color. During playback the signal starts at that component. A queued jam or a change in available targets updates the preview.
 
