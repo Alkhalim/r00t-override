@@ -177,6 +177,7 @@ try {
   const gamble = createGame("underground", 731);
   selectRoute(gamble, "bell-buoy");
   gamble.foes[0].hp = gamble.foes[0].max = 3;
+  gamble.foes.push({ ...gamble.foes[0], uid: gamble.nextId++ });
   const sector = gamble.deck.find((c) => c.id === "badsector");
   const cache = { uid: gamble.nextId++, id: "loadedcache", up: false };
   gamble.deck.push(cache);
@@ -187,12 +188,13 @@ try {
   const combo = await load(gamble);
   assert.match(
     await combo.locator(".forecast-action").innerText(),
-    /44% clear/,
+    /11% clear/,
   );
   await click(combo, "planview");
   const plan = await combo.getByRole("dialog").innerText();
   assert.match(plan, /33% cache reroll/);
   assert.match(plan, /33% low-roll bonus/);
+  assert.match(plan, /33% to hit each other Daemon/);
   await click(combo, "close");
   await click(combo, "execute");
   await combo
@@ -201,12 +203,14 @@ try {
   await combo
     .locator(`[data-resident="${cache.uid}"] [data-lit="replay"]`)
     .waitFor({ state: "attached" });
-  const finalRoll = "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer";
+  const finalRoll =
+    "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · 3 damage to each other Daemon";
   await combo.locator(".roll-reveal", { hasText: finalRoll }).waitFor();
   assert.equal(await combo.locator(".roll-value").innerText(), "1 → 3 damage");
   assert.equal(await combo.locator(".roll-bonus").innerText(), "+3 Buffer");
   await combo
     .locator('.foe[data-integrity="critical"] .lost-integrity')
+    .first()
     .waitFor({ state: "attached" });
   await screen(combo, "clear");
   const comboSounds = await combo.evaluate(() =>
@@ -217,6 +221,39 @@ try {
   assert.deepEqual(comboSounds, ["reroll.ogg", "impact.ogg", "lowbonus.ogg"]);
   assert.ok((await state(combo)).log.includes(finalRoll + "."));
   await combo.close();
+
+  // Cross the same portrait threshold both ways so damage and healing
+  // must update the image at impact time, before the next screen render.
+  const stress = createGame("underground", 731);
+  selectRoute(stress, "bell-buoy");
+  stress.strain = 11;
+  stress.gate = stress.gateMax = 9;
+  const wound = { uid: stress.nextId++, id: "bloodkey", up: false };
+  const heal = { uid: stress.nextId++, id: "graft", up: false };
+  stress.deck.push(wound, heal);
+  stress.hand = [wound.uid, heal.uid];
+  assert.ok(enqueue(stress, wound.uid, "gate"));
+  assert.ok(enqueue(stress, heal.uid, "self"));
+  const injured = await load(stress, { mobile: true });
+  const face = injured.locator(".runner-pane img");
+  assert.equal(await face.getAttribute("data-portrait"), "strained");
+  await click(injured, "execute");
+  await injured
+    .locator('.running .runner-pane img[data-portrait="critical"]')
+    .waitFor();
+  await injured
+    .locator('.running .runner-pane img[data-portrait="strained"]')
+    .waitFor();
+  assert.ok(
+    await face.evaluate(async (img) => {
+      await img.decode();
+      return (
+        img.currentSrc.endsWith("/underground-strained.webp") &&
+        img.naturalWidth > 0
+      );
+    }),
+  );
+  await injured.close();
 
   const archive = await load(encounter("offline", true), {
     mobile: true,

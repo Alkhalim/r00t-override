@@ -2654,6 +2654,14 @@ progress::-moz-progress-bar {
   color: var(--effect-buffer);
   white-space: nowrap;
 }
+.fork-charge, .roll-charge {
+  color: var(--effect-damage);
+}
+.fork-charge {
+  font: 700 .78rem var(--body);
+  border-bottom: 2px solid currentColor;
+  white-space: nowrap;
+}
 .hand .pcard.dragging {
   cursor: grabbing;
 }

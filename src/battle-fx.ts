@@ -9,10 +9,17 @@ import {
   type Effect,
 } from "./effect-art.ts";
 import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
-import { card, execute, runnerLimits, rollText } from "./engine.ts";
+import {
+  card,
+  execute,
+  runnerLimits,
+  rollText,
+  rollChargeText,
+} from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue, type Sound } from "./audio.ts";
 import { pace, motionScale, outcome } from "./screen-flow.ts";
+import { runnerPortrait } from "./runner-portrait.ts";
 
 import { snapshot, names, foeStats, resources } from "./queue-forecast.ts";
 import type { BoardState } from "./queue-forecast.ts";
@@ -219,6 +226,14 @@ export async function playBattle(
           bonus.textContent = "+" + roll.lowBonus + " Buffer";
           receipt.append(" · ", bonus);
         }
+        if (roll.bankedCharge || roll.splash) {
+          const charge = document.createElement("span");
+          charge.className = "roll-charge";
+          charge.textContent = rollChargeText(roll);
+          receipt.append(charge);
+          const indicator = get(".fork-charge");
+          if (indicator) indicator.hidden = !roll.bankedCharge;
+        }
         if (hand) {
           hand.textContent = "Rolled " + roll.value;
           hand.classList.add("revealed");
@@ -290,6 +305,17 @@ export async function playBattle(
             if (value) value.textContent = String(state[k]);
             const bar = el.querySelector("progress");
             if (bar) bar.value = state[k];
+            if (k === "strain") {
+              const portrait = runnerPortrait(g.runner, state.strain);
+              app
+                .querySelectorAll<HTMLImageElement>("img[data-portrait]")
+                .forEach((img) => {
+                  if (img.dataset.portrait === portrait.state) return;
+                  img.dataset.portrait = portrait.state;
+                  img.src = portrait.src;
+                  img.alt = portrait.alt;
+                });
+            }
             if (k === "pings") {
               el
                 .querySelector(".pips")

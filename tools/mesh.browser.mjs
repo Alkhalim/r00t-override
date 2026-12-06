@@ -73,6 +73,12 @@ try {
   });
   await p.goto(url);
   const skins = [
+    ...["corpo", "underground", "specops", "biohacker"].flatMap((id) => [
+      id,
+      ...["tense", "strained", "critical", "redline"].map(
+        (state) => "runners/" + id + "-" + state,
+      ),
+    ]),
     ...Object.keys(CARDS).map((k) => "cards/" + k),
     ...Object.keys(FOES).map((k) => "daemons/" + k),
     ...Object.entries(CARD_EMITTERS).flatMap(([id, drawing]) =>

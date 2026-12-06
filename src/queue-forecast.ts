@@ -260,8 +260,12 @@ export function queueForecast(g: Game) {
         );
       const reroll = chance((r) => !!r.reroll);
       const bonus = chance((r) => !!r.lowBonus);
+      const bank = chance((r) => !!r.bankedCharge);
+      const splash = chance((r) => !!r.splash);
       if (reroll) common.push(reroll + "% cache reroll");
       if (bonus) common.push(bonus + "% low-roll bonus");
+      if (bank) common.push(bank + "% to bank a Fork charge");
+      if (splash) common.push(splash + "% to hit each other Daemon");
     }
     const varying = (label: string, delta: (f: SlotFrame) => number) => {
       const values = frames.map(delta);

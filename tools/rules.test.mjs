@@ -2,6 +2,7 @@ import { queueForecast } from "../src/queue-forecast.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 import test from "node:test";
 import { daemonPlan } from "../src/daemon-intent.ts";
+import { runnerPortrait } from "../src/runner-portrait.ts";
 import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
 import assert from "node:assert/strict";
@@ -301,6 +302,27 @@ function executeWithFaces(g, faces) {
   return rolls;
 }
 
+test("the five portrait states follow each runner's actual Strain limit in both directions", () => {
+  for (const [id, runner] of Object.entries(RUNNERS)) {
+    const max = runner.limits.strain;
+    for (const [fraction, prior, next] of [
+      [0.25, "steady", "tense"],
+      [0.5, "tense", "strained"],
+      [0.75, "strained", "critical"],
+      [0.9, "critical", "redline"],
+    ]) {
+      const threshold = Math.ceil(fraction * max);
+      assert.equal(runnerPortrait(id, threshold).state, next);
+      assert.equal(runnerPortrait(id, threshold - 1).state, prior);
+      assert.equal(
+        runnerPortrait(id, threshold).src,
+        "./art/runners/" + id + "-" + next + ".webp",
+      );
+    }
+    assert.equal(runnerPortrait(id, 0).src, "./art/" + id + ".webp");
+  }
+});
+
 test("Underground starts with Bad Sector and can draft and patch its exclusive reroll Driver", () => {
   const g = createGame("underground", 127);
   assert.equal(g.deck.filter((c) => c.id === "badsector").length, 1);
@@ -333,7 +355,7 @@ test("Loaded Cache spends one shared retry per cycle and the original low still 
   assert.equal(replay.reroll, undefined);
   assert.ok(
     g.log.includes(
-      "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer.",
+      "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · Fork charge banked.",
     ),
   );
   assert.equal(g.cycle, 2);
@@ -382,6 +404,49 @@ test("a visible minimum and an already-paid Counterfeit leave the reroll and bon
   assert.equal(hit.lowBonus, undefined);
   assert.equal(hit.reroll, undefined);
   assert.equal(hit.buffer, 0);
+});
+
+test("a cash reroll charges one Bad Sector splash and each secondary target defends separately", () => {
+  const g = battle(["counterfeit", "badsector", "repeat"], "underground");
+  const first = g.foes[0];
+  first.hp = first.max = 20;
+  const plated = { ...first, uid: g.nextId++, plate: 1 };
+  const shielded = { ...first, uid: g.nextId++, buffer: 3 };
+  g.foes.push(plated, shielded);
+  g.drivers = [{ uid: 700, id: "loadedcache", time: 3, up: false }];
+  queue(g, 0);
+  queue(g, 1, first.uid);
+  queue(g, 2);
+  const [cash, hit, replay] = executeWithFaces(g, [0, 0, 1, 1]);
+  assert.equal(cash.bankedCharge, true);
+  assert.equal(hit.splash, 3);
+  assert.equal(replay.splash, undefined);
+  assert.equal(g.cacheCharged, false);
+  assert.equal(first.hp, 16);
+  assert.equal(plated.hp, 18);
+  assert.equal(shielded.hp, 20);
+});
+
+test("a lone Daemon preserves the charge through Driver expiry and a saved run", () => {
+  const g = battle(["badsector"], "underground");
+  g.drivers = [{ uid: 700, id: "loadedcache", time: 1, up: false }];
+  queue(g, 0, g.foes[0].uid);
+  const [solo] = executeWithFaces(g, [0, 1]);
+  assert.equal(solo.splash, undefined);
+  assert.equal(g.cacheCharged, true);
+  assert.equal(g.drivers.length, 0);
+  const saved = JSON.parse(JSON.stringify(g));
+  saved.foes.push({ ...saved.foes[0], uid: saved.nextId++, hp: 3 });
+  queue(saved, 0, saved.foes[0].uid);
+  assert.ok(
+    queueForecast(saved).steps[0].changes.includes(
+      "100% to hit each other Daemon",
+    ),
+  );
+  const [spent] = executeWithFaces(saved, [2]);
+  assert.equal(spent.splash, 3);
+  assert.equal(saved.foes[1].hp, 0);
+  assert.equal(saved.cacheCharged, false);
 });
 
 test("forecast weights the conditional reroll and original-low payoff without consuming either", () => {

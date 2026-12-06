@@ -8,6 +8,7 @@ import {
 import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
 import { queueForecast, span } from "./queue-forecast.ts";
 import { mountPatchBay } from "./patch-bay.ts";
+import { runnerPortrait } from "./runner-portrait.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
 import { decorateTerms, setRunnerTerms } from "./terms.ts";
 import {
@@ -298,13 +299,8 @@ function pingMeter() {
   return `<div class="ping-count" data-res="pings">Pings <span class="pips" aria-label="${x.pings} of 3 pings">${pips}</span></div>`;
 }
 function runnerFace() {
-  return (
-    '<img alt="" class="sprite" src="./art/' +
-    g!.runner +
-    '.webp"><b>' +
-    RUNNERS[g!.runner].name +
-    "</b>"
-  );
+  const { state, src, alt } = runnerPortrait(g!.runner, g!.strain);
+  return `<img class="sprite" data-portrait="${state}" src="${src}" alt="${alt}"><b>${RUNNERS[g!.runner].name}</b>`;
 }
 function battleStats() {
   return (
@@ -317,6 +313,9 @@ function battleStats() {
     resource("mask", "Mask") +
     resource("cash", "E-cash") +
     resource("tags", "Tags") +
+    (g!.runner === "underground"
+      ? `<span class="fork-charge" ${g!.cacheCharged ? "" : "hidden"}>Fork charge</span>`
+      : "") +
     "</div></section>"
   );
 }

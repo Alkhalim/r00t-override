@@ -747,6 +747,7 @@ function recordCycle(g, stats, layer, detail) {
         if (roll.id === "badsector") detail.sectorRolls++;
         if (roll.lowBonus) detail.bonuses++;
         if (roll.reroll) detail.rerolls++;
+        if (roll.splash) detail.chargedHits++;
       }
     }
     if (e.kind === "card") bump(stats.resolvedCards, card(g, e.uid).id);
@@ -834,6 +835,7 @@ function runBatch(runner, kind, rank) {
           sectorRolls: 0,
           bonuses: 0,
           rerolls: 0,
+          chargedHits: 0,
         }
       : undefined;
     let safety = 0;

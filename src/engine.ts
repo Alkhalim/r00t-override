@@ -2,6 +2,7 @@ import type { Effect } from "./effect-art.ts";
 import {
   CARDS,
   CARD_ROLLS,
+  CACHE_DAMAGE,
   RUNNERS,
   FOES,
   EXCLUSIVE,
@@ -113,6 +114,7 @@ export interface Game {
   archives: number;
   nodeFlags: string[];
   revolverShots?: number;
+  cacheCharged?: boolean;
   gear: string[];
   fieldPool: string[];
   kitOffers: string[];
@@ -1024,6 +1026,8 @@ export type RollReceipt = {
   value: number;
   reroll?: { from: number; driverUid: number };
   lowBonus?: number;
+  splash?: number;
+  bankedCharge?: boolean;
 };
 export function rollText(roll: RollReceipt) {
   return (
@@ -1034,8 +1038,13 @@ export function rollText(roll: RollReceipt) {
     " " +
     CARD_ROLLS[roll.id]!.unit +
     (roll.reroll ? " (Loaded Cache)" : "") +
-    (roll.lowBonus ? " · +" + roll.lowBonus + " Buffer" : "")
+    (roll.lowBonus ? " · +" + roll.lowBonus + " Buffer" : "") +
+    rollChargeText(roll)
   );
+}
+export function rollChargeText(roll: RollReceipt) {
+  if (roll.splash) return " · " + roll.splash + " damage to each other Daemon";
+  return roll.bankedCharge ? " · Fork charge banked" : "";
 }
 function resolveRoll(
   g: Game,
@@ -1058,6 +1067,8 @@ function resolveRoll(
     if (cache && once(g, "cacheReroll")) {
       roll.reroll = { from: roll.value, driverUid: cache.uid };
       roll.value = draw();
+      if (!g.cacheCharged) roll.bankedCharge = true;
+      g.cacheCharged = true;
       driverFired(g, cache, "replay");
     }
   }
@@ -1065,9 +1076,14 @@ function resolveRoll(
     roll.lowBonus = 3;
     g.buffer += roll.lowBonus;
   }
+  if (c.id === "badsector" && g.cacheCharged && alive(g).length > 1) {
+    g.cacheCharged = false;
+    roll.splash = CACHE_DAMAGE;
+    delete roll.bankedCharge;
+  }
   (event.rolls ??= []).push(roll);
   log(g, rollText(roll) + ".");
-  return roll.value;
+  return roll;
 }
 function cmd(
   g: Game,
@@ -1084,9 +1100,14 @@ function cmd(
     return;
   }
   switch (c.id) {
-    case "badsector":
-      hit(g, f, resolveRoll(g, c, event, sampleFace));
+    case "badsector": {
+      const roll = resolveRoll(g, c, event, sampleFace);
+      hit(g, f, roll.value);
+      if (roll.splash)
+        for (const other of alive(g))
+          if (other !== f) hit(g, other, roll.splash);
       break;
+    }
     case "proxyrevolver": {
       const cursor = g.revolverShots ?? 0;
       g.revolverShots = cursor + (f && f.fault > 0 ? 3 - (cursor % 3) : 1);
@@ -1207,7 +1228,7 @@ function cmd(
     case "counterfeit":
       g.mask += 1 + 2 * u;
       if (nodeOnce(g, "counterfeit"))
-        pay(g, resolveRoll(g, c, event, sampleFace));
+        pay(g, resolveRoll(g, c, event, sampleFace).value);
       break;
     case "slug":
       hit(g, f, 2 + u + (f && f.plate > 0 ? 2 : 0));
@@ -1246,7 +1267,7 @@ function cmd(
       g.mask += 2 + 2 * u;
       break;
     case "lever":
-      open(g, resolveRoll(g, c, event, sampleFace));
+      open(g, resolveRoll(g, c, event, sampleFace).value);
       break;
     case "audit":
       if (target === "gate") open(g, 1);

@@ -172,19 +172,21 @@ Add `--no-overload` to cap a forecast planner at three slots.
 
 These are paired rank-zero runs on 96 seeds starting at 6181, spaced 1699 apart. Each pair gets the same route, starting hardware and pilot decision stream for each cycle. Both pilots evaluate the full distribution of execution dice, can overload, and can pass off-plan offers. Shop prices, drops, Driver expiry and enemy actions follow the live rules.
 
-| Draft | Combat priority | Runs won | Median cycles in wins | Gate clears | Daemon clears |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Loaded Cache, Bad Sector, Unseal and Replay | Either exit | 65/96 | 15 | 506 | 39 |
-| Lock cards and lock-opening Operators | Either exit | 57/96 | 14 | 496 | 41 |
-| Same lock draft | Prefer gates | 59/96 | 14 | 516 | 23 |
+Loaded Cache banks one **Fork charge** when it actually rerolls a minimum. The next Bad Sector that targets a group hits its primary target normally and each other live Daemon for 3. Buffer, Plating and Fault apply per target. A lone target preserves the charge across cycles, layers and Driver expiry. The HUD shows a banked charge and Forecast shows the chance of firing it.
 
-With the same combat priorities, both decks won on 47 seeds. Gamble alone won on 18, locks alone on 10, and both lost on 21. Loaded Cache reached the gamble deck in all 96 runs and rerolled 132 times across 70 runs. Bad Sector paid 259 shield bonuses in 644 executions, including Replays. Both archetypes usually finished layers by opening gates. The Shell root was the tougher test for gamble, with 21 wins in 48 visits compared with 44 in 48 at Relay.
+| Draft and combat priority | Wins before → after | Gate clears | Daemon clears | Daemons disabled per run |
+| --- | ---: | ---: | ---: | ---: |
+| Gamble, either exit | 65 → 68 | 506 → 496 | 39 → 52 | 1.6 → 2.1 |
+| Locks, either exit | 57 → 57 | 496 → 495 | 41 → 42 | 1.4 → 1.4 |
+| Locks, prefer gates | 59 → 59 | 516 → 515 | 23 → 24 | 1.1 → 1.2 |
+
+The gamble pilot spent 119 charges across the original 96 runs. Six losses became wins and three wins became losses. Final-partition Daemon victories rose from one to three. A further 96 seeds starting at 529613 were reserved until tuning was complete. On those seeds the gamble deck's wins moved from 78 to 76, Daemon clears from 46 to 55, and average Daemons disabled from 1.8 to 2.2. Most layers still ended at the gate. These are automated rank-zero results.
 
 ```sh
 node tools/playtest.mjs --runner underground --seed 6181 --seeds 96 --policy deliberate --fixed-route --paired-decisions --focused-draft --exact-rolls --run-details --build gamble --json
 ```
 
-Use `--build breach` for the lock draft. Add `--tactic breach` to favor gate progress during combat. The JSON includes each seed, loadout, route, outcome and counts of Bad Sector rolls, shield bonuses and cache rerolls.
+Use `--build breach` for the lock draft. Add `--tactic breach` to favor gate progress during combat. The JSON includes each seed, loadout, route, outcome and counts of Bad Sector rolls, shield bonuses, cache rerolls and charged hits. Commit `4964093` reproduces the pre-charge baseline.
 
 ## Design and pacing findings
 
@@ -201,6 +203,8 @@ An earlier Perimeter sample used seeds starting at 731, 32 per class and policy,
 Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json` for the balance sample. Run `node tools/run.browser.mjs` for a complete browser run using the Playwright setup above. Optional environment variables include `RUNNER`, `RUN_SEED`, `PACE` (1x, 2x, instant), `STAGE=1` to try preloading at the fourth layer, and `RESULT` for a JSON record of queue actions and observed times.
 
 ## Artwork and audio
+
+Every runner has five Strain portraits. The healthy portrait changes at 25%, 50%, 75% and 90% of that class's limit. The live portrait follows damage and healing at the same moment as the Strain meter. Resuming a run selects the portrait from its saved Strain.
 
 Each card illustration uses colored accents on the parts that carry its effects. Crack has an amber lock and a vermilion fracture. On Blood Key, rose marks the Strain cost. A patch lights up a new accent if it adds an effect. **Help → Artwork colors** lets you compare examples for all 13 colors. The same hues identify keywords, the lit part of the resolving card, its signal, and the value changed at the destination. A Command arrow, Operator link, or Driver dial sits at the upper right of the card name. The effect palette lives in `src/effect-art.ts`. Each of the 70 programs has its own illustration. Transparent layers in `art/cards/emitters` isolate the actual painted components, and `src/card-emitters.ts` locates their output points. Each signal travels from that component to the affected object. Its arrival takes the shape of the effect, such as a shackle releasing or a Buffer assembling.
 
