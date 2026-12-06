@@ -433,6 +433,16 @@ try {
   await hit(t, "execute");
   assert.equal(await qty(t), 0);
   assert.equal((await read(t)).strain, expected.strain);
+  const chainBoard = board(["crack", "splice", "mask", "spore", "loopdeck"]);
+  enqueue(chainBoard, 101, "gate");
+  enqueue(chainBoard, 102, "self");
+  await seed(t, chainBoard);
+  await t.setViewportSize({ width: 320, height: 780 });
+  await hit(t, "planview");
+  assert.match(await t.locator(".plan-list").textContent(), /Linked to Crack/);
+  assert.match(await t.locator(".plan-list").textContent(), /Buffer \+1/);
+  await hit(t, "close");
+  assert.equal(await t.locator(".hand .card-art .art-trace").count(), 5);
   assert.deepEqual(errors, []);
   console.log(
     "Passed socket and plug geometry, 0–4 cables, duplicate programs, two-slot programs, colors, live drag, keyboard, touch, cancellation, resume, animation order, skip and reduced motion.",

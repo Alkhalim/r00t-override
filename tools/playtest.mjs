@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 // Repeatable balance checks. Requires Node 24+. Run from any directory:
 // node tools/playtest.mjs --seeds 20 --seed 731 --policy both
 import { CARDS, EXCLUSIVE, RUNNERS } from "../src/content.ts";
@@ -74,7 +75,7 @@ const emptyCounts = () => Object.create(null);
 function bump(counts, key, increment = 1) {
   counts[key] = (counts[key] || 0) + increment;
 }
-function die(seed) {
+export function die(seed) {
   // Independent random stream for the playtester. Never consult the game's RNG.
   let state = seed >>> 0;
   return () => {
@@ -412,7 +413,7 @@ function targetsFor(g, c, mode, preferred, random) {
   const foes = allowed.filter((key) => typeof key === "number");
   return foes[Math.floor(random() * foes.length)] ?? allowed[0];
 }
-function plan(g, kind, random, stats) {
+export function plan(g, kind, random, stats) {
   const roster = alive(g);
   const hand = g.hand.map((uid) => card(g, uid));
   const priority = noiseSort(
@@ -614,95 +615,103 @@ function runBatch(runner, kind, rank) {
     ...stats,
   };
 }
-const rows = [];
-for (const rank of ranks)
-  for (const kind of policies)
-    for (const runner of runners) rows.push(runBatch(runner, kind, rank));
-if (args.includes("--json"))
-  console.log(
-    JSON.stringify(
-      {
-        initialSeed,
-        seedStep: 1699,
-        buildPolicy,
-        poolOption,
-        shopOption,
-        tactic,
-        rows,
-      },
-      null,
-      2,
-    ),
-  );
-else {
-  console.table(
-    rows.map(
-      ({
-        rank,
-        runner,
-        policy,
-        runs,
-        wins,
-        winPct,
-        traceDeaths,
-        strainDeaths,
-        winTurnsP50,
-        winTurnsP90,
-        gateClears,
-        daemonClears,
-      }) => ({
-        rank,
-        runner,
-        policy,
-        runs,
-        wins,
-        winPct,
-        traceDeaths,
-        strainDeaths,
-        winTurnsP50,
-        winTurnsP90,
-        gateClears,
-        daemonClears,
-      }),
-    ),
-  );
-  const usage = (key) => {
-    const sums = emptyCounts();
-    for (const r of rows)
-      for (const [k, v] of Object.entries(r[key])) bump(sums, k, v);
-    return sums;
-  };
-  console.log(
-    "Edits",
-    JSON.stringify(usage("edits")),
-    "Events",
-    JSON.stringify(usage("events")),
-  );
-  console.log(
-    "Usage",
-    JSON.stringify(usage("uses")),
-    "End depths",
-    JSON.stringify(usage("depths")),
-  );
-  console.log(
-    "Economy:",
-    rows.reduce((s, r) => s + r.spend, 0),
-    "spent of",
-    rows.reduce((s, r) => s + r.earned, 0),
-    "earned.",
-  );
-  console.log(
-    "Hardware / paid patches",
-    JSON.stringify(usage("purchases")),
-    "Field drafts",
-    JSON.stringify(usage("draftClass")),
-  );
-  console.log("Starting field modules", JSON.stringify(usage("startingGear")));
-  console.log(
-    "Variety:",
-    Object.keys(usage("routes")).length,
-    "routes,",
-    Object.keys(usage("cards")).length,
-    "cards actually queued.",
-  );
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  const rows = [];
+  for (const rank of ranks)
+    for (const kind of policies)
+      for (const runner of runners) rows.push(runBatch(runner, kind, rank));
+  if (args.includes("--json"))
+    console.log(
+      JSON.stringify(
+        {
+          initialSeed,
+          seedStep: 1699,
+          buildPolicy,
+          poolOption,
+          shopOption,
+          tactic,
+          rows,
+        },
+        null,
+        2,
+      ),
+    );
+  else {
+    console.table(
+      rows.map(
+        ({
+          rank,
+          runner,
+          policy,
+          runs,
+          wins,
+          winPct,
+          traceDeaths,
+          strainDeaths,
+          winTurnsP50,
+          winTurnsP90,
+          gateClears,
+          daemonClears,
+        }) => ({
+          rank,
+          runner,
+          policy,
+          runs,
+          wins,
+          winPct,
+          traceDeaths,
+          strainDeaths,
+          winTurnsP50,
+          winTurnsP90,
+          gateClears,
+          daemonClears,
+        }),
+      ),
+    );
+    const usage = (key) => {
+      const sums = emptyCounts();
+      for (const r of rows)
+        for (const [k, v] of Object.entries(r[key])) bump(sums, k, v);
+      return sums;
+    };
+    console.log(
+      "Edits",
+      JSON.stringify(usage("edits")),
+      "Events",
+      JSON.stringify(usage("events")),
+    );
+    console.log(
+      "Usage",
+      JSON.stringify(usage("uses")),
+      "End depths",
+      JSON.stringify(usage("depths")),
+    );
+    console.log(
+      "Economy:",
+      rows.reduce((s, r) => s + r.spend, 0),
+      "spent of",
+      rows.reduce((s, r) => s + r.earned, 0),
+      "earned.",
+    );
+    console.log(
+      "Hardware / paid patches",
+      JSON.stringify(usage("purchases")),
+      "Field drafts",
+      JSON.stringify(usage("draftClass")),
+    );
+    console.log(
+      "Starting field modules",
+      JSON.stringify(usage("startingGear")),
+    );
+    console.log(
+      "Variety:",
+      Object.keys(usage("routes")).length,
+      "routes,",
+      Object.keys(usage("cards")).length,
+      "cards actually queued.",
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import { queueForecast } from "../src/queue-forecast.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CARDS, EXCLUSIVE, FOES, RUNNERS } from "../src/content.ts";
@@ -31,6 +32,8 @@ import {
   buyPatch,
   runnerLimits,
   patchOffer,
+  preloadable,
+  openingScan,
   reorderQueue,
   protectedLocks,
   serviceKind,
@@ -420,4 +423,137 @@ test("hand insertion keeps other targets and rejects invalid indexes without cha
   ]);
   assert.equal(usedSlots(g), 3);
   assert.equal(enqueue(g, 102, "self", 1), false);
+});
+
+test("library offers keep one signature, two shared IDs and at least two types", () => {
+  for (const r in RUNNERS)
+    for (let seed = 1; seed <= 64; seed++) {
+      const g = createGame(r, seed);
+      g.depth = 1;
+      selectRoute(g, routeOptions(g)[0].id);
+      assert.equal(new Set(g.offers).size, 3);
+      assert.equal(g.offers.filter((id) => EXCLUSIVE[id] === r).length, 1);
+      assert.equal(g.offers.filter((id) => !EXCLUSIVE[id]).length, 2);
+      assert.ok(new Set(g.offers.map((id) => CARDS[id].kind)).size >= 2);
+    }
+});
+test("preload trades the draft for one existing opening card once, with the usual hand size", () => {
+  const g = createGame("corpo", 4);
+  g.depth = 1;
+  selectRoute(g, routeOptions(g)[0].id);
+  const saved = structuredClone(g);
+  const normal = structuredClone(g);
+  applyEdit(normal, "pass");
+  const c = preloadable(g).find((c) => !normal.hand.includes(c.uid));
+  g.spent.push(c.uid);
+  assert.equal(applyEdit(g, "preload", c.uid), false);
+  g.spent.pop();
+  assert.deepEqual(g, saved);
+  assert.equal(applyEdit(g, "preload", c.uid), true);
+  assert.equal(g.hand[0], c.uid);
+  assert.equal(g.hand.length, normal.hand.length);
+  assert.deepEqual(g.deck, normal.deck);
+  assert.equal(g.rng, normal.rng);
+  assert.deepEqual(
+    [...g.hand, ...g.draw].sort(),
+    [...normal.hand, ...normal.draw].sort(),
+  );
+  assert.equal(applyEdit(g, "preload", c.uid), false);
+  const p = createGame("corpo", 4);
+  p.depth = 2;
+  selectRoute(p, routeOptions(p)[0].id);
+  assert.equal(applyEdit(p, "preload", p.deck[0].uid), false);
+});
+test("partition scans match the empty opening cycle and leave the live state unchanged", () => {
+  for (let rank = 0; rank <= 2; rank++)
+    for (let depth = 0; depth < 6; depth++) {
+      const g = createGame("specops", 318);
+      g.rank = rank;
+      g.depth = depth;
+      g.trace = 4;
+      g.pings = 1;
+      g.nextNodeEffect = "quiet";
+      for (const n of routeOptions(g)) {
+        const saved = structuredClone(g),
+          read = openingScan(g, n.id);
+        assert.deepEqual(saved, g);
+        const entered = structuredClone(g);
+        selectRoute(entered, n.id);
+        if (depth) applyEdit(entered, "pass");
+        const next = preview(entered);
+        assert.deepEqual(read, {
+          lost: next.phase === "lost",
+          strain: next.strain - entered.strain,
+          trace:
+            next.trace -
+            entered.trace +
+            (next.pings - entered.pings) * runnerLimits(g.runner).trace,
+        });
+      }
+    }
+});
+test("combining a routine clear with its interrupt immediately awards First Contact", () => {
+  const p = emptyProfile(),
+    g = createGame("corpo", 7);
+  selectRoute(g, routeOptions(g)[0].id);
+  g.gate = 0;
+  execute(g);
+  takeClear(g, null);
+  assert.equal(g.phase, "event");
+  checkProfile(p, g);
+  assert.ok(p.goals.includes("firstClear"));
+});
+
+test("Expense Account sells available Mask once and permits a later sale after an empty use", () => {
+  const g = battle(["mandate", "mask", "mandate", "repeat"]);
+  queue(g, 0, "gate");
+  queue(g, 1);
+  queue(g, 2, "gate");
+  g.over = true;
+  queue(g, 3);
+  const { steps, final } = queueForecast(g);
+  assert.equal(final.earned, 4);
+  assert.ok(
+    steps[2].changes.includes("Mask −2") ||
+      steps[2].changes.includes("Mask -2"),
+  );
+  assert.ok(steps[2].changes.includes("₠ +4"));
+  assert.equal(steps[3].predecessor, 102);
+});
+test("Relay Dividend pays its jam premium only when its own lock trips a live relay", () => {
+  const g = battle(["dividend", "repeat"]);
+  g.gate = 4;
+  g.gateMax = 6;
+  queue(g, 0, "gate");
+  queue(g, 1);
+  const { steps, final } = queueForecast(g);
+  assert.ok(steps[0].changes.includes("₠ +4"));
+  assert.ok(steps[0].changes.includes("Sentry jammed"));
+  assert.equal(final.earned, 4);
+});
+test("execution breakdown uses the live resolver, describes dead targets and unused slots, and keeps the run unchanged", () => {
+  const g = battle(["jab", "crack", "lever"]);
+  g.over = true;
+  g.foes[0].hp = 1;
+  g.foes.push({ ...g.foes[0], uid: 999, id: "ledger", hp: 8, max: 8 });
+  g.gate = 2;
+  queue(g, 0, g.foes[0].uid);
+  queue(g, 1, g.foes[0].uid);
+  queue(g, 2, "gate");
+  const before = structuredClone(g),
+    report = queueForecast(g);
+  assert.deepEqual(before, g);
+  assert.deepEqual(report.final, preview(g));
+  assert.ok(report.steps[0].changes.includes("Sentry offline"));
+  assert.equal(report.steps[1].note, "Target already offline");
+  const h = battle(["repeat", "lever", "jab"]);
+  h.over = true;
+  h.gate = 2;
+  queue(h, 0);
+  queue(h, 1, "gate");
+  queue(h, 2, h.foes[0].uid);
+  const x = queueForecast(h);
+  assert.equal(x.steps[0].note, "Needs a preceding Command");
+  assert.equal(x.steps[2].reached, false);
+  assert.equal(x.steps[2].note, "Layer cleared before this slot");
 });

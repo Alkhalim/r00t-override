@@ -4,52 +4,8 @@ import { execute, runnerLimits } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue } from "./audio.ts";
 
-const resources = [
-  "strain",
-  "trace",
-  "pings",
-  "cash",
-  "buffer",
-  "mask",
-  "tags",
-] as const;
-const foeStats = [
-  "hp",
-  "buffer",
-  "rot",
-  "fault",
-  "plate",
-  "amp",
-  "mute",
-] as const;
-const names = {
-  hp: "Integrity",
-  buffer: "Buffer",
-  rot: "Corruption",
-  fault: "Fault",
-  plate: "Plating",
-  amp: "Amplify",
-  mute: "Report strength",
-  strain: "Strain",
-  trace: "Trace",
-  pings: "Ping",
-  cash: "₠",
-  mask: "Mask",
-  tags: "Tag",
-};
-const snapshot = (g: Game) => ({
-  gate: g.gate,
-  strain: g.strain,
-  trace: g.trace,
-  pings: g.pings,
-  cash: g.cash,
-  buffer: g.buffer,
-  mask: g.mask,
-  tags: g.tags,
-  foes: g.foes.map((f) => ({ ...f })),
-  drivers: g.drivers.map((d) => ({ ...d })),
-});
-type BoardState = ReturnType<typeof snapshot>;
+import { snapshot, names, foeStats, resources } from "./queue-forecast.ts";
+import type { BoardState } from "./queue-forecast.ts";
 type Frame = { e: CombatBeat; state: BoardState; target?: string | number };
 let pace = 0;
 try {
@@ -318,7 +274,18 @@ export async function playBattle(
       else if (state.gate !== before.gate) cue("gate");
       else if (state.buffer !== before.buffer || state.mask !== before.mask)
         cue("shield");
-      await wait(620);
+      // Keep time for reading meaningful hits. Routine expiry and already
+      // suppressed actions need less dwell once their values are visible.
+      const quiet = runtime || e.label === "Suppressed";
+      const consequential =
+        state.pings > before.pings ||
+        state.strain > before.strain ||
+        state.foes.some(
+          (f) =>
+            f.hp === 0 &&
+            (before.foes.find((v) => v.uid === f.uid)?.hp ?? 0) > 0,
+        );
+      await wait(quiet && !consequential ? 185 : consequential ? 620 : 465);
       source?.classList.remove("fx-source");
       if (e.kind === "card") {
         source?.classList.add("ran");

@@ -327,10 +327,32 @@ function rewardPool(g: Game) {
   const b = pick(
     all.filter((c) => !EXCLUSIVE[c.id] && c.group !== RUNNERS[g.runner].name),
   );
-  const c = pick(all.filter((c) => !EXCLUSIVE[c.id] && c.id !== b?.id));
+  const remaining = all.filter((c) => !EXCLUSIVE[c.id] && c.id !== b?.id);
+  const contrast =
+    a && b && a.kind === b.kind
+      ? remaining.filter((c) => c.kind !== a.kind)
+      : [];
+  const c = pick(contrast.length ? contrast : remaining);
   return [a, b, c].filter(Boolean).map((d) => d.id);
 }
-function enterNode(g: Game) {
+export function preloadable(g: Game) {
+  return g.deck.filter(
+    (c) => !g.spent.includes(c.uid) && !g.drivers.some((d) => d.uid === c.uid),
+  );
+}
+export function openingScan(g: Game, id: string) {
+  const opening = structuredClone(g);
+  opening.nodeId = id;
+  enterNode(opening);
+  const after = preview(opening);
+  const limit = runnerLimits(g.runner).trace;
+  return {
+    strain: after.strain - opening.strain,
+    trace: (after.pings - opening.pings) * limit + after.trace - opening.trace,
+    lost: after.phase === "lost",
+  };
+}
+function enterNode(g: Game, staged?: number) {
   const n = node(g);
   g.phase = "fight";
   g.path.push(n.id);
@@ -352,6 +374,10 @@ function enterNode(g: Game) {
       )
       .map((c) => c.uid),
   );
+  if (staged !== undefined) {
+    const i = g.draw.indexOf(staged);
+    if (i >= 0) g.draw.push(...g.draw.splice(i, 1));
+  }
   g.archive = n.hazard === "shutter";
   g.lastArchive = false;
   g.last = [];
@@ -843,10 +869,15 @@ function cmd(
       for (const f of targets) corrupt(g, f, n);
       break;
     }
-    case "mandate":
+    case "mandate": {
       open(g, 1 + u);
-      if (nodeOnce(g, "mandate")) pay(g, 2);
+      const sale = Math.min(2, g.mask);
+      if (sale > 0 && nodeOnce(g, "mandate")) {
+        g.mask -= sale;
+        pay(g, sale * 2);
+      }
       break;
+    }
     case "indemnity":
       g.mask += 2 + u;
       g.buffer += g.pings >= 1 ? 3 : 1;
@@ -871,10 +902,13 @@ function cmd(
       g.buffer += 2 + u;
       if (alive(g).some((a) => a.rot > 0)) g.strain = Math.max(0, g.strain - 1);
       break;
-    case "dividend":
-      open(g, 1);
+    case "dividend": {
+      const relayWasLive = !g.nodeFlags.includes("gateJam");
+      open(g, 1 + u);
       if (nodeOnce(g, "dividend")) pay(g, 2 + u);
+      if (relayWasLive && g.nodeFlags.includes("gateJam")) pay(g, 2);
       break;
+    }
     case "crack":
       if (target === "gate") open(g, 1 + u);
       else hit(g, f, 1 + u);
@@ -1419,7 +1453,14 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
     const c = card(g, uid!);
     c.up = true;
     g.history.push("Patched " + CARDS[c.id].name);
+  } else if (op === "preload") {
+    if (
+      serviceKind(g.depth) !== "draft" ||
+      !preloadable(g).some((c) => c.uid === uid)
+    )
+      return false;
+    g.history.push("Preloaded " + CARDS[card(g, uid!).id].name);
   } else if (op !== "pass") return false;
-  enterNode(g);
+  enterNode(g, op === "preload" ? uid : undefined);
   return true;
 }

@@ -6,9 +6,9 @@ A solo DrossFront deckbuilder inside Meridian’s Neural Mesh. The port authorit
 
 Open **index.html** in a modern desktop or mobile browser. Keep it alongside **game.js**, **styles.css**, and the **art** directory. This checkout includes the compiled game and its artwork. The game runs offline and saves runs and unlocks in this browser. The hosted game and a local file have separate browser saves.
 
-Choose a runner, fit the offered equipment, and select a partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. The forecast shows the result before you commit. Clear the gate or disable every Daemon to resolve a layer.
+Choose a runner, fit the offered equipment, and select a partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. Select the forecast to inspect individual instructions in execution order. It shows linked Commands, resource changes, offline targets and unused slots. Clear the gate or disable every Daemon to resolve a layer.
 
-Routine libraries offer one class signature and two shared cards. Install one or replace a card. At patch compilers before layers 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each compiler also sells an extra patch for 6 e-cash. Hardware is available from both services. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
+Routine libraries offer one class signature and two shared cards across at least two types. Install a card, replace one, or skip the draft to preload an eligible card from your program into the next opening hand. A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. At patch compilers before layers 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each compiler also sells an extra patch for 6 e-cash. Hardware is available from both services. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
 
 The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies a double-height strip with one execution number, a thicker cable and larger plugs. Overload can connect four one-slot programs simultaneously.
 
@@ -78,7 +78,7 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
-The balance check covered 1,920 runs with 80 seeds, four classes, two policies and three security ranks. Perimeter used the fresh hardware pool. Higher ranks used the unlocked pool. Both policies use the visible one-cycle forecast.
+An earlier balance check covered 1,920 runs with 80 seeds, four classes, two policies and three security ranks. Perimeter used the fresh hardware pool. Higher ranks used the unlocked pool. Both policies use the visible one-cycle forecast.
 
 | Security | Quick-policy wins | Deliberate-policy wins |
 | --- | ---: | ---: |
@@ -89,6 +89,20 @@ The balance check covered 1,920 runs with 80 seeds, four classes, two policies a
 The deliberate policy’s median winning Perimeter run took 14–19 cycles depending on class. The longest win across all ranks in this sample took 32 cycles. The 30-minute target still needs human timing data. Spec Ops was the most vulnerable to Trace at Black Site, winning 39 of 80 deliberate runs.
 
 For a strategy comparison, pass `--tactic purge-only` to exclude direct gate targets. With Perimeter and the deliberate policy, this won 105 of 320 runs. Gear and cards can still open locks indirectly. Use `--tactic breach` to favor the gate.
+
+## Design and pacing findings
+
+Mega Crit reported more than 1.5 million sales by its 2019 GDC presentation. Its founders describe how exposing enemy intent made blocking a deliberate choice. Their published game description ties drafting to changing routes, enemy lineups and relic interactions. Steam's English reviews show strong player approval. These observations support a design interpretation: revealing the immediate problem gives the player a reason to value a particular card now. Casey Yano traced the early sales breakthrough to a Chinese streamer who introduced the game to a wider audience. [Yano on the early sales breakthrough](https://www.gamedeveloper.com/business/after-a-worrisome-start-i-slay-the-spire-i-has-sold-more-than-1-5-million-copies), [Mega Crit's GDC presentation](https://media.gdcvault.com/gdc2019/presentations/Giovannetti_Anthony_SlayTheSpire.pdf), [the founders' interview on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/), [game features and reviews on Steam](https://store.steampowered.com/app/646570/Slay_theSpire/).
+
+In R00T Override, the opening scan and the per-card forecast expose consequences at two decision points. A runner choosing between Trace and Strain pressure can draft for that partition or preload an answer they own. In combat, moving Splice behind a Command shows the protection it will generate. The midpoint gate jam gives Relay Dividend a timing decision. Expense Account instead gives Corpo a choice about selling Mask before the Daemons report.
+
+The baseline produced three cards of one type in 522 of 1,024 seeded first-library draws. The updated rule covers four classes and guarantees at least two types when drafting. Ordinary layer payouts now appear alongside the next service interrupt. An archive with an available patch still gets its own choice.
+
+At 1× speed, a complete browser run with Spec Ops and seed 731 went from 18 cycles, 128 clicks and 111 seconds in the previous release to 16 cycles, 117 clicks and 85 seconds in this build. Changes to rewards affected the cards and battle sequences. Three separate tests replayed identical queues to isolate playback timing. The Command chain went from 5.4 to 4.5 seconds, installing a Driver from 6.2 to 5.1, and disabling a Daemon from 2.7 to 2.6. Browser automation makes decisions immediately. First-time human reading and planning time still needs measurement.
+
+The final Perimeter sample used seeds starting at 731, 32 per class and policy, for 256 runs. The quick policy won 84 of 128 and the deliberate policy won 113 of 128. Median winning lengths across class and policy combinations ranged from 14 to 20 cycles. Two winning runs exceeded 24 cycles, and the longest took 27. Class results varied. For example, Corpo won 17 of 32 quick runs and 31 of 32 deliberate runs. These are policy outcomes on the sampled seeds. The range warrants a beginner playtest before increasing damage or Trace across all classes.
+
+Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json` for the balance sample. Run `node tools/run.browser.mjs` for a complete browser run using the Playwright setup above. Optional environment variables include `RUNNER`, `RUN_SEED`, `PACE` (1x, 2x, instant), `STAGE=1` to try preloading at the fourth layer, and `RESULT` for a JSON record of queue actions and observed times.
 
 ## Artwork and audio
 

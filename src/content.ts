@@ -252,8 +252,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. First use per layer earns 2 e-cash.",
-  "Open 2 locks. First use per layer earns 2 e-cash.",
+  "Open 1 lock. Once per layer, sell up to 2 Mask for 2 e-cash each.",
+  "Open 2 locks. Once per layer, sell up to 2 Mask for 2 e-cash each.",
   "Corpo",
 );
 define(
@@ -395,8 +395,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. First use per layer earns 2 e-cash.",
-  "Open 1 lock. First use per layer earns 3 e-cash.",
+  "Open 1 lock. First use pays 2 e-cash per layer. Trigger the gate jam for 2 more.",
+  "Open 2 locks. First use pays 3 e-cash per layer. Trigger the gate jam for 2 more.",
   "Neutral",
 );
 define(

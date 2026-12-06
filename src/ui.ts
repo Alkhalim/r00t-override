@@ -1,3 +1,4 @@
+import { queueForecast } from "./queue-forecast.ts";
 import { mountPatchBay } from "./patch-bay.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
 import { decorateTerms, setRunnerTerms } from "./terms.ts";
@@ -26,6 +27,8 @@ import {
   PATCH_PRICE,
   createGame,
   prepareRig,
+  preloadable,
+  openingScan,
   equipRig,
   selectRoute,
   routeOptions,
@@ -278,6 +281,11 @@ function loadout() {
     l = LOADOUTS[x.runner];
   return `${screenIntro("Preflight / " + RUNNERS[x.runner].name, "Assemble your rig", l.picks ? "Choose " + l.picks + " field module" + (l.picks > 1 ? "s" : "") + " for this run." : "Your Breach Rig comes fully fitted. You can buy field modules between layers.")}<div class="loadout-layout"><aside class="loadout-portrait"><img class="sprite" src="./art/${x.runner}.webp" alt=""><h2>${RUNNERS[x.runner].name}</h2></aside><div>${l.fixed.length ? `<span class="eyebrow">Standard issue</span><div class="gear-grid fixed">${l.fixed.map((id) => gearBox(id, "")).join("")}</div>` : ""}${l.picks ? `<div class="section-title slim"><h3>Field modules</h3>${chip(rigPicks.length + " / " + l.picks + " selected")}</div><div class="gear-grid">${x.kitOffers.map((id) => gearBox(id, "pickgear", rigPicks.includes(id))).join("")}</div>` : ""}<div class="actions">${btn("equip", "Connect to the Mesh", "primary", "", rigPicks.length !== l.picks)}</div></div></div>`;
 }
+function scanLine(x: Game, id: string) {
+  const s = openingScan(x, id);
+  const delta = (n: number) => (n > 0 ? "+" + n : String(n));
+  return `<span class="scan-line"><small>Opening cycle · empty queue</small><strong>${delta(s.strain)} Strain · ${delta(s.trace)} Trace${s.lost ? " · Link lost" : ""}</strong></span>`;
+}
 function route() {
   const x = g!;
   return `${screenIntro("Routing / " + DIFFICULTIES[x.rank].name, x.depth === 5 ? "Resolve the root process" : LAYERS[x.depth] + " / Select a partition", x.depth ? "Each partition runs a different set of Daemons." : "Meridian flagged the independent ferry schedule for deletion. Restore it at root.")}<div class="route-grid">${routeOptions(
@@ -285,11 +293,14 @@ function route() {
   )
     .map(
       (n, i) =>
-        `<article class="route-card"><h2 class="window-title">${n.name}</h2><div class="route-art" style="background:#151827 url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg) center/cover">${n.foes.map((f) => daemonArt(f)).join("")}</div><details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p></details><div class="tags">${x.depth ? chip(serviceKind(x.depth) === "patch" ? "Patch compiler" : "Routine library", "lime") : ""}${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.foes.map((f) => chip(FOES[f].name)).join("")}${n.hazard ? chip("Optional archive", "gold") : ""}${reinforced(x.depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "Bounty · ₠ +3" : "Recovery · heal 2 Strain", "lime") : ""}</div>${btn("route", "Connect to " + n.name, "primary", n.id)}</article>`,
+        `<article class="route-card"><h2 class="window-title">${n.name}</h2><div class="route-art" style="background:#151827 url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg) center/cover">${n.foes.map((f) => daemonArt(f)).join("")}</div><details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p>${n.foes.map((id) => `<p><b>${FOES[id].name}</b> · ${FOES[id].about}</p>`).join("")}</details>${scanLine(x, n.id)}<div class="tags">${x.depth ? chip(serviceKind(x.depth) === "patch" ? "Patch compiler" : "Routine library", "lime") : ""}${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.foes.map((f) => chip(FOES[f].name)).join("")}${n.hazard ? chip("Optional archive", "gold") : ""}${reinforced(x.depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "Bounty · ₠ +3" : "Recovery · heal 2 Strain", "lime") : ""}</div>${btn("route", "Connect to " + n.name, "primary", n.id)}</article>`,
     )
     .join("")}</div>`;
 }
 const cardInfo = (c: CardDef, up = false) => (up ? c.patch : c.text);
+function artField(c: CardDef) {
+  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${sprite("cards", c.id)}<i class="art-trace" aria-hidden="true"></i></div>`;
+}
 function artCard(
   c: CardDef,
   opt: {
@@ -317,7 +328,7 @@ function artCard(
           : "";
   return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state)}">
     <div class="window-title"><strong>${c.name}${upgraded ? "+" : ""}</strong>${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
-    <div class="card-art">${sprite("cards", c.id)}</div>
+    ${artField(c)}
     <div class="card-copy"><p>${text}</p></div>
     <div class="card-foot">${typeLabel(c)}<small>${cost}</small></div>${c.time ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>` : opt.act === "offer" && EXCLUSIVE[c.id] ? `<small class="card-flag">${state}</small>` : ""}
   </button>`;
@@ -385,7 +396,7 @@ function fight() {
   const x = g!,
     n = node(x),
     active = selected !== null ? card(x, selected) : undefined,
-    forecast = preview(x);
+    { final: forecast, steps } = queueForecast(x);
   const gt = !!active && validTargets(x, active).some((v) => v === "gate");
   const held = Math.max(0, ...alive(x).map(interlock));
   const gates = Array.from(
@@ -412,19 +423,25 @@ function fight() {
         isOperator && valid && ["repeat", "imprint"].includes(d.id)
           ? prev.target
           : q.target;
+      const outcome = pending ? undefined : steps[original];
+      const chainLabel = valid && isOperator ? "↳ " + pad(i) : "";
       const dest =
-        isOperator && !valid
-          ? "Needs Command"
-          : typeof target === "number"
-            ? FOES[x.foes.find((f) => f.uid === target)!.id].name
-            : target === "pending"
-              ? "Target?"
-              : target === "gate"
-                ? "Gate"
-                : isOperator
-                  ? "Chain"
-                  : "Rig";
-      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""}" data-kind="${d.kind}" data-cost="${d.cost}" data-index="${original}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}. Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", original, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
+        outcome && !outcome.reached
+          ? "Skipped"
+          : outcome?.note === "Target already offline"
+            ? "Offline"
+            : isOperator && !valid
+              ? "Needs Command"
+              : typeof target === "number"
+                ? FOES[x.foes.find((f) => f.uid === target)!.id].name
+                : target === "pending"
+                  ? "Target?"
+                  : target === "gate"
+                    ? "Gate"
+                    : isOperator
+                      ? chainLabel
+                      : "Rig";
+      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""} ${outcome && !outcome.reached ? "unreached" : ""}" ${isOperator && valid ? `data-linked-to="${prev.uid}"` : ""} data-kind="${d.kind}" data-cost="${d.cost}" data-index="${original}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}.${isOperator && valid ? " Linked to " + CARDS[card(x, prev.uid).id].name + " at position " + i + "." : ""} Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${chainLabel && dest !== chainLabel && outcome?.reached ? chainLabel + " · " : ""}${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", original, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
     })
     .join("");
   const capacity = slotCapacity(x),
@@ -458,7 +475,16 @@ function fight() {
 
   const previewText = active
     ? `<div class="picking" role="status"><b>${pending ? pad(insertion! + 1) + " · " : ""}${CARDS[active.id].name}</b> · Choose a target. ${btn("cancelTarget", "Cancel", "linkbtn")}</div>`
-    : `<span class="forecast-label">${x.queue.length ? "Forecast" : "On pass"}</span><span>${previewLine(forecast)}</span>`;
+    : x.queue.length
+      ? btn(
+          "planview",
+          `<span class="forecast-label">Forecast</span><span>${previewLine(forecast)}</span><i aria-hidden="true"> ↗</i>`,
+          "forecast-action",
+          "",
+          false,
+          "Inspect the effects of each queued card",
+        )
+      : `<span class="forecast-label">On pass</span><span>${previewLine(forecast)}</span>`;
   return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}">${status(true)}
     <div class="foes">${alive(x)
       .map((f) => enemy(f, forecast))
@@ -512,7 +538,12 @@ function clearScreen() {
 function eventScreen() {
   const x = g!,
     e = EVENTS.find((e) => e.id === x.eventId)!;
-  return `<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body">${sprite("events", e.id)}<div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
+  const lastId = x.path.at(-1),
+    previous = NODES.flat().find((n) => n.id === lastId);
+  const receipt = previous
+    ? `<p class="receipt"><b>✓ ${previous.name} cleared</b><span>₠ +${x.lastPay} · ${x.cycle} ${x.cycle === 1 ? "cycle" : "cycles"}</span></p>`
+    : "";
+  return `${receipt}<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body">${sprite("events", e.id)}<div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
     .map((c) => {
       const why = eventReason(x, c.op);
       return `<button class="event-choice ${c.op === "leave" ? "leave" : ""}" data-a="event" data-v="${c.op}" ${why ? "disabled" : ""}><span class="choice-symbol">${c.op === "leave" ? "↳" : c.op === "rarePing" ? "◇" : c.op === "clearPing" ? "⌁" : "+"}</span><div><strong>${c.title}</strong><p>${c.detail}</p>${c.op === "rarePing" ? `<p class="rare-offer">${typeLabel(rareOffer(x))} <b>${rareOffer(x).name}</b> · ${rareOffer(x).text}</p>` : ""}${c.op === "recoverCard" ? `<p class="rare-offer">${typeLabel(recoveredCard(x))} <b>${recoveredCard(x).name}</b> · ${recoveredCard(x).text}</p>` : ""}${why ? `<small>${why}</small>` : ""}</div></button>`;
@@ -557,7 +588,7 @@ function edit() {
   const x = g!,
     patch = serviceKind(x.depth) === "patch";
   const draft = `<div class="draft">${x.offers.map((id) => artCard(CARDS[id], { act: "offer", selected: offer === id, up: !!EXCLUSIVE[id] && x.depth >= 3 })).join("")}</div>${offer ? `<div class="actions">${btn("install", "Add " + CARDS[offer].name, "primary")}${btn("replace", "Replace a card", "btn")}</div>` : ""}`;
-  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
+  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}</aside><div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${!patch ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
 }
 function finish() {
   const x = g!,
@@ -578,8 +609,28 @@ function soundCheck() {
     .map(([id, name]) => btn("audition", name, "btn", id, !soundOn()))
     .join("")}</div></details>`;
 }
+function artKey() {
+  const groups = [
+    {
+      type: "Command",
+      rule: "Arrow · executes once",
+      ids: ["crack", "mask", "spore"],
+    },
+    {
+      type: "Operator",
+      rule: "Linked ports · follows a Command",
+      ids: ["repeat", "splice", "afterimage"],
+    },
+    {
+      type: "Driver",
+      rule: "Dial · spends Runtime",
+      ids: ["loopdeck", "residue", "plate"],
+    },
+  ];
+  return `<details class="art-key"><summary>Read the card art</summary><div class="art-key-grid">${groups.map((g) => `<figure data-kind="${g.type}"><figcaption><b>${g.type}</b><small>${g.rule}</small></figcaption><div class="key-examples">${g.ids.map((id) => `<div>${artField(CARDS[id])}<span>${CARDS[id].name}</span></div>`).join("")}</div></figure>`).join("")}</div></details>`;
+}
 function glossary() {
-  return `<div class="manual">${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards. Patch compilers offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
+  return `<div class="manual">${artKey()}${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. The forecast shows the exact result for this cycle. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. The linked slot number appears on their strip. Select Forecast to inspect each card’s effects and any unused slots. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards, spanning at least two types. Skip a draft to preload an existing card into the next opening hand. Patch compilers offer one of three upgrades from your program, plus one paid patch. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
 }
 function recentRuns() {
   if (!profile.finished.length) return "";
@@ -638,6 +689,23 @@ function renderModal() {
   let title = "",
     body = "";
   const x = g;
+  if (modal === "planview" && x) {
+    title = "Execution forecast";
+    const { steps, final } = queueForecast(x);
+    body = `<ol class="plan-list">${steps
+      .map((step, i) => {
+        const instance = card(x, step.uid),
+          def = CARDS[instance.id];
+        const prev =
+          step.predecessor !== undefined
+            ? CARDS[card(x, step.predecessor).id].name
+            : "";
+        return `<li data-kind="${def.kind}" class="${step.reached ? "" : "unreached"}"><b class="order-badge">${pad(i + 1)}</b>${sprite("cards", def.id)}<div><strong>${def.name}${instance.up ? "+" : ""}</strong>${prev ? `<small>Linked to ${prev}</small>` : ""}<p>${[step.note, ...step.changes].filter(Boolean).map(escape).join(" · ")}</p></div></li>`;
+      })
+      .join(
+        "",
+      )}</ol><p class="plan-total"><b>After the cycle</b> ${previewLine(final)}</p>`;
+  }
   if (modal === "help") {
     title = "Field manual";
     body = glossary();
@@ -705,6 +773,12 @@ function renderModal() {
     body =
       "<p>Play a lock-opening card on the gate, or disable every Daemon. A Warden protects one lock and a Black Pylon protects two until it reaches half Integrity. Opening half the gate jams the first acting Daemon once per layer.</p>";
   }
+  if (modal === "preload" && x) {
+    title = "Preload an opening card";
+    body =
+      "<p>Skip this draft. Choose one card from your program to draw in the next opening hand. Hand size stays the same.</p>" +
+      collectionRows(preloadable(x), "stagecard");
+  }
   if (modal === "replace" && x) {
     title = "Replace with " + CARDS[offer].name;
     body = collectionRows(
@@ -717,7 +791,7 @@ function renderModal() {
     body = patchChoices(x, "dopaid");
   }
   if (modal === "benchPatch" && x) {
-    title = "Machine a connector · ₠ 3";
+    title = "Compile a patch · ₠ 3";
     body = patchChoices(x, "eventpatch");
   }
   if (modal === "cutTrace" && x) {
@@ -855,6 +929,8 @@ async function playQueue() {
     clockActive();
     result.activeMs = start.activeMs;
     g = result;
+    if (g.phase === "clear" && (!g.lastArchive || !patchOffer(g).length))
+      takeClear(g, null);
     selected = null;
     flash = "";
     persist();
@@ -904,6 +980,40 @@ bindQueueDrag(app, moveQueued, (uid, index) => {
     return;
   action("hand", String(uid), index);
 });
+function highlightLink(event: Event) {
+  const el = event.target;
+  const row =
+    el instanceof Element
+      ? el.closest<HTMLElement>(".qslot[data-queue-uid]")
+      : null;
+  const linked = new Set<string>();
+  if (row) {
+    const uid = row.dataset.queueUid!;
+    const child = Array.from(
+      app.querySelectorAll<HTMLElement>(".qslot[data-linked-to]"),
+    ).find((n) => n.dataset.linkedTo === uid);
+    if (row.dataset.linkedTo) {
+      linked.add(row.dataset.linkedTo);
+      linked.add(uid);
+    }
+    if (child) {
+      linked.add(child.dataset.queueUid!);
+      linked.add(uid);
+    }
+  }
+  app
+    .querySelectorAll<HTMLElement>(".qslot[data-queue-uid]")
+    .forEach((n) =>
+      n.classList.toggle("link-lit", linked.has(n.dataset.queueUid!)),
+    );
+}
+app.addEventListener("pointerover", highlightLink);
+app.addEventListener("focusin", highlightLink);
+app.addEventListener("pointerleave", () =>
+  app
+    .querySelectorAll(".link-lit")
+    .forEach((n) => n.classList.remove("link-lit")),
+);
 function action(a: string, v: string, position?: number) {
   if (a === "skipfx") {
     skipAnimation();
@@ -947,6 +1057,8 @@ function action(a: string, v: string, position?: number) {
       "gateinfo",
       "replace",
       "paidpatch",
+      "preload",
+      "planview",
     ].includes(a)
   ) {
     showModal(a, v);
@@ -1096,6 +1208,10 @@ function action(a: string, v: string, position?: number) {
       break;
     case "choosecut":
       applyEdit(x, "cut", +v);
+      break;
+    case "stagecard":
+      closeModal();
+      applyEdit(x, "preload", +v);
       break;
     case "skipedit":
       applyEdit(x, "pass");

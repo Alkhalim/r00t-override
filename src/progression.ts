@@ -53,7 +53,7 @@ export function maxRank(p: Profile, r: RunnerId) {
 }
 export function checkProfile(p: Profile, g: Game): string[] {
   const won = g.phase === "won",
-    count = g.path.length - (g.phase === "clear" || won ? 0 : 1);
+    count = g.phase === "clear" || won ? g.path.length : g.depth;
   const conditions: Record<string, boolean> = {
     firstClear: count >= 1,
     threeKills: g.kills >= 3,

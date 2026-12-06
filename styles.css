@@ -2597,3 +2597,284 @@ progress::-moz-progress-bar {
 .sound-check input {
   accent-color: var(--class);
 }
+
+.scan-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.81rem;
+}
+.scan-line small {
+  color: var(--muted);
+}
+.route-card > .scan-line,
+.edit-scan,
+.receipt {
+  padding: 7px 11px;
+  background: #141725;
+  border-block: 1px solid var(--edge);
+}
+.edit-scan,
+.receipt,
+.edit-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.edit-scan {
+  margin-block: 0 0.7rem;
+}
+.receipt {
+  margin: 0 0 0.75rem;
+}
+.receipt b {
+  color: var(--lime);
+}
+
+.art-key {
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  margin-bottom: 8px;
+}
+.art-key summary {
+  cursor: pointer;
+}
+.art-key-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+.art-key-grid figure {
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  background: #111322;
+  border-top: 2px solid var(--wire);
+  text-align: center;
+}
+.art-key-grid figure img {
+  display: block;
+  width: 100%;
+  height: clamp(62px, 10vw, 110px);
+  object-fit: contain;
+}
+.art-key-grid figcaption {
+  display: grid;
+  gap: 3px;
+}
+.art-key-grid figcaption b {
+  color: var(--wire);
+}
+.art-key-grid figcaption small {
+  color: var(--muted);
+}
+
+/* The small plate belongs to the patch system. Each payload keeps its palette. */
+.card-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #101520;
+  background-image: radial-gradient(
+      ellipse at 48% 56%,
+      var(--field, #252840),
+      transparent 74%
+    ),
+    linear-gradient(155deg, #0e1221, #171a2a);
+  background-blend-mode: normal;
+}
+.card-art.attack {
+  --field: #3b2338;
+}
+.card-art.guard {
+  --field: #142e48;
+}
+.card-art.corrupt {
+  --field: #293428;
+}
+.card-art.cloak {
+  --field: #2b2043;
+}
+.card-art.breach {
+  --field: #332c26;
+}
+.art-trace {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  width: 29px;
+  height: 17px;
+  color: var(--wire);
+  background: #0b0e19f5;
+  border: 1px solid color-mix(in srgb, var(--wire) 46%, #212234);
+  border-radius: 1px 5px 1px 1px;
+  pointer-events: none;
+}
+.art-trace::before,
+.art-trace::after {
+  content: "";
+  position: absolute;
+}
+[data-kind="Command"] > .art-trace::before {
+  inset: 3px 4px;
+  background: currentColor;
+  clip-path: polygon(0 42%, 55% 42%, 55% 0, 100% 50%, 55% 100%, 55% 62%, 0 62%);
+}
+[data-kind="Operator"] > .art-trace::before {
+  left: 4px;
+  right: 4px;
+  top: 7px;
+  border-top: 2px solid;
+}
+[data-kind="Operator"] > .art-trace::after {
+  left: 3px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  background: #10292e;
+  box-shadow:
+    14px 0 0 -1px #10292e,
+    14px 0 0 currentColor;
+}
+[data-kind="Driver"] > .art-trace::before {
+  width: 9px;
+  height: 9px;
+  left: 8px;
+  top: 2px;
+  border: 2px solid;
+  border-radius: 50%;
+  border-left-style: dotted;
+}
+[data-kind="Driver"] > .art-trace::after {
+  height: 5px;
+  width: 1px;
+  background: currentColor;
+  left: 14px;
+  top: 4px;
+  transform: rotate(30deg);
+  transform-origin: bottom;
+}
+.pcard[aria-disabled="true"] .card-art img {
+  opacity: 0.7;
+  filter: saturate(0.78);
+}
+.qslot.unreached .qgrip small,
+.plan-list .unreached p {
+  color: #e8bc83;
+}
+.qslot.link-lit {
+  border-color: var(--wire);
+  box-shadow: inset 3px 0 var(--wire);
+}
+.forecast-action {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 2px 0;
+  min-height: 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.forecast-action .forecast-label,
+.forecast-action > i {
+  color: var(--gold);
+}
+.forecast-action:hover > span:nth-child(2) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.plan-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.plan-list li {
+  display: grid;
+  grid-template-columns: 26px 56px 1fr;
+  align-items: center;
+  gap: 9px;
+  background: #131624;
+  border-left: 3px solid var(--wire);
+  padding: 8px;
+}
+.plan-list li img {
+  width: 56px;
+  height: 44px;
+}
+.plan-list .order-badge {
+  background: var(--wire);
+  color: #14131d;
+  text-align: center;
+}
+.plan-list li small {
+  display: block;
+  color: var(--wire);
+}
+.plan-list p {
+  margin: 4px 0 0;
+  font-size: 0.92em;
+}
+.plan-total b {
+  display: block;
+}
+.art-key-grid figure {
+  padding: 6px 4px;
+  border-top: 2px solid var(--wire);
+}
+.key-examples {
+  display: grid;
+  gap: 3px;
+  margin-top: 8px;
+}
+.key-examples > div {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  font-size: 0.78rem;
+}
+.key-examples .card-art,
+.key-examples .card-art img {
+  height: 62px;
+  width: 100%;
+  object-fit: contain;
+}
+.key-examples .art-trace {
+  transform: scale(0.75);
+  transform-origin: left bottom;
+  bottom: 1px;
+  left: 1px;
+}
+@media (max-width: 600px) {
+  .key-examples > div {
+    display: block;
+    text-align: center;
+  }
+  .key-examples .card-art,
+  .key-examples .card-art img {
+    height: 55px;
+  }
+  .key-examples span {
+    display: block;
+  }
+  .art-key-grid figcaption small {
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+  .art-trace {
+    transform: scale(0.86);
+    transform-origin: bottom left;
+  }
+}
