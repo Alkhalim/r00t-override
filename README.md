@@ -90,9 +90,37 @@ The deliberate policy’s median winning Perimeter run took 14–19 cycles depen
 
 For a strategy comparison, pass `--tactic purge-only` to exclude direct gate targets. With Perimeter and the deliberate policy, this won 105 of 320 runs. Gear and cards can still open locks indirectly. Use `--tactic breach` to favor the gate.
 
+## Scouting the Black Pylon
+
+The layer-five route and patch compiler reveal the final Daemon lineup and its defense. The last library keeps that scouting panel beside your choices and offers at least one shared card suited to the encounter. Adding or replacing a card there puts the new copy in your opening hand at the usual hand size. You can still skip the draft and preload an existing card.
+
+| Root defense | What to plan for |
+| --- | --- |
+| Refresh Shell | Black Pylon, Mirror and Uplink. The Pylon starts each cycle with 4 Buffer. Strip it with hits to jam its action, or bypass it with piercing hits or Corruption. |
+| Trace Relay | Black Pylon, Spotter and Uplink. An Uplink report that gets through restores up to 3 locks. Fully mask a positive report to open up to 2, subject to interlocks. Silencing, jamming or disabling Uplink prevents the relock. |
+
+The matched Perimeter comparison reran the original 48 seeds starting at 91357 and 64 starting at 48629 for all four runners. Turn, gear and event policies stayed fixed. All 432 checkpoint digests compared across the tested policies matched through entry to the final route, including the first five encounters, deck, health, currency, gear and RNG.
+
+| Combat decisions | Draft decisions | Previous wins / 448 | Scouted encounter wins / 448 |
+| --- | --- | ---: | ---: |
+| Random legal queue | Random | 0 | 0 |
+| Gate-first queue | Random | 20 | 3 |
+| Quick forecast | Random | 257 | 157 |
+| Deliberate forecast | Random | 339 | 282 |
+| Deliberate forecast | Evaluated cards and patches | 405 | 361 |
+
+With deliberate combat, the advantage of evaluated drafting grew from 14.7 to 17.6 percentage points. Holding the deliberate combat policy fixed, damage-focused drafts won 369 of 448 and lock-focused drafts won 328. Their previous results were 382 and 403, respectively. A separate policy that also weighted the announced defense and cards that pair with the existing deck won 363 of 448. On a third set of 40 seeds per runner beginning at 25573, evaluated drafts won 129 of 160, random drafts won 113, and the scout-aware policy won 136. On the same 256-run Hardpoint control as before, evaluated drafts won 166 and random drafts won 117, compared with 183 and 163 previously. These figures measure automated play.
+
+To isolate the **last pick**, the evaluated-draft runs replayed each of their 432 final libraries three times. Each replay installed one of the three offers, kept the same pre-pick deck, gear and resources, and used the same starting combat-sampler seed. At least one choice won and another lost in **95 of 432 libraries (22.0%)**, up from **44 of 432 (10.2%)** in the previous release. All three choices won in 301 updated libraries and all three lost in 36. This measures the combined effect of the new encounter, offers and opening hand. Eight browser playthroughs also exercised both profiles across all four runners, with five wins.
+
+```sh
+node tools/playtest.mjs --fixed-route --seed 91357 --seeds 48 --policy deliberate --build mixed --compare-final --checkpoints --json
+node tools/playtest.mjs --fixed-route --seed 48629 --seeds 64 --policy deliberate --build scouted --json
+```
+
 ## Runner and Daemon playtest
 
-The release comparison used 48 fresh Perimeter seeds per runner, starting at **91357**, with fresh starting hardware. Each runner faced the same route on a given seed. The deliberate planner sampled 36 queue orderings and their prefixes per cycle, scored the visible outcome and could change its target to survive. Values in the first three columns are full six-layer wins out of 48.
+The pre-scouting release comparison used 48 fresh Perimeter seeds per runner, starting at **91357**, with fresh starting hardware. Each runner faced the same route on a given seed. The deliberate planner sampled 36 queue orderings and their prefixes per cycle, scored the visible outcome and could change its target to survive. Values in the first three columns are full six-layer wins out of 48.
 
 | Runner | Adaptive play | Lock-focused draft and queue | Damage-focused draft and queue | Median cycles in an adaptive win |
 | --- | ---: | ---: | ---: | ---: |
@@ -120,7 +148,7 @@ Use `--tactic balanced` on both commands to isolate drafting and patch choices f
 
 ### Random play and random drafts
 
-Perimeter controls used the 48 release seeds starting at 91357 and a second set of 64 starting at 48629, for 112 routes per runner and 448 runs per comparison. Each policy faced the same route at each seed. The random draft policy chooses among offered cards, patch targets and replacements without scoring them. Starting decks, class-specific offers and the gear and event policies are the same in each comparison.
+The pre-scouting Perimeter controls used the 48 release seeds starting at 91357 and a second set of 64 starting at 48629, for 112 routes per runner and 448 runs per comparison. Each policy faced the same route at each seed. The random draft policy chooses among offered cards, patch targets and replacements without scoring them. Starting decks, class-specific offers and the gear and event policies are the same in each comparison.
 
 | Combat decisions | Deck decisions | Six-layer wins |
 | --- | --- | ---: |

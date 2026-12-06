@@ -9,7 +9,17 @@ import {
 } from "./content.ts";
 import { GEAR, LOADOUTS } from "./gear.ts";
 import type { RunnerId, CardDef } from "./content.ts";
-import { EVENTS, NODES } from "./missions.ts";
+import {
+  EVENTS,
+  NODES,
+  ROOT_PROFILES,
+  ROOT_NODES,
+  SHELL_BUFFER,
+  RELAY_REPAIR,
+  RELAY_BREACH,
+  rootProfile,
+  type RootProfile,
+} from "./missions.ts";
 import type { NodeDef } from "./missions.ts";
 
 export const runnerLimits = (runner: RunnerId) => RUNNERS[runner].limits;
@@ -30,7 +40,12 @@ export type Foe = {
   born: number;
 };
 export type Step = { uid: number; target: number | string };
-export type Move = { kind: string; n: number; times?: number };
+export type Move = {
+  kind: string;
+  n: number;
+  times?: number;
+  relayLocks?: number;
+};
 export type Phase =
   | "loadout"
   | "route"
@@ -48,6 +63,7 @@ export interface Game {
   phase: Phase;
   depth: number;
   nodeId: string;
+  activeRoot?: RootProfile;
   deck: Card[];
   nextId: number;
   draw: number[];
@@ -125,6 +141,8 @@ export function alive(g: Game) {
   return g.foes.filter((f) => f.hp > 0);
 }
 export function node(g: Game): NodeDef {
+  if (g.depth === NODES.length - 1 && (g.phase !== "fight" || g.activeRoot))
+    return ROOT_NODES[g.activeRoot ?? rootProfile(g.seed)];
   return NODES[g.depth].find((n) => n.id === g.nodeId) || NODES[g.depth][0];
 }
 function once(g: Game, key: string) {
@@ -295,6 +313,9 @@ export function buyPatch(g: Game, uid: number) {
   return true;
 }
 export function routeOptions(g: Game): NodeDef[] {
+  if (g.depth === NODES.length - 1) {
+    return [ROOT_NODES[rootProfile(g.seed)]];
+  }
   const pool = NODES[g.depth];
   if (pool.length <= 2) return pool;
   // One original main channel always remains. The other route varies by contract seed.
@@ -366,7 +387,58 @@ function rewardPool(g: Game) {
       ? remaining.filter((c) => c.kind !== a.kind)
       : [];
   const c = pick(contrast.length ? contrast : remaining);
-  return [a, b, c].filter(Boolean).map((d) => d.id);
+  return completeLibrary(g, [a, b, c], pick, partner);
+}
+function completeLibrary(
+  g: Game,
+  offers: CardDef[],
+  pick: (list: CardDef[]) => CardDef,
+  partner?: CardDef,
+) {
+  if (g.depth === NODES.length - 1) {
+    const answers: readonly string[] =
+      ROOT_PROFILES[rootProfile(g.seed)].answers;
+    if (!offers.some((card) => answers.includes(card.id))) {
+      const answer = pick(
+        Object.values(CARDS).filter((card) => answers.includes(card.id)),
+      );
+      const slot = [2, 1].find(
+        (i) =>
+          offers[i] !== partner &&
+          new Set(offers.map((card, j) => (j === i ? answer.kind : card.kind)))
+            .size >= 2,
+      );
+      if (slot !== undefined) offers[slot] = answer;
+      else {
+        // Keep the paired shared offer and its contrast with the signature.
+        offers[0] = pick(
+          Object.values(CARDS).filter(
+            (card) =>
+              EXCLUSIVE[card.id] === g.runner &&
+              card.tier === "field" &&
+              card.kind !== answer.kind,
+          ),
+        );
+        offers[2] = answer;
+      }
+    }
+  }
+  return offers.map((card) => card.id);
+}
+// Older saves can have a final library with no answer. Keep its signature and RNG.
+export function restoreLibrary(g: Game) {
+  if (
+    g.phase !== "edit" ||
+    g.depth !== NODES.length - 1 ||
+    g.offers.length !== 3
+  )
+    return;
+  g.offers = completeLibrary(
+    g,
+    g.offers.map((id) => CARDS[id]),
+    (list) =>
+      list.find((card) => !g.deck.some((c) => c.id === card.id)) ?? list[0],
+  );
 }
 export const EXCHANGE_PRICE = 3;
 export function alternateSignature(g: Game) {
@@ -429,10 +501,12 @@ export function openingScan(g: Game, id: string) {
   };
 }
 function enterNode(g: Game, staged?: number) {
+  if (g.depth === NODES.length - 1) g.activeRoot = rootProfile(g.seed);
+  else delete g.activeRoot;
   const n = node(g);
   g.phase = "fight";
   g.path.push(n.id);
-  g.foes = n.foes.map((i) => makeFoe(g, i));
+  g.foes = n.foes.map((id) => makeFoe(g, id));
   g.gate = g.gateMax = n.gate + (g.rank > 0 ? 1 : 0);
   g.nodeFlags = [];
   g.revolverShots = 0;
@@ -460,12 +534,21 @@ function enterNode(g: Game, staged?: number) {
   g.last = [];
   log(g, "Entered " + n.name + ".");
   beginCycle(g);
+  refreshShell(g);
   if (has(g, "lockpick")) open(g, 1);
   if (g.nextNodeEffect === "quiet") g.mask += 4;
   if (g.nextNodeEffect === "buffer") g.buffer += 4;
   if (g.nextNodeEffect === "mapping") open(g, 2);
   if (g.nextNodeEffect === "voucher") g.nodeFlags.push("voucher");
   delete g.nextNodeEffect;
+}
+function refreshShell(g: Game) {
+  if (g.activeRoot !== "shell") return;
+  const pylon = g.foes.find((f) => f.id === "pylon" && f.hp > 0);
+  if (pylon && pylon.buffer < SHELL_BUFFER) {
+    pylon.buffer = SHELL_BUFFER;
+    return pylon;
+  }
 }
 function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
   g.flags = [];
@@ -606,6 +689,15 @@ function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
     const block = Math.min(f.buffer, n);
     f.buffer -= block;
     n -= block;
+    if (
+      g.activeRoot === "shell" &&
+      f.id === "pylon" &&
+      block > 0 &&
+      f.buffer === 0
+    ) {
+      f.skip = true;
+      log(g, "Refresh Shell broken · Black Pylon jammed.");
+    }
   }
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
@@ -791,6 +883,17 @@ function act(g: Game, f: Foe, m: Move) {
       break;
     case "trace":
       report(g, f, m.n);
+      if (m.relayLocks) {
+        if (m.relayLocks > 0) g.gate += m.relayLocks;
+        else open(g, -m.relayLocks);
+        log(
+          g,
+          "Trace Relay " +
+            (m.relayLocks > 0 ? "restored " : "opened ") +
+            Math.abs(m.relayLocks) +
+            " locks.",
+        );
+      }
       break;
     case "tag":
       g.tags += m.n;
@@ -1176,6 +1279,7 @@ export type CombatBeat = {
     | "enemy"
     | "corruption"
     | "overload"
+    | "shield"
     | "sweep"
     | "runtime"
     | "renew";
@@ -1333,6 +1437,20 @@ function resolveCycle(
           m.kind === "trace" || m.kind === "survey"
             ? { ...m, n: incomingReport(g, f, m.n) }
             : m;
+        if (
+          g.activeRoot === "relay" &&
+          f.id === "uplink" &&
+          shown.kind === "trace" &&
+          shown.n > 0
+        ) {
+          shown.relayLocks =
+            shown.n > g.mask
+              ? Math.min(RELAY_REPAIR, g.gateMax - g.gate)
+              : -Math.min(
+                  RELAY_BREACH,
+                  Math.max(0, g.gate - protectedLocks(g)),
+                );
+        }
         act(g, f, shown);
         beat?.(g, {
           kind: "enemy",
@@ -1410,6 +1528,13 @@ function resolveCycle(
           })
       : undefined,
   );
+  const shielded = refreshShell(g);
+  if (shielded)
+    beat?.(g, {
+      kind: "shield",
+      uid: shielded.uid,
+      label: `Refresh Shell · ${SHELL_BUFFER} Buffer`,
+    });
   return true;
 }
 export function preview(g: Game) {
@@ -1632,6 +1757,7 @@ export function applyEvent(g: Game, op: string, uid?: number) {
 }
 export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
   if (g.phase !== "edit") return false;
+  let staged = op === "preload" ? uid : undefined;
   if (op === "install" || op === "replace") {
     if (serviceKind(g.depth) !== "draft") return false;
     if (!id || !g.offers.includes(id)) return false;
@@ -1645,6 +1771,7 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
     }
     const c = newCard(g, id);
     g.lastDraft = id;
+    if (g.depth === NODES.length - 1) staged = c.uid;
     c.up = EXCLUSIVE[id] === g.runner && g.depth >= 3;
     g.history.push(
       (op === "replace" ? "Replaced with " : "Installed ") +
@@ -1672,6 +1799,6 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
   } else if (op !== "pass") return false;
   if (serviceKind(g.depth) === "draft" && op !== "install" && op !== "replace")
     delete g.lastDraft;
-  enterNode(g, op === "preload" ? uid : undefined);
+  enterNode(g, staged);
   return true;
 }

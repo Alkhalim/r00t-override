@@ -185,6 +185,37 @@ export const NODES: NodeDef[][] = [
   ],
 ];
 
+export const SHELL_BUFFER = 4;
+export const RELAY_REPAIR = 3;
+export const RELAY_BREACH = 2;
+export const ROOT_PROFILES = {
+  shell: {
+    name: "Refresh Shell",
+    foes: ["pylon", "mirror", "uplink"],
+    rule: `Black Pylon starts every cycle with ${SHELL_BUFFER} Buffer.`,
+    response:
+      "Break its Buffer with hits to Jam its next action. Piercing hits and Corruption bypass the shield.",
+    answers: ["pierce", "spore", "caustic"],
+  },
+  relay: {
+    name: "Trace Relay",
+    foes: ["pylon", "spotter", "uplink"],
+    rule: `Uplink restores ${RELAY_REPAIR} locks when a report gets through. Fully masking its report opens ${RELAY_BREACH} locks.`,
+    response:
+      "Weaken the report to cover it with less Mask, or disable Uplink first.",
+    answers: ["groundwire", "proxy", "splice"],
+  },
+} as const;
+export type RootProfile = keyof typeof ROOT_PROFILES;
+const root = NODES[NODES.length - 1][0];
+export const ROOT_NODES: Record<RootProfile, NodeDef> = {
+  shell: { ...root, foes: [...ROOT_PROFILES.shell.foes] },
+  relay: { ...root, foes: [...ROOT_PROFILES.relay.foes] },
+};
+export function rootProfile(seed: number): RootProfile {
+  const mixed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
+  return ((mixed ^ (mixed >>> 16)) & 1) === 0 ? "shell" : "relay";
+}
 export const EVENTS: EventDef[] = [
   {
     id: "locksmith",

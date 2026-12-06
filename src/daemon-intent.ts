@@ -15,7 +15,7 @@ type Part =
   | "replay";
 export type DaemonPlan = {
   label: string;
-  channels: { part: Part; text: string }[];
+  channels: { part: Part; text: string; effect?: Effect }[];
   effect?: Effect;
 };
 const paint = (part: Part): Effect => (part === "amp" ? "damage" : part);
@@ -41,6 +41,13 @@ export function daemonPlan(
     case "survey":
     case "countdown":
       add("trace");
+      if (m.relayLocks)
+        channels.push({
+          part: "trace",
+          effect: "locks",
+          text:
+            (m.relayLocks > 0 ? "Relock " : "Open ") + Math.abs(m.relayLocks),
+        });
       break;
     case "hit":
     case "mirror":
@@ -93,7 +100,7 @@ export function intentMarkup(plan: DaemonPlan) {
   return plan.channels
     .map(
       (c) =>
-        `<span data-intent-effect="${paint(c.part)}" style="color:${EFFECTS[paint(c.part)].color}">${c.text}</span>`,
+        `<span data-intent-effect="${c.effect ?? paint(c.part)}" style="color:${EFFECTS[c.effect ?? paint(c.part)].color}">${c.text}</span>`,
     )
     .join(" · ");
 }
@@ -117,7 +124,7 @@ export function fireEmitter(
   outcome?: Effect,
 ) {
   const channel =
-    plan.channels.find((c) => paint(c.part) === outcome) ??
+    plan.channels.find((c) => (c.effect ?? paint(c.part)) === outcome) ??
     (outcome === "strain" || outcome === "buffer"
       ? plan.channels.find((c) => c.part === "damage")
       : undefined) ??
@@ -139,11 +146,12 @@ export function fireEmitter(
   }
   wave.setAttribute("cx", String(x));
   wave.setAttribute("cy", String(y));
-  wave.setAttribute("stroke", EFFECTS[paint(part)].color);
+  const pigment = channel.effect ?? paint(part);
+  wave.setAttribute("stroke", EFFECTS[pigment].color);
   const matrix = svg.getScreenCTM();
   if (matrix)
     return {
       point: new DOMPoint(x, y).matrixTransform(matrix),
-      effect: paint(part),
+      effect: pigment,
     };
 }

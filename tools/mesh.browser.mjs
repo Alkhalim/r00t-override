@@ -6,7 +6,13 @@ import {
   routeOptions,
   selectRoute,
 } from "../src/engine.ts";
-import { EVENTS, LAYERS, NODES } from "../src/missions.ts";
+import {
+  EVENTS,
+  LAYERS,
+  NODES,
+  ROOT_PROFILES,
+  rootProfile,
+} from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
 import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
@@ -196,6 +202,63 @@ try {
         () => document.documentElement.scrollWidth === innerWidth,
       ),
     );
+  }
+  for (const seed of [0, 2]) {
+    const g = createGame("corpo", seed);
+    g.cash = 12;
+    const profileId = rootProfile(seed),
+      profile = ROOT_PROFILES[profileId];
+    g.depth = 3;
+    await resume(g);
+    assert.equal(await p.locator(".root-intel").count(), 0);
+    g.depth = 4;
+    await resume(g);
+    const panel = p.locator(".root-intel");
+    assert.equal(await panel.getAttribute("data-root-profile"), profileId);
+    assert.deepEqual(
+      await panel.locator(".root-roster small").allTextContents(),
+      profile.foes.map((id) => FOES[id].name),
+    );
+    await hit(p, "route");
+    assert.equal(await panel.getAttribute("data-root-profile"), profileId);
+    g.depth = 5;
+    await resume(g);
+    assert.equal(await panel.getAttribute("data-root-profile"), profileId);
+    await hit(p, "route");
+    assert.match(await panel.innerText(), new RegExp(profile.name));
+    const library = await p.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k)),
+      save,
+    );
+    const pick = library.offers.find((id) => profile.answers.includes(id));
+    await hit(p, "offer", pick);
+    await p.setViewportSize({ width: 320, height: 820 });
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth === innerWidth,
+      ),
+    );
+    if (process.env.ROOT_PREVIEW && profileId === "shell") {
+      await p.setViewportSize({ width: 1200, height: 840 });
+      await p.waitForLoadState("networkidle");
+      await p.screenshot({ path: process.env.ROOT_PREVIEW });
+    }
+    await hit(p, "install");
+    const fight = await p.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k)),
+      save,
+    );
+    assert.deepEqual(
+      fight.foes.map((f) => f.id),
+      profile.foes,
+    );
+    assert.equal(fight.deck.find((c) => c.uid === library.nextId).id, pick);
+    assert.ok(fight.hand.includes(library.nextId));
+    assert.equal(
+      await p.locator(".root-live").getAttribute("data-root-profile"),
+      profileId,
+    );
+    await p.setViewportSize({ width: 390, height: 840 });
   }
   for (const e of EVENTS) {
     const g = createGame("corpo", 15);

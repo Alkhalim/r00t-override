@@ -27,9 +27,16 @@ import {
 } from "./battle-fx.ts";
 import { CARDS, RUNNERS, FOES, EXCLUSIVE, runtimeOf } from "./content.ts";
 import type { RunnerId, CardDef } from "./content.ts";
-import { LAYERS, NODES, EVENTS } from "./missions.ts";
+import {
+  LAYERS,
+  NODES,
+  EVENTS,
+  ROOT_PROFILES,
+  rootProfile,
+} from "./missions.ts";
 import { GEAR, LOADOUTS, MILESTONES, SKINS, DIFFICULTIES } from "./gear.ts";
 import {
+  restoreLibrary,
   runnerLimits,
   PATCH_PRICE,
   createGame,
@@ -92,6 +99,7 @@ function read<T>(key: string): T | undefined {
 let profile: Profile = read<Profile>(META) || emptyProfile();
 let g: Game | undefined = read<Game>(SAVE);
 if (g?.version !== 2) g = undefined;
+else restoreLibrary(g);
 let runner: RunnerId = g?.runner || "corpo",
   rank = 0,
   hangar = true,
@@ -320,9 +328,22 @@ function scanLine(x: Game, id: string) {
   const delta = (n: number) => (n > 0 ? "+" + n : String(n));
   return `<span class="scan-line"><small>Opening cycle · empty queue</small><strong>${delta(s.strain)} Strain · ${delta(s.trace)} Trace${s.lost ? " · Link lost" : ""}</strong></span>`;
 }
+function rootBrief(x: Game, art = true) {
+  if (x.depth < NODES.length - 2) return "";
+  const key = rootProfile(x.seed),
+    profile = ROOT_PROFILES[key];
+  const roster = art
+    ? `<div class="root-roster">${profile.foes.map((id) => `<span>${daemonArt(id)}<small>${FOES[id].name}</small></span>`).join("")}</div>`
+    : "";
+  const opening =
+    x.depth === NODES.length - 1 && x.phase === "edit"
+      ? `<div class="root-opening">${scanLine(x, x.nodeId)}</div>`
+      : "";
+  return `<aside class="root-intel" data-root-profile="${key}" aria-label="Final encounter preview"><div><small>Layer 06 · Black Pylon</small><h3>${profile.name}</h3><p>${profile.rule} ${profile.response}</p></div>${roster}${opening}</aside>`;
+}
 function route() {
   const x = g!;
-  return `${screenIntro("Routing / " + DIFFICULTIES[x.rank].name, x.depth === 5 ? "Resolve the root process" : LAYERS[x.depth] + " / Select a partition", x.depth ? "Each partition runs a different set of Daemons." : "Meridian flagged the independent ferry schedule for deletion. Restore it at root.")}<div class="route-grid">${routeOptions(
+  return `${screenIntro("Routing / " + DIFFICULTIES[x.rank].name, x.depth === 5 ? "Resolve the root process" : LAYERS[x.depth] + " / Select a partition", x.depth ? "Each partition runs a different set of Daemons." : "Meridian flagged the independent ferry schedule for deletion. Restore it at root.")}${rootBrief(x, x.depth < 5)}<div class="route-grid">${routeOptions(
     x,
   )
     .map(
@@ -559,6 +580,7 @@ function fight() {
       <small class="gate-rule">${gateHint}</small>${alert}
     </button>
   </section>
+  ${x.activeRoot ? `<div class="root-live" data-root-profile="${x.activeRoot}">${ROOT_PROFILES[x.activeRoot].rule}</div>` : ""}
   <div class="rig-readout">${dlist}</div>
   <section class="console" aria-label="Patch queue">
     <div class="queue-label"><h2>Queue</h2><b aria-label="${plannedCost} of ${capacity} slots ${pending ? "reserved" : "used"}">${plannedCost}/${capacity}</b></div>
@@ -679,7 +701,7 @@ function edit() {
       )
     : "";
   const draft = `<div class="draft">${x.offers.map((id) => artCard(CARDS[id], { act: "offer", selected: offer === id, up: !!EXCLUSIVE[id] && x.depth >= 3 })).join("")}</div>${offer ? `<div class="actions">${btn("install", "Add " + CARDS[offer].name, "primary")}${btn("replace", "Replace a card", "btn")}</div>${partners.length ? `<p class="notice">Next library pairing · ${partners.join(" or ")}</p>` : ""}` : ""}`;
-  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}</aside><div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${exchange}${!patch ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
+  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : x.depth === 5 ? "Add or replace one card. Your pick starts in your opening hand." : "Choose one instruction to add or swap into your program.")}${rootBrief(x)}${x.depth !== NODES.length - 1 ? `<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}</aside>` : ""}<div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${exchange}${!patch ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
 }
 function finish() {
   const x = g!,
@@ -899,6 +921,10 @@ function renderModal() {
     title = "Exit gate";
     body =
       "<p>Play a lock-opening card on the gate, or disable every Daemon. A Warden protects one lock and a Black Pylon protects two until it reaches half Integrity. Opening half the gate jams the first acting Daemon once per layer.</p>";
+    if (x?.activeRoot) {
+      const profile = ROOT_PROFILES[x.activeRoot];
+      body += `<p><b>${profile.name}</b> · ${profile.rule} ${profile.response}</p>`;
+    }
   }
   if (modal === "preload" && x) {
     title = "Preload an opening card";

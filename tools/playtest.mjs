@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 // Repeatable balance checks. Requires Node 24+. Run from any directory:
 // node tools/playtest.mjs --seeds 20 --seed 731 --policy both
-import { CARDS, EXCLUSIVE, RUNNERS } from "../src/content.ts";
+import { CARDS, EXCLUSIVE, RUNNERS, DRAFT_PARTNERS } from "../src/content.ts";
 import { effectsOf } from "../src/effect-art.ts";
-import { EVENTS, NODES } from "../src/missions.ts";
+import { EVENTS, NODES, ROOT_PROFILES, rootProfile } from "../src/missions.ts";
 import { GEAR, LOADOUTS, MILESTONES } from "../src/gear.ts";
 import { equipmentPool, emptyProfile } from "../src/progression.ts";
 import {
@@ -64,6 +65,7 @@ if (
   ![
     "mixed",
     "random",
+    "scouted",
     "draft",
     "signature",
     "patch",
@@ -78,7 +80,7 @@ if (
   !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|draft|signature|patch|none|breach|pressure --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--no-overload] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--no-overload] [--checkpoints] [--compare-final] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -138,6 +140,29 @@ const deckPreferences = {
   },
 };
 function deckFit(g, c) {
+  if (
+    buildPolicy === "scouted" &&
+    (g.depth > NODES.length - 2 ||
+      (g.depth === NODES.length - 2 && g.phase === "edit"))
+  ) {
+    // All inputs are on the scouting panel or the player's own deck screen.
+    const profile = rootProfile(g.seed);
+    const counters = ROOT_PROFILES[profile].answers;
+    const ready = g.deck.filter((card) => !g.spent.includes(card.uid));
+    const fits = ready.some(
+      (card) =>
+        DRAFT_PARTNERS[card.id]?.includes(c.id) ||
+        DRAFT_PARTNERS[c.id]?.includes(card.id),
+    );
+    const effect = effectsOf(c.id, c.up);
+    const direct =
+      counters.includes(c.id) ||
+      (profile === "shell"
+        ? effect.includes("corruption") ||
+          ["proxyrevolver", "slug"].includes(c.id)
+        : effect.includes("mask") || c.id === "cutout");
+    return (direct ? 3 : 0) + (fits ? 1.5 : 0);
+  }
   const plan = deckPreferences[buildPolicy];
   if (!plan) return 0;
   const effects = effectsOf(c.id, c.up);
@@ -345,7 +370,32 @@ export function wantsExchange(g) {
   const fit = (id) => deckFit(g, { id, up: false });
   return fit(quote.next) > Math.max(...g.offers.map(fit));
 }
-function edit(g, random, stats) {
+function compareFinalOffers(g, kind, stats) {
+  const wins = g.offers.map((id) => {
+    const fork = structuredClone(g);
+    if (!applyEdit(fork, "install", undefined, id))
+      throw Error("Final library rejected offered card");
+    const decisions = die((g.seed ^ 0x7d1b32a9) >>> 0);
+    const usage = { cards: emptyCounts(), uses: emptyCounts() };
+    while (fork.phase === "fight") {
+      plan(fork, kind, decisions, usage);
+      execute(fork);
+    }
+    return Number(fork.phase === "won");
+  });
+  const won = wins.reduce((a, b) => a + b, 0);
+  const probe = (stats.finalOfferTest ??= {
+    libraries: 0,
+    allWin: 0,
+    allLose: 0,
+    dependsOnPick: 0,
+  });
+  probe.libraries++;
+  if (won === 0) probe.allLose++;
+  else if (won === wins.length) probe.allWin++;
+  else probe.dependsOnPick++;
+}
+function edit(g, random, stats, kind) {
   if (g.offers.some((id) => EXCLUSIVE[id] && EXCLUSIVE[id] !== g.runner))
     throw Error("Other class’s exclusive was offered");
   for (const offer of g.offers) bump(stats.offeredCards, offer);
@@ -358,6 +408,8 @@ function edit(g, random, stats) {
     stats.spend += EXCHANGE_PRICE;
   }
   shop(g, random, stats);
+  if (args.includes("--compare-final") && g.depth === NODES.length - 1)
+    compareFinalOffers(g, kind, stats);
   const { op, uid, id } = chooseEdit(g, random);
   if (!applyEdit(g, op, uid, id)) throw Error("Rejected edit " + op);
   bump(stats.edits, op);
@@ -714,6 +766,7 @@ function runBatch(runner, kind, rank) {
     resolvedCards: emptyCounts(),
     daemons: emptyCounts(),
     lethalPassesAverted: 0,
+    rootProfiles: {},
     gatesWithoutDamage: 0,
     gatesWithoutDamageOrPressure: 0,
     purchases: emptyCounts(),
@@ -727,6 +780,9 @@ function runBatch(runner, kind, rank) {
     turns = [],
     attackWins = [],
     gateWins = [];
+  const prefixes = args.includes("--checkpoints")
+    ? NODES.map(() => createHash("sha256"))
+    : [];
   let traceDeaths = 0,
     strainDeaths = 0,
     kills = 0;
@@ -741,13 +797,29 @@ function runBatch(runner, kind, rank) {
       if (++safety > 250)
         throw Error("Simulation stopped after 250 phase changes");
       if (g.phase === "route") {
+        prefixes[g.depth]?.update(
+          JSON.stringify([
+            seed,
+            g.rng,
+            g.path,
+            g.strain,
+            g.trace,
+            g.pings,
+            g.cash,
+            g.deck,
+            g.gear,
+            g.drivers,
+            g.spent,
+            g.turns,
+          ]) + "\n",
+        );
         layer = { damagedDaemon: false, facedPressure: false };
         // Optional matched routes give build comparisons the same encounters.
         const routeRandom = args.includes("--fixed-route")
           ? die((seed + g.depth * 10039) >>> 0)
           : random;
         route(g, routeRandom, stats);
-      } else if (g.phase === "edit") edit(g, random, stats);
+      } else if (g.phase === "edit") edit(g, random, stats, kind);
       else if (g.phase === "event") encounter(g, random, stats);
       else if (g.phase === "clear") takeClear(g);
       else if (g.phase === "fight") {
@@ -765,6 +837,20 @@ function runBatch(runner, kind, rank) {
             }
           } else attackWins.push(g.depth);
         }
+      }
+    }
+    if (g.activeRoot) {
+      const row = (stats.rootProfiles[g.activeRoot] ??= {
+        entries: 0,
+        wins: 0,
+        gate: 0,
+        wipes: 0,
+      });
+      row.entries++;
+      if (g.phase === "won") {
+        row.wins++;
+        if (g.gate === 0) row.gate++;
+        else row.wipes++;
       }
     }
     turns.push(g.turns);
@@ -787,6 +873,7 @@ function runBatch(runner, kind, rank) {
   return {
     runner,
     rank,
+    checkpoints: prefixes.map((hash) => hash.digest("hex")),
     policy: kind,
     runs: seeds,
     wins: wins.length,

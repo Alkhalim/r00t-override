@@ -12,7 +12,7 @@ import {
   FOES,
   RUNNERS,
 } from "../src/content.ts";
-import { NODES, EVENTS } from "../src/missions.ts";
+import { NODES, EVENTS, ROOT_PROFILES, rootProfile } from "../src/missions.ts";
 import { LOADOUTS, MILESTONES, GEAR } from "../src/gear.ts";
 import {
   emptyProfile,
@@ -23,6 +23,7 @@ import {
 } from "../src/progression.ts";
 import {
   createGame,
+  restoreLibrary,
   prepareRig,
   equipRig,
   selectRoute,
@@ -638,8 +639,11 @@ test("stronger ranks add locks and Integrity; last two locks stay held by an int
   g.draw = [];
   g.discard = [];
   enqueue(g, 999, "gate");
-  execute(g);
-  assert.equal(g.gate, 2);
+  let afterCommand;
+  execute(g, (state, e) => {
+    if (e.kind === "card") afterCommand = state.gate;
+  });
+  assert.equal(afterCommand, 2);
 });
 
 test("each runner survives below its limits and loses exactly at the threshold", () => {
@@ -1062,4 +1066,167 @@ test("the quoted signature exchange is stable, paid once and preserves both shar
   g.cash = 10;
   assert.equal(exchangeSignature(g), false);
   assert.equal(g.cash, 10);
+});
+
+test("the root scan, final draft and saved opening agree across seeds and classes", () => {
+  const seen = new Set();
+  for (const runner of Object.keys(RUNNERS))
+    for (let seed = 0; seed < 48; seed++) {
+      const g = createGame(runner, seed);
+      g.lastDraft = g.deck[1].id;
+      const id = rootProfile(seed),
+        profile = ROOT_PROFILES[id];
+      seen.add(id);
+      g.depth = 5;
+      const route = routeOptions(g)[0];
+      assert.deepEqual(route.foes, profile.foes);
+      const before = structuredClone(g);
+      openingScan(g, route.id);
+      assert.deepEqual(g, before);
+      assert.ok(selectRoute(g, route.id));
+      assert.equal(g.offers.length, 3);
+      assert.ok(g.offers.some((key) => profile.answers.includes(key)));
+      assert.equal(new Set(g.offers).size, 3);
+      assert.equal(
+        g.offers.filter((key) => EXCLUSIVE[key] === runner).length,
+        1,
+      );
+      assert.ok(new Set(g.offers.map((key) => CARDS[key].kind)).size >= 2);
+      const saved = JSON.parse(JSON.stringify(g));
+      const pick = saved.offers[seed % 3],
+        uid = saved.nextId;
+      assert.ok(
+        applyEdit(
+          saved,
+          seed % 2 ? "install" : "replace",
+          saved.deck[0].uid,
+          pick,
+        ),
+      );
+      assert.deepEqual(
+        saved.foes.map((f) => f.id),
+        route.foes,
+      );
+      assert.equal(saved.activeRoot, id);
+      assert.ok(saved.hand.includes(uid));
+      assert.equal(saved.deck.find((c) => c.uid === uid).id, pick);
+      assert.equal(saved.hand.length, 5);
+      assert.equal(saved.foes[0].buffer, id === "shell" ? 4 : 0);
+    }
+  assert.equal(seen.size, 2);
+});
+test("shell refresh, break and bypass use the real action order", () => {
+  const g = battle(["jab", "jab"]);
+  g.activeRoot = "shell";
+  const f = g.foes[0];
+  Object.assign(f, { id: "pylon", hp: 18, max: 18, buffer: 4, plate: 0 });
+  queue(g, 0, f.uid);
+  queue(g, 1, f.uid);
+  const forecast = queueForecast(g);
+  const hits = [],
+    enemy = [];
+  let refresh = 0;
+  execute(g, (_, e) => {
+    if (e.kind === "card") hits.push([f.buffer, f.hp, f.skip]);
+    if (e.kind === "enemy") enemy.push(e.label);
+    if (e.kind === "shield") refresh++;
+  });
+  assert.deepEqual(hits, [
+    [2, 18, false],
+    [0, 18, true],
+  ]);
+  assert.deepEqual(enemy, ["Suppressed"]);
+  assert.equal(refresh, 1);
+  assert.equal(f.buffer, 4);
+  assert.deepEqual(g, forecast.final);
+  const b = battle(["pierce", "spore"]);
+  b.activeRoot = "shell";
+  const p = b.foes[0];
+  Object.assign(p, { id: "pylon", hp: 18, max: 18, buffer: 4 });
+  queue(b, 0, p.uid);
+  queue(b, 1, p.uid);
+  let direct;
+  execute(b, (_, e) => {
+    if (e.kind === "card" && e.uid === 100) direct = [p.hp, p.buffer, p.skip];
+  });
+  assert.deepEqual(direct, [16, 4, false]);
+  assert.equal(p.hp, 14);
+});
+test("relay forecasts the actual locks from Uplink reports, including silence, bounds and jam", () => {
+  for (const [mask, mute, skip, gate, expected] of [
+    [1, 0, false, 5, 8],
+    [3, 0, false, 5, 3],
+    [2, 1, false, 5, 3],
+    [0, 3, false, 5, 5],
+    [0, 0, true, 5, 5],
+    [0, 0, false, 10, 11],
+    [3, 0, false, 1, 0],
+  ]) {
+    const g = battle([]);
+    g.depth = 5;
+    g.nodeId = "black-pylon";
+    g.activeRoot = "relay";
+    g.gate = gate;
+    g.gateMax = 11;
+    g.mask = mask;
+    const f = g.foes[0];
+    Object.assign(f, { id: "uplink", skip, mute });
+    const forecast = queueForecast(g),
+      plan = forecast.daemons[f.uid];
+    execute(g);
+    assert.equal(g.gate, expected);
+    assert.deepEqual(g, forecast.final);
+    const line = plan.channels.find((c) => c.effect === "locks");
+    if (expected !== gate)
+      assert.equal(
+        line.text,
+        (expected > gate ? "Relock " : "Open ") + Math.abs(expected - gate),
+      );
+    else assert.equal(line, undefined);
+    if (!expected) assert.equal(g.phase, "won");
+  }
+  const g = battle([]);
+  g.depth = 5;
+  g.nodeId = "black-pylon";
+  g.activeRoot = "relay";
+  g.gate = 3;
+  g.gateMax = 11;
+  g.mask = 3;
+  const f = g.foes[0];
+  f.id = "uplink";
+  g.foes.push({ ...f, id: "pylon", uid: f.uid + 60, skip: true });
+  execute(g);
+  assert.equal(g.gate, 2);
+});
+test("resuming a pre-protocol final fight keeps its existing properties", () => {
+  const g = battle([]);
+  g.depth = 5;
+  g.nodeId = "black-pylon";
+  g.foes[0].id = "uplink";
+  g.gate = 4;
+  g.gateMax = 11;
+  execute(g);
+  assert.equal(g.gate, 4);
+  assert.equal(g.trace, 3);
+  assert.equal(g.foes[0].buffer, 0);
+});
+
+test("an older saved final library gains a counter without rerolling its signature, shop or RNG", () => {
+  const g = createGame("corpo", 0);
+  g.depth = 5;
+  selectRoute(g, "black-pylon");
+  g.offers = ["chessblade", "echo", "plate"];
+  g.signatureExchanged = true;
+  const { rng, cash } = g,
+    shop = [...g.shop];
+  restoreLibrary(g);
+  assert.equal(g.offers[0], "chessblade");
+  assert.ok(g.offers.some((id) => ROOT_PROFILES.shell.answers.includes(id)));
+  assert.equal(g.signatureExchanged, true);
+  assert.equal(g.rng, rng);
+  assert.equal(g.cash, cash);
+  assert.deepEqual(g.shop, shop);
+  const saved = structuredClone(g);
+  restoreLibrary(g);
+  assert.deepEqual(g, saved);
 });
