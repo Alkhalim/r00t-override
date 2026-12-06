@@ -1,5 +1,12 @@
 import type { Effect } from "./effect-art.ts";
-import { CARDS, RUNNERS, FOES, EXCLUSIVE, runtimeOf } from "./content.ts";
+import {
+  CARDS,
+  RUNNERS,
+  FOES,
+  EXCLUSIVE,
+  DRAFT_PARTNERS,
+  runtimeOf,
+} from "./content.ts";
 import { GEAR, LOADOUTS } from "./gear.ts";
 import type { RunnerId, CardDef } from "./content.ts";
 import { EVENTS, NODES } from "./missions.ts";
@@ -70,6 +77,7 @@ export interface Game {
   events: string[];
   eventId: string;
   offers: string[];
+  lastDraft?: string;
   ending: string;
   extraDraw: number;
   archive: boolean;
@@ -315,6 +323,16 @@ export function selectRoute(g: Game, id: string) {
   }
   return true;
 }
+export function draftPartners(g: Game, id: string) {
+  return (DRAFT_PARTNERS[id] ?? [])
+    .map((key) => CARDS[key])
+    .filter(
+      (card) =>
+        card?.tier === "field" &&
+        (!EXCLUSIVE[card.id] || EXCLUSIVE[card.id] === g.runner) &&
+        !g.deck.some((owned) => owned.id === card.id),
+    );
+}
 function rewardPool(g: Game) {
   const all = Object.values(CARDS).filter(
     (c) =>
@@ -325,10 +343,22 @@ function rewardPool(g: Game) {
       g,
       a.filter((c) => !g.deck.some((i) => i.id === c.id)),
     )[0] || shuffled(g, a)[0];
-  const a = pick(all.filter((c) => EXCLUSIVE[c.id] === g.runner));
-  const b = pick(
-    all.filter((c) => !EXCLUSIVE[c.id] && c.group !== RUNNERS[g.runner].name),
-  );
+  const partner =
+    g.lastDraft && g.deck.some((c) => c.id === g.lastDraft)
+      ? pick(draftPartners(g, g.lastDraft))
+      : undefined;
+  const a =
+    partner && EXCLUSIVE[partner.id]
+      ? partner
+      : pick(all.filter((c) => EXCLUSIVE[c.id] === g.runner));
+  const b =
+    partner && !EXCLUSIVE[partner.id]
+      ? partner
+      : pick(
+          all.filter(
+            (c) => !EXCLUSIVE[c.id] && c.group !== RUNNERS[g.runner].name,
+          ),
+        );
   const remaining = all.filter((c) => !EXCLUSIVE[c.id] && c.id !== b?.id);
   const contrast =
     a && b && a.kind === b.kind
@@ -544,18 +574,22 @@ function rot(g: Game, f: Foe) {
   if (!f.hp) kill(g, f);
   f.rot = Math.max(0, f.rot - 1);
 }
-function report(g: Game, f: Foe, n: number) {
-  if (
+function hardReport(g: Game) {
+  return (
     g.rank === 2 &&
     !reinforced(g.depth, node(g)) &&
-    nodeOnce(g, "hardreport")
-  )
-    n++;
-  const base = Math.max(0, n - f.mute);
+    !g.nodeFlags.includes("hardreport")
+  );
+}
+function incomingReport(g: Game, f: Foe, n: number) {
+  const base = Math.max(0, n + Number(hardReport(g)) - f.mute);
+  return base > 0 ? base + g.tags : 0;
+}
+function report(g: Game, f: Foe, total: number) {
+  if (hardReport(g)) g.nodeFlags.push("hardreport");
   f.mute = 0;
-  if (!base) return;
-  const total = base + g.tags,
-    blocked = Math.min(g.mask, total);
+  if (!total) return;
+  const blocked = Math.min(g.mask, total);
   g.mask -= blocked;
   if (total === blocked) {
     for (const d of g.drivers)
@@ -587,7 +621,10 @@ function baseIntent(g: Game, f: Foe): Move {
     case "sentry":
       return odd ? { kind: "hit", n: 2 } : { kind: "trace", n: 2 };
     case "spotter":
-      return { kind: "tag", n: 1 };
+      return {
+        kind: alive(g).length === 1 || g.tags >= 2 ? "trace" : "tag",
+        n: 1,
+      };
     case "uplink":
       return { kind: "trace", n: 2 };
     case "bulwark":
@@ -603,7 +640,9 @@ function baseIntent(g: Game, f: Foe): Move {
         ? { kind: "spawn", n: 1 }
         : { kind: "trace", n: 1 };
     case "ledger":
-      return odd ? { kind: "trace", n: 2 } : { kind: "repair", n: 2 };
+      return odd
+        ? { kind: "trace", n: 2 }
+        : { kind: "repair", n: g.gate * 2 <= g.gateMax ? 3 : 1 };
     case "leech":
       return { kind: "leech", n: 2 };
     case "warden":
@@ -886,10 +925,12 @@ function cmd(
       g.mask += 2 + u;
       if (g.drivers.length && nodeOnce(g, "retainer")) g.drivers[0].time++;
       break;
-    case "sideband":
-      hit(g, f, 2 + u);
-      if (previous && CARDS[previous.id].kind === "Operator") g.mask += 2;
+    case "sideband": {
+      const linked = previous && CARDS[previous.id].kind === "Operator";
+      hit(g, f, (linked ? 4 : 2) + u);
+      if (linked) g.mask += 2;
       break;
+    }
     case "salvage":
       hit(g, f, 2 + u);
       if (f && f.hp <= 0 && nodeOnce(g, "salvage")) pay(g, 3);
@@ -1184,13 +1225,8 @@ function resolveCycle(
       }
       if (c.id === "ghostbeat") {
         const aimed = typeof queue[i - 1].target === "number";
-        if (aimed) open(g, c.up ? 3 : 2);
-        else {
-          const weakest = alive(g).sort(
-            (a, b) => a.hp - b.hp || a.uid - b.uid,
-          )[0];
-          hit(g, weakest, c.up ? 4 : 3);
-        }
+        if (aimed) for (const target of alive(g)) hit(g, target, c.up ? 3 : 2);
+        else open(g, c.up ? 3 : 2);
       }
       if (c.id === "splice") {
         g.mask += c.up ? 2 : 1;
@@ -1241,12 +1277,16 @@ function resolveCycle(
       if (g.phase !== "fight" || cleared(g)) break;
       if (f.hp > 0) {
         const skipped = f.skip;
-        act(g, f, m);
+        const shown =
+          m.kind === "trace" || m.kind === "survey"
+            ? { ...m, n: incomingReport(g, f, m.n) }
+            : m;
+        act(g, f, shown);
         beat?.(g, {
           kind: "enemy",
-          move: m,
+          move: shown,
           uid: f.uid,
-          label: skipped ? "Suppressed" : intentText(m),
+          label: skipped ? "Suppressed" : intentText(shown),
         });
       }
     }
@@ -1552,6 +1592,7 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
       removeCard(g, uid!);
     }
     const c = newCard(g, id);
+    g.lastDraft = id;
     c.up = EXCLUSIVE[id] === g.runner && g.depth >= 3;
     g.history.push(
       (op === "replace" ? "Replaced with " : "Installed ") +
@@ -1577,6 +1618,8 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
       return false;
     g.history.push("Preloaded " + CARDS[card(g, uid!).id].name);
   } else if (op !== "pass") return false;
+  if (serviceKind(g.depth) === "draft" && op !== "install" && op !== "replace")
+    delete g.lastDraft;
   enterNode(g, op === "preload" ? uid : undefined);
   return true;
 }

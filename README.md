@@ -22,12 +22,12 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
-| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Lead with Pawn Advance for Mask, replay Proxy Revolver to advance its charge, or draft Knight Fork to set up Chess Blade. |
-| Underground | 15 | 9 | 3 modules of choice | Chain Operators to open locks. Use Backbeat to hit the weakest Daemon. |
-| Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Keep targeting reporters while opening the gate. |
+| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its third shot. Draft Knight Fork to set up Chess Blade. |
+| Underground | 15 | 9 | 3 modules of choice | Ghost Beat follows the preceding Command’s target. Follow a Daemon hit to damage the whole group, or follow a gate Command to open more locks. |
+| Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
-The roster contains 68 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies.
+The roster contains 68 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers.
 
 ## Publish on GitHub Pages
 
@@ -90,6 +90,33 @@ The deliberate policy’s median winning Perimeter run took 14–19 cycles depen
 
 For a strategy comparison, pass `--tactic purge-only` to exclude direct gate targets. With Perimeter and the deliberate policy, this won 105 of 320 runs. Gear and cards can still open locks indirectly. Use `--tactic breach` to favor the gate.
 
+## Runner and Daemon playtest
+
+The release check used 40 fresh seeds per runner, beginning at 37441. Each seed gave every runner the same route. Both build policies used 36 sampling passes to compare queue orders against the visible one-cycle forecast. Either could take an opportunistic gate or group clear. Each cell below counts completed six-layer runs out of 40.
+
+| Runner | Adaptive play | Favor locks in drafts and queues | Favor Daemon damage in drafts and queues | Median cycles in an adaptive win |
+| --- | ---: | ---: | ---: | ---: |
+| Corpo | 34 | 32 | 18 | 18 |
+| Underground | 39 | 38 | 35 | 14 |
+| Spec Ops | 35 | 37 | 35 | 18 |
+| Biohacker | 31 | 34 | 27 | 18 |
+
+- Corpo’s Mask economy supports a strong hybrid. The attack policy disabled every Daemon in 180 partitions but lost 19 runs to Strain. Spending Mask on Settlement leaves fewer answers to the next report.
+- Underground’s two lines now produce distinct outcomes. Ghost Beat, Backbeat and Sideband helped the damage build win 106 partitions by disabling every Daemon. The gate build did that six times. Underground is still the fastest, most forgiving runner here.
+- Spec Ops won 37 times with the gate build and 35 with the damage build. The latter cleared 152 partitions through damage against 30 for the gate build. The Breach Rig lets both take advantage of a well-timed hit.
+- Biohacker’s damage build disabled all Daemons in 218 partitions and opened seven gates. The locks build opened 159 gates and disabled every Daemon in 75 partitions. Its short Trace bar gives a Corruption deck a reason to interrupt reporters.
+
+Across 320 adaptive Perimeter runs, the quick policy won 112 of 160 and the deliberate policy won 139 of 160. Nine different Daemons delivered a finishing action. Pylon ended 27 runs and Uplink ended 19. The deliberate queues survived 130 cycles where passing would have lost that turn. With the same seeds and fresh equipment on Hardpoint, deliberate play won 117 of 160. These automated outcomes measure the tested policies. Human difficulty and decision time still need player testing.
+
+Eight browser playthroughs used the actual class, rig, queue, event and library controls, on seeds 731 and 9421. Six restored the registry. Biohacker was triangulated in 19 cycles and Underground exceeded its Strain limit in seven. The winning runs took 12–21 cycles. On seed 731 the Corpo player acquired Chess Blade, Knight Fork and Castle Rook across the three libraries.
+
+Reproduce the two directed strategies with the following commands. Use `--build mixed --policy both` without `--tactic` to compare quick and deliberate adaptive play. Add `--json` for per-Daemon action counts and defense expenditures.
+
+```sh
+node tools/playtest.mjs --seed 37441 --seeds 40 --rank 0 --policy deliberate --fixed-route --audit --build breach --tactic breach
+node tools/playtest.mjs --seed 37441 --seeds 40 --rank 0 --policy deliberate --fixed-route --audit --build pressure --tactic purge
+```
+
 ## Design and pacing findings
 
 Mega Crit reported more than 1.5 million sales by its 2019 GDC presentation. Its founders describe how exposing enemy intent made blocking a deliberate choice. Their published game description ties drafting to changing routes, enemy lineups and relic interactions. Steam's English reviews show strong player approval. These observations support a design interpretation: revealing the immediate problem gives the player a reason to value a particular card now. Casey Yano traced the early sales breakthrough to a Chinese streamer who introduced the game to a wider audience. [Yano on the early sales breakthrough](https://www.gamedeveloper.com/business/after-a-worrisome-start-i-slay-the-spire-i-has-sold-more-than-1-5-million-copies), [Mega Crit's GDC presentation](https://media.gdcvault.com/gdc2019/presentations/Giovannetti_Anthony_SlayTheSpire.pdf), [the founders' interview on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/), [game features and reviews on Steam](https://store.steampowered.com/app/646570/Slay_theSpire/).
@@ -100,7 +127,7 @@ The baseline produced three cards of one type in 522 of 1,024 seeded first-libra
 
 At 1× speed, a complete browser run with Spec Ops and seed 731 went from 18 cycles, 128 clicks and 111 seconds in the previous release to 16 cycles, 117 clicks and 85 seconds in this build. Changes to rewards affected the cards and battle sequences. Three separate tests replayed identical queues to isolate playback timing. The Command chain went from 5.4 to 4.5 seconds, installing a Driver from 6.2 to 5.1, and disabling a Daemon from 2.7 to 2.6. Browser automation makes decisions immediately. First-time human reading and planning time still needs measurement.
 
-The final Perimeter sample used seeds starting at 731, 32 per class and policy, for 256 runs. The quick policy won 84 of 128 and the deliberate policy won 113 of 128. Median winning lengths across class and policy combinations ranged from 14 to 20 cycles. Two winning runs exceeded 24 cycles, and the longest took 27. Class results varied. For example, Corpo won 17 of 32 quick runs and 31 of 32 deliberate runs. These are policy outcomes on the sampled seeds. The range warrants a beginner playtest before increasing damage or Trace across all classes.
+An earlier Perimeter sample used seeds starting at 731, 32 per class and policy, for 256 runs. The quick policy won 84 of 128 and the deliberate policy won 113 of 128. Median winning lengths across class and policy combinations ranged from 14 to 20 cycles. Two winning runs exceeded 24 cycles, and the longest took 27. Class results varied. For example, Corpo won 17 of 32 quick runs and 31 of 32 deliberate runs. These are policy outcomes on the sampled seeds. The range warrants a beginner playtest before increasing damage or Trace across all classes.
 
 Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json` for the balance sample. Run `node tools/run.browser.mjs` for a complete browser run using the Playwright setup above. Optional environment variables include `RUNNER`, `RUN_SEED`, `PACE` (1x, 2x, instant), `STAGE=1` to try preloading at the fourth layer, and `RESULT` for a JSON record of queue actions and observed times.
 

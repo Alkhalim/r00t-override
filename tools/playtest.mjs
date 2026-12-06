@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 // Repeatable balance checks. Requires Node 24+. Run from any directory:
 // node tools/playtest.mjs --seeds 20 --seed 731 --policy both
 import { CARDS, EXCLUSIVE, RUNNERS } from "../src/content.ts";
+import { effectsOf } from "../src/effect-art.ts";
 import { EVENTS, NODES } from "../src/missions.ts";
 import { GEAR, LOADOUTS, MILESTONES } from "../src/gear.ts";
 import { equipmentPool, emptyProfile } from "../src/progression.ts";
@@ -54,7 +55,15 @@ if (
   !Number.isInteger(initialSeed) ||
   !["both", "quick", "deliberate"].includes(policy) ||
   !(runnerOption === "all" || runnerOption in RUNNERS) ||
-  !["mixed", "draft", "signature", "patch", "none"].includes(buildPolicy) ||
+  ![
+    "mixed",
+    "draft",
+    "signature",
+    "patch",
+    "none",
+    "breach",
+    "pressure",
+  ].includes(buildPolicy) ||
   !["0", "1", "2", "all"].includes(rankOption) ||
   !["fresh", "all"].includes(poolOption) ||
   !["mixed", "closed"].includes(shopOption) ||
@@ -62,7 +71,7 @@ if (
   !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate --runner all|corpo|underground|specops|biohacker --build mixed|draft|signature|patch|none --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate --runner all|corpo|underground|specops|biohacker --build mixed|draft|signature|patch|none|breach|pressure --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -106,6 +115,35 @@ function threat(g, f) {
   if (m.kind === "spawn" || m.kind === "amp") return 2.1;
   return 1.2;
 }
+// These policies choose from the ordinary draft, removal and patch offers.
+const deckPreferences = {
+  breach: {
+    corpo: ["escrow", "pawnadvance", "castlerook"],
+    underground: ["lever", "afterimage", "overprint"],
+    specops: ["dividend", "harness", "smoke"],
+    biohacker: ["bloodkey", "sutures", "respire"],
+  },
+  pressure: {
+    corpo: ["proxyrevolver", "knightfork", "chessblade", "settlement"],
+    underground: ["backbeat", "imprint", "sideband"],
+    specops: ["rangefinder", "burst", "spotweld", "executioner"],
+    biohacker: ["caustic", "spore", "bloom", "mitosis", "biopsy"],
+  },
+};
+function deckFit(g, c) {
+  const plan = deckPreferences[buildPolicy];
+  if (!plan) return 0;
+  const effects = effectsOf(c.id, c.up);
+  return (
+    (plan[g.runner].includes(c.id) ? 4 : 0) +
+    (buildPolicy === "breach"
+      ? Number(effects.includes("locks"))
+      : Number(
+          effects.some((k) => ["damage", "corruption", "fault"].includes(k)),
+        )) *
+      2
+  );
+}
 function cardValue(g, c) {
   const def = CARDS[c.id];
   const base =
@@ -144,6 +182,7 @@ function cardValue(g, c) {
     }[c.id] ?? 4.2;
   return (
     base +
+    deckFit(g, c) +
     (def.group === RUNNERS[g.runner].name ? 0.5 : 0) +
     (c.up ? 1.1 : 0) -
     (g.deck.filter((other) => other.id === c.id).length > 1 ? 0.5 : 0)
@@ -335,12 +374,14 @@ function route(g, random, stats) {
     specops: ["warden", "coil", "fork"],
     biohacker: ["warden", "bulwark", "leech"],
   }[g.runner];
-  const route = noiseSort(
-    options,
-    (n) => n.foes.filter((x) => preferences.includes(x)).length * 0.65,
-    random,
-    3.8,
-  )[0];
+  const route = args.includes("--fixed-route")
+    ? options[Math.floor(random() * options.length)]
+    : noiseSort(
+        options,
+        (n) => n.foes.filter((x) => preferences.includes(x)).length * 0.65,
+        random,
+        3.8,
+      )[0];
   if (!selectRoute(g, route.id)) throw Error("Rejected route");
   bump(stats.routes, route.id);
 }
@@ -523,6 +564,39 @@ function percentile(values, p) {
     Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))
   ];
 }
+function recordCycle(g, stats) {
+  const totalTrace = () => g.pings * runnerLimits(g.runner).trace + g.trace;
+  let lastTrace = totalTrace(),
+    lastStrain = g.strain,
+    lastBuffer = g.buffer,
+    lastMask = g.mask;
+  execute(g, (state, e) => {
+    if (e.kind === "card") bump(stats.resolvedCards, card(g, e.uid).id);
+    if (e.kind === "enemy") {
+      const id = g.foes.find((f) => f.uid === e.uid).id;
+      const row = (stats.daemons[id] ??= {
+        actions: 0,
+        suppressed: 0,
+        trace: 0,
+        strain: 0,
+        maskSpent: 0,
+        bufferSpent: 0,
+        lethal: 0,
+      });
+      if (e.label === "Suppressed") row.suppressed++;
+      else row.actions++;
+      row.trace += Math.max(0, totalTrace() - lastTrace);
+      row.strain += Math.max(0, state.strain - lastStrain);
+      row.maskSpent += Math.max(0, lastMask - state.mask);
+      row.bufferSpent += Math.max(0, lastBuffer - state.buffer);
+      if (state.phase === "lost") row.lethal++;
+    }
+    lastTrace = totalTrace();
+    lastStrain = g.strain;
+    lastMask = g.mask;
+    lastBuffer = g.buffer;
+  });
+}
 function runBatch(runner, kind, rank) {
   const stats = {
     edits: emptyCounts(),
@@ -533,6 +607,9 @@ function runBatch(runner, kind, rank) {
     depths: emptyCounts(),
     startingGear: emptyCounts(),
     winningGear: emptyCounts(),
+    resolvedCards: emptyCounts(),
+    daemons: emptyCounts(),
+    lethalPassesAverted: 0,
     purchases: emptyCounts(),
     offeredCards: emptyCounts(),
     draftedCards: emptyCounts(),
@@ -566,8 +643,11 @@ function runBatch(runner, kind, rank) {
       else if (g.phase === "event") encounter(g, random, stats);
       else if (g.phase === "clear") takeClear(g);
       else if (g.phase === "fight") {
+        const lethalPass =
+          args.includes("--audit") && preview(g).phase === "lost";
         plan(g, kind, random, stats);
-        execute(g);
+        recordCycle(g, stats);
+        if (lethalPass && g.phase !== "lost") stats.lethalPassesAverted++;
         if (g.phase === "won" || g.phase === "clear") {
           if (g.gate === 0) gateWins.push(g.depth);
           else attackWins.push(g.depth);

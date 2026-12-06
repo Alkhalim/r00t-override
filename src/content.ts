@@ -40,7 +40,7 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     signature: "Quiet Channel",
     portrait: "corpo",
     deck: [
-      "crack",
+      "settlement",
       "proxyrevolver",
       "brace",
       "repeat",
@@ -62,11 +62,11 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     deck: [
       "crack",
       "jab",
-      "jab",
+      "sideband",
       "repeat",
       "loopdeck",
       "splice",
-      "lever",
+      "ghostbeat",
       "afterimage",
       "overprint",
       "counterfeit",
@@ -88,7 +88,7 @@ export const RUNNERS: Record<RunnerId, Runner> = {
       "mark",
       "burst",
       "slug",
-      "slug",
+      "salvage",
       "harness",
     ],
   },
@@ -726,8 +726,8 @@ define(
   1,
   "foe",
   "operator",
-  "Hit for 2. If the preceding card was an Operator, gain 2 Mask.",
-  "Hit for 3. If the preceding card was an Operator, gain 2 Mask.",
+  "Hit for 2. After an Operator, hit for 4 instead and gain 2 Mask.",
+  "Hit for 3. After an Operator, hit for 5 instead and gain 2 Mask.",
   "Underground",
 );
 define(
@@ -792,8 +792,8 @@ define(
   1,
   "self",
   "operator",
-  "After a Command targeting a Daemon, open 2 locks. After any other Command, hit the weakest Daemon for 3.",
-  "After a Command targeting a Daemon, open 3 locks. After any other Command, hit the weakest Daemon for 4.",
+  "After a Command aimed at a Daemon, hit all Daemons for 2. After any other Command, open 2 locks.",
+  "After a Command aimed at a Daemon, hit all Daemons for 3. After any other Command, open 3 locks.",
   "Underground",
 );
 define(
@@ -918,6 +918,34 @@ define(
 export const CARDS: Record<string, CardDef> = Object.fromEntries(
   catalog.map((c) => [c.id, c]),
 );
+// A library purchase can seed one complementary, unowned field card at the next library.
+export const DRAFT_PARTNERS: Partial<Record<string, string[]>> = {
+  knightfork: ["chessblade"],
+  chessblade: ["knightfork"],
+  castlerook: ["escrow", "shutter"],
+  escrow: ["castlerook"],
+  settlement: ["retainer"],
+  retainer: ["settlement", "escrow"],
+  backbeat: ["ghostbeat"],
+  ghostbeat: ["backbeat"],
+  sideband: ["ghostbeat"],
+  afterimage: ["overprint", "echo"],
+  overprint: ["afterimage", "echo"],
+  spotweld: ["splitwave", "pierce"],
+  salvage: ["splitwave", "spotweld"],
+  smoke: ["forkshot", "spotweld"],
+  rangefinder: ["forkshot"],
+  harvest: ["mitosis", "caustic"],
+  mitosis: ["caustic", "bloom"],
+  bloom: ["mitosis", "caustic"],
+  bloodkey: ["graft"],
+  sutures: ["graft", "caustic"],
+  splitwave: ["chessblade", "spotweld", "pierce"],
+  caustic: ["mitosis", "spore"],
+  echo: ["afterimage", "repeat"],
+  groundwire: ["proxy"],
+  pullfuse: ["plate", "castlerook"],
+};
 // Group is an affinity for themed offers. Only entries here require a specific runner.
 export const EXCLUSIVE: Record<string, RunnerId> = {
   proxyrevolver: "corpo",
@@ -1020,7 +1048,7 @@ export const FOES: Record<string, FoeDef> = {
     hp: 6,
     role: "Observer",
     about:
-      "Marks you. The next unblocked report consumes all Tags for extra Trace.",
+      "Adds 1 Tag. When alone or when you already have 2 Tags, it reports instead. Each Tag adds 1 to the incoming report.",
   },
   uplink: {
     name: "Uplink",
@@ -1061,7 +1089,7 @@ export const FOES: Record<string, FoeDef> = {
     hp: 9,
     role: "Auditor",
     about:
-      "Alternates reporting your position and restoring damaged gate locks.",
+      "Alternates a report with gate repair. Restores 3 locks at half the gate or below, otherwise 1.",
   },
   leech: {
     name: "Leech",

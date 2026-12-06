@@ -5,7 +5,13 @@ import { daemonPlan } from "../src/daemon-intent.ts";
 import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
 import assert from "node:assert/strict";
-import { CARDS, EXCLUSIVE, FOES, RUNNERS } from "../src/content.ts";
+import {
+  CARDS,
+  DRAFT_PARTNERS,
+  EXCLUSIVE,
+  FOES,
+  RUNNERS,
+} from "../src/content.ts";
 import { NODES, EVENTS } from "../src/missions.ts";
 import { LOADOUTS, MILESTONES, GEAR } from "../src/gear.ts";
 import {
@@ -29,6 +35,7 @@ import {
   eventReason,
   applyEvent,
   applyEdit,
+  draftPartners,
   overloadCost,
   usedSlots,
   takeClear,
@@ -780,4 +787,135 @@ test("execution breakdown uses the live resolver, describes dead targets and unu
   assert.equal(x.steps[0].note, "Needs a preceding Command");
   assert.equal(x.steps[2].reached, false);
   assert.equal(x.steps[2].note, "Layer cleared before this slot");
+});
+
+test("Ghost Beat follows the preceding target and Sideband pays for its position", () => {
+  for (const up of [false, true]) {
+    const g = battle(["crack", "ghostbeat", "sideband"], "underground");
+    const a = g.foes[0];
+    a.hp = a.max = 20;
+    g.foes = [a, { ...a, uid: a.uid + 37 }];
+    const b = g.foes[1];
+    g.deck[1].up = g.deck[2].up = up;
+    queue(g, 0, a.uid);
+    queue(g, 1);
+    queue(g, 2, b.uid);
+    const beats = [];
+    execute(g, (state, e) => {
+      if (e.kind === "card") beats.push([a.hp, b.hp, state.mask]);
+    });
+    const splash = up ? 3 : 2;
+    assert.deepEqual(beats, [
+      [19, 20, 0],
+      [19 - splash, 20 - splash, 0],
+      [19 - splash, 20 - splash - (up ? 5 : 4), 2],
+    ]);
+
+    const other = battle(["crack", "ghostbeat", "sideband"], "underground");
+    other.deck[1].up = up;
+    const gate = other.gate;
+    queue(other, 2, other.foes[0].uid);
+    queue(other, 0, "gate");
+    queue(other, 1);
+    const snapshots = [];
+    execute(other, (state, e) => {
+      if (e.kind === "card")
+        snapshots.push([state.gate, state.mask, state.foes[0].hp]);
+    });
+    assert.equal(snapshots[0][1], 0);
+    assert.equal(snapshots[0][2], other.foes[0].max - 2);
+    assert.equal(snapshots[2][0], Math.max(0, gate - 1 - splash));
+  }
+});
+
+test("Spotter can finish a trace and forecast counts Tag, suppression, dampening and Black Site once", () => {
+  const g = battle([]);
+  const a = g.foes[0];
+  Object.assign(a, { id: "spotter", born: 0 });
+  g.foes = [a];
+  g.tags = 2;
+  g.mask = 1;
+  assert.equal(intent(g, a).kind, "trace");
+  assert.match(queueForecast(g).daemons[a.uid].channels[0].text, /\+3/);
+  execute(g);
+  assert.equal(g.trace, 2);
+  assert.equal(g.tags, 0);
+
+  const h = battle([]);
+  const spotter = h.foes[0];
+  Object.assign(spotter, { id: "spotter", born: 0 });
+  const muted = { ...spotter, id: "uplink", uid: spotter.uid + 1, mute: 3 };
+  const reporter = { ...muted, uid: muted.uid + 1, mute: 0 };
+  h.foes = [spotter, muted, reporter];
+  h.rank = 2;
+  const forecast = queueForecast(h);
+  const moves = [];
+  execute(h, (_, e) => {
+    if (e.kind === "enemy") moves.push([e.move.kind, e.move.n]);
+  });
+  assert.deepEqual(moves, [
+    ["tag", 1],
+    ["trace", 0],
+    ["trace", 3],
+  ]);
+  assert.equal(h.trace, 3);
+  assert.deepEqual(h, forecast.final);
+  h.foes = [spotter];
+  spotter.skip = true;
+  h.tags = 2;
+  const old = h.trace;
+  execute(h);
+  assert.equal(h.trace, old);
+  assert.equal(h.tags, 2);
+});
+
+test("Ledger accelerates its repair at half locks, including a card played this cycle", () => {
+  const g = battle(["crack"]);
+  const f = g.foes[0];
+  f.id = "ledger";
+  f.born = 0;
+  g.foes = [f];
+  g.cycle = 2;
+  g.gateMax = 8;
+  g.gate = 5;
+  assert.deepEqual(intent(g, f), { kind: "repair", n: 1 });
+  g.nodeFlags.push("gateJam");
+  queue(g, 0, "gate");
+  const forecast = queueForecast(g);
+  assert.match(forecast.daemons[f.uid].channels[0].text, /3/);
+  execute(g);
+  assert.equal(g.gate, 7);
+  assert.deepEqual(g, forecast.final);
+});
+
+test("draft partners survive a patch bench and reload and leave two other offers open", () => {
+  for (const [id, partners] of Object.entries(DRAFT_PARTNERS)) {
+    assert.equal(CARDS[id].tier, "field");
+    for (const partner of partners) assert.equal(CARDS[partner].tier, "field");
+  }
+  for (const op of ["install", "replace"]) {
+    let g = createGame("corpo", 47);
+    g.depth = 1;
+    selectRoute(g, routeOptions(g)[0].id);
+    g.offers = ["knightfork"];
+    assert.deepEqual(
+      draftPartners(g, "knightfork").map((c) => c.id),
+      ["chessblade"],
+    );
+    assert.ok(applyEdit(g, op, g.deck[0].uid, "knightfork"));
+    g.phase = "route";
+    g.depth = 2;
+    selectRoute(g, routeOptions(g)[0].id);
+    applyEdit(g, "pass");
+    g = JSON.parse(JSON.stringify(g));
+    g.phase = "route";
+    g.depth = 3;
+    selectRoute(g, routeOptions(g)[0].id);
+    assert.equal(g.offers.filter((id) => id === "chessblade").length, 1);
+    assert.equal(g.offers.filter((id) => !EXCLUSIVE[id]).length, 2);
+    assert.ok(new Set(g.offers.map((id) => CARDS[id].kind)).size >= 2);
+    applyEdit(g, "preload", g.deck[0].uid);
+    assert.equal(g.lastDraft, undefined);
+    assert.ok(!draftPartners(g, "splitwave").some((c) => c.id === "spotweld"));
+  }
 });
