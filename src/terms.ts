@@ -1,5 +1,6 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
 const definitions = {
+  Roll: "A value sampled before you plan. A card keeps its roll for this cycle, including on Replay.",
   Hit: "A direct attack against Daemon Integrity. Buffer and Plating can absorb damage.",
   Heal: "Remove Strain from your runner, down to zero.",
   Replay: "Run the preceding Command again on its original target.",
@@ -70,6 +71,7 @@ const aliases: Record<string, Term> = {};
 for (const name of Object.keys(definitions) as Term[])
   aliases[name.toLowerCase()] = name;
 Object.assign(aliases, {
+  rolls: "Roll",
   jammed: "Jam",
   cancel: "Jam",
   cancels: "Jam",

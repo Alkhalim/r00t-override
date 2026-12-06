@@ -12,9 +12,9 @@ Routine libraries offer one class signature and two shared cards across at least
 
 The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies a double-height strip with one execution number, a thicker cable and larger plugs. Overload can connect four one-slot programs simultaneously.
 
-To move a program, drag its strip up or down, or drag the numbered header in your hand onto another queued card or strip. Use any arrow key on a focused grip to move a program one place. Escape cancels a drag. Targets stay with their programs, and the forecast recalculates after you drop. A pulse follows each cable as its program executes. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the sound switch in the toolbar.
+To move a program, drag its strip up or down, or drag the numbered header in your hand onto another queued card or strip. Use any arrow key on a focused grip to move a program one place. Escape cancels a drag. Targets stay with their programs, and the forecast recalculates after you drop. A pulse follows each cable as its program executes. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the speaker in the toolbar to mute or unmute.
 
-See **Help** for timing, statuses, and controls. **Unlocks** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
+Each layer clear shows the outcome and contract pay. Continue when you’re ready for the named service, or pick an archive patch when offered. Open **Help** in the footer for timing, statuses, and controls. **Unlocks** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
 
 ## Runner choices
 
@@ -23,7 +23,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
 | Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its drum, or use Knight Fork’s Fault to prime the piercing shot immediately. |
-| Underground | 15 | 9 | 3 modules of choice | Ghost Beat follows the preceding Command’s target. Follow a Daemon hit to damage the whole group, or follow a gate Command to open more locks. |
+| Underground | 15 | 9 | 3 modules of choice | Sideband, Counterfeit and Unseal show a roll each cycle. Replay a high Sideband or Unseal. Link Sideband after an Operator for extra damage and Mask. |
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
@@ -55,7 +55,7 @@ npm run preview
 
 The build refreshes the playable `game.js` in the project root and produces a deployable `dist/`. The server and Node.js are development tools. Players only need a browser.
 
-The optional browser regression tests are `node tools/patch-bay.browser.mjs` and `node tools/mesh.browser.mjs`. They use Playwright and Chromium to test the compiled game in an isolated profile. Set `PLAYWRIGHT_MODULE` to the path of an existing Playwright module and `BROWSER_PATH` to a Chromium-based browser if needed. The patch panel test checks both cable endpoints against their sockets at eight widths, reorders duplicate and mixed programs, tests touch and keyboard control, and compares the animated four-card result with the forecast. The Mesh test checks layer backgrounds, saved interrupts, reduced motion and playback of all sound variants.
+The optional browser regression tests are `node tools/patch-bay.browser.mjs`, `node tools/mesh.browser.mjs` and `node tools/screen-flow.browser.mjs`. They use Playwright and Chromium to test the compiled game in an isolated profile. Set `PLAYWRIGHT_MODULE` to the path of an existing Playwright module and `BROWSER_PATH` to a Chromium-based browser if needed. The patch panel test checks both cable endpoints against their sockets at eight widths, reorders duplicate and mixed programs, tests touch and keyboard control, and compares the animated four-card result with the forecast. The Mesh test checks layer backgrounds, saved interrupts, reduced motion and playback of all sound variants.
 
 ## Tune the game
 

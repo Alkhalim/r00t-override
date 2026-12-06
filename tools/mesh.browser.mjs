@@ -151,8 +151,13 @@ try {
   }
   assert.equal(tested.size, 17);
   await p.reload();
+  const sound = p.getByRole("button", { name: "Sound effects" });
+  assert.equal(await sound.innerText(), "");
+  assert.equal(await sound.locator(".sound-waves").count(), 1);
+  assert.equal(await p.locator("header [data-a=help]").count(), 0);
   await hit(p, "audio");
   await p.reload();
+  assert.equal(await sound.locator(".mute-slash").count(), 1);
   assert.equal(
     await p.locator("[data-a=audio]").getAttribute("aria-pressed"),
     "false",

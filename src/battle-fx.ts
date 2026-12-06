@@ -12,24 +12,11 @@ import { CARDS, FOES } from "./content.ts";
 import { card, execute, runnerLimits } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue } from "./audio.ts";
+import { pace, motionScale, outcome } from "./screen-flow.ts";
 
 import { snapshot, names, foeStats, resources } from "./queue-forecast.ts";
 import type { BoardState } from "./queue-forecast.ts";
 type Frame = { e: CombatBeat; state: BoardState; target?: string | number };
-let pace = 0;
-try {
-  pace = Math.max(
-    0,
-    Math.min(2, Number(localStorage.getItem("r00t.pace")) || 0),
-  );
-} catch {}
-export const paceLabel = () => ["1×", "2×", "Instant"][pace];
-export function changePace() {
-  pace = (pace + 1) % 3;
-  try {
-    localStorage.setItem("r00t.pace", String(pace));
-  } catch {}
-}
 let skip = false;
 export function skipAnimation() {
   skip = true;
@@ -98,7 +85,7 @@ export async function playBattle(
   skip = false;
   cue("execute");
   if (window.scrollY > 50) app.scrollIntoView({ block: "start" });
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animate = motionScale() > 0;
   const get = (s: string) => app.querySelector<HTMLElement>(s);
   const foeEl = (uid: number) => get('[data-foe="' + uid + '"]');
   const resEl = (id: string) => get('[data-res="' + id + '"]');
@@ -111,7 +98,7 @@ export async function playBattle(
   document.body.append(layer);
   try {
     for (const frame of frames) {
-      if (skip || pace === 2 || reduced || document.hidden) break;
+      if (skip || !animate || document.hidden) break;
       const { e, state, target } = frame;
       const current = e.kind === "card" ? card(g, e.uid!) : undefined;
       const runtime = e.kind === "runtime";
@@ -551,7 +538,34 @@ export async function playBattle(
   } finally {
     layer.remove();
   }
-  if (resolved.phase === "clear" || resolved.phase === "won") cue("clear");
-  else if (resolved.phase === "lost") cue("loss");
   return resolved;
+}
+
+export async function holdOutcome(app: HTMLElement, g: Game) {
+  const lost = g.phase === "lost";
+  cue(lost ? "loss" : "clear");
+  const board = app.querySelector<HTMLElement>(".opponents");
+  if (!board || skip || !motionScale()) return;
+  const signal = outcome(g);
+  board.dataset.verdict = signal.kind;
+  app.style.setProperty("--verdict-color", signal.color);
+  if (!lost) {
+    const count = board.querySelector(".gate-count");
+    const rule = board.querySelector(".gate-rule");
+    if (count) count.textContent = signal.kind === "gate" ? "Open" : "Released";
+    if (rule) rule.textContent = "Access granted";
+  }
+  const stamp = document.createElement("div");
+  stamp.className = "board-verdict";
+  const title = document.createElement("strong");
+  title.textContent = signal.label;
+  const detail = document.createElement("span");
+  detail.textContent = lost
+    ? "Connection lost"
+    : g.phase === "won"
+      ? "Root access granted"
+      : "Layer clear";
+  stamp.append(detail, title);
+  board.append(stamp);
+  await wait(g.phase === "clear" ? 1450 : 1950);
 }

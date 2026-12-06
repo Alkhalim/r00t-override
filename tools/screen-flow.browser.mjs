@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import {
+  createGame,
+  enqueue,
+  preview,
+  runnerLimits,
+  selectRoute,
+  validTargets,
+} from "../src/engine.ts";
+import { EVENTS } from "../src/missions.ts";
+
+const { chromium } = createRequire(import.meta.url)(
+  process.env.PLAYWRIGHT_MODULE || "playwright",
+);
+const browser = await chromium.launch({
+  executablePath: process.env.BROWSER_PATH || undefined,
+  headless: true,
+});
+const save = "drossfront.root.run.2";
+const url = new URL("../index.html", import.meta.url).href;
+const errors = [];
+const screen = (p, phase) =>
+  p.locator(`#app[data-screen="${phase}"]`).waitFor();
+const click = (p, a) => p.locator(`[data-a="${a}"]`).first().click();
+const state = (p) =>
+  p.evaluate((k) => JSON.parse(localStorage.getItem(k)), save);
+
+function encounter(ending, archive = false) {
+  const g = createGame("underground", 731);
+  selectRoute(g, "bell-buoy");
+  g.archive = archive;
+  const id = {
+    gate: "lever",
+    offline: "jab",
+    strain: "bloodkey",
+    trace: "graft",
+  }[ending];
+  const c = { uid: g.nextId++, id, up: false };
+  g.deck.push(c);
+  g.hand = [c.uid];
+  if (ending === "gate") g.gate = 1;
+  if (ending === "offline") g.foes[0].hp = 1;
+  if (ending === "strain") g.strain = runnerLimits(g.runner).strain - 1;
+  if (ending === "trace") {
+    g.pings = 2;
+    g.trace = runnerLimits(g.runner).trace - 1;
+  }
+  assert.ok(enqueue(g, c.uid, validTargets(g, c)[0]));
+  return g;
+}
+async function load(
+  g,
+  {
+    reducedMotion = "no-preference",
+    pace = 0,
+    mobile = false,
+    fallback = false,
+  } = {},
+) {
+  const p = await browser.newPage({
+    reducedMotion,
+    viewport: mobile
+      ? { width: 390, height: 844 }
+      : { width: 1180, height: 800 },
+  });
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.addInitScript(
+    ({ g, pace, save, fallback }) => {
+      if (!sessionStorage.getItem("seeded")) {
+        localStorage.setItem(save, JSON.stringify(g));
+        localStorage.setItem("r00t.pace", String(pace));
+        sessionStorage.setItem("seeded", "1");
+      }
+      if (fallback)
+        Object.defineProperty(document, "startViewTransition", {
+          value: undefined,
+        });
+      window.stampSeen = false;
+      new MutationObserver(() => {
+        if (document.querySelector(".board-verdict")) window.stampSeen = true;
+      }).observe(document, { childList: true, subtree: true });
+    },
+    { g, pace, save, fallback },
+  );
+  await p.goto(url);
+  await click(p, "resume");
+  await screen(p, "fight");
+  return p;
+}
+async function capture(p, name) {
+  if (process.env.SCREENSHOTS)
+    await p.screenshot({ path: join(process.env.SCREENSHOTS, name + ".png") });
+}
+try {
+  const gate = encounter("gate"),
+    expected = preview(gate);
+  const p = await load(gate);
+  await click(p, "execute");
+  const stamp = p.locator('[data-verdict="gate"] .board-verdict');
+  await stamp.waitFor();
+  const began = Date.now();
+  assert.equal(await stamp.locator("strong").innerText(), "Exit gate opened");
+  assert.equal((await state(p)).cash, expected.cash);
+  await capture(p, "gate");
+  await screen(p, "clear");
+  assert.ok(
+    Date.now() - began > 1150,
+    "normal speed leaves a readable board beat",
+  );
+  await p.waitForTimeout(1700);
+  assert.equal((await state(p)).phase, "clear");
+  assert.match(
+    await p.locator(".payout").innerText(),
+    new RegExp("₠ " + expected.lastPay),
+  );
+  await capture(p, "clear");
+  await p.reload();
+  await click(p, "resume");
+  await screen(p, "clear");
+  const next = EVENTS.find((e) => e.id === gate.events[0]);
+  assert.ok(
+    (await p.locator('[data-a="clear"]').innerText()).includes(next.name),
+  );
+  await click(p, "clear");
+  await screen(p, "event");
+  assert.equal(
+    (await state(p)).cash,
+    expected.cash,
+    "reloading or continuing cannot pay twice",
+  );
+  assert.equal((await state(p)).eventId, next.id);
+  await p.close();
+
+  const archive = await load(encounter("offline", true), {
+    mobile: true,
+    fallback: true,
+  });
+  await click(archive, "execute");
+  await archive.locator('[data-verdict="offline"] .board-verdict').waitFor();
+  await archive.keyboard.press("Escape");
+  await screen(archive, "clear");
+  assert.equal(await archive.locator("[data-a=archivepatch]").count(), 3);
+  assert.equal(
+    await archive.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
+  await capture(archive, "archive-mobile");
+  const uid = Number(
+    await archive
+      .locator("[data-a=archivepatch]")
+      .first()
+      .getAttribute("data-v"),
+  );
+  await click(archive, "archivepatch");
+  await screen(archive, "event");
+  assert.ok((await state(archive)).deck.find((c) => c.uid === uid).up);
+  await archive.close();
+
+  for (const [ending, options] of [
+    ["trace", { reducedMotion: "reduce" }],
+    ["strain", { pace: 2 }],
+  ]) {
+    const loss = await load(encounter(ending), options);
+    await click(loss, "execute");
+    await screen(loss, "lost");
+    assert.equal(
+      await loss.getByRole("dialog").count(),
+      0,
+      "Execute commits a lethal queue in one click",
+    );
+    assert.equal(
+      await loss.evaluate(() => window.stampSeen),
+      false,
+      "fast playback goes directly to the result",
+    );
+    const title = await loss.locator("h1").innerText();
+    assert.equal(
+      title,
+      ending === "trace" ? "Position triangulated" : "Neural link severed",
+    );
+    await loss.reload();
+    await click(loss, "resume");
+    await screen(loss, "lost");
+    assert.equal(await loss.locator("h1").innerText(), title);
+    await loss.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "Verified normal victory dwell, persistent payout, named interrupt, mobile archive, Escape, reduced motion, Instant and both run-loss results.",
+  );
+} finally {
+  await browser.close();
+}

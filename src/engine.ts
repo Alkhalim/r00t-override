@@ -1,6 +1,7 @@
 import type { Effect } from "./effect-art.ts";
 import {
   CARDS,
+  CARD_ROLLS,
   RUNNERS,
   FOES,
   EXCLUSIVE,
@@ -122,6 +123,25 @@ export interface Game {
 export function random(g: Game) {
   g.rng = (Math.imul(g.rng, 1664525) + 1013904223) >>> 0;
   return g.rng / 4294967296;
+}
+// A sample is fixed for the turn. Forecasting, queue edits and replays must
+// never consume the run RNG or change the value announced on the board.
+function cycleSample(g: Game, source: number, turn: number, faces: number) {
+  let value =
+    g.seed ^
+    Math.imul(g.depth + 1, 0x9e3779b1) ^
+    Math.imul(turn, 0x85ebca6b) ^
+    Math.imul(source, 0xc2b2ae35);
+  value = Math.imul(value ^ (value >>> 16), 0x85ebca6b);
+  value = Math.imul(value ^ (value >>> 13), 0xc2b2ae35);
+  return ((value ^ (value >>> 16)) >>> 0) % faces;
+}
+export function cardRoll(g: Game, c: Card) {
+  const range = CARD_ROLLS[c.id];
+  if (!range) return undefined;
+  return (
+    (c.up ? range.patchedMin : range.min) + cycleSample(g, c.uid, g.cycle, 3)
+  );
 }
 export function shuffled<T>(g: Game, list: T[]): T[] {
   const a = list.slice();
@@ -765,8 +785,13 @@ function baseIntent(g: Game, f: Foe): Move {
       };
     case "uplink":
       return { kind: "trace", n: 2 };
-    case "bulwark":
-      return odd ? { kind: "protect", n: 3 } : { kind: "hit", n: 3 };
+    case "bulwark": {
+      const slot = g.foes.findIndex((a) => a.uid === f.uid);
+      const shieldFirst = cycleSample(g, -1 - slot, Math.ceil(t / 2), 2) === 0;
+      return odd === shieldFirst
+        ? { kind: "protect", n: 3 }
+        : { kind: "hit", n: 3 };
+    }
     case "coil":
       return odd
         ? { kind: "amp", n: 1 }
@@ -781,8 +806,10 @@ function baseIntent(g: Game, f: Foe): Move {
       return odd
         ? { kind: "trace", n: 2 }
         : { kind: "repair", n: g.gate * 2 <= g.gateMax ? 3 : 1 };
-    case "leech":
-      return { kind: "leech", n: 2 };
+    case "leech": {
+      const slot = g.foes.findIndex((a) => a.uid === f.uid);
+      return { kind: "leech", n: 1 + cycleSample(g, -1 - slot, t, 3) };
+    }
     case "warden":
       return odd ? { kind: "hit", n: 2 } : { kind: "trace", n: 2 };
     case "mirror":
@@ -1082,7 +1109,7 @@ function cmd(
       break;
     case "sideband": {
       const linked = previous && CARDS[previous.id].kind === "Operator";
-      hit(g, f, (linked ? 4 : 2) + u);
+      hit(g, f, cardRoll(g, c)! + (linked ? 2 : 0));
       if (linked) g.mask += 2;
       break;
     }
@@ -1126,7 +1153,7 @@ function cmd(
       break;
     case "counterfeit":
       g.mask += 1 + 2 * u;
-      if (nodeOnce(g, "counterfeit")) pay(g, 3);
+      if (nodeOnce(g, "counterfeit")) pay(g, cardRoll(g, c)!);
       break;
     case "slug":
       hit(g, f, 2 + u + (f && f.plate > 0 ? 2 : 0));
@@ -1165,7 +1192,7 @@ function cmd(
       g.mask += 2 + 2 * u;
       break;
     case "lever":
-      open(g, 3 + u);
+      open(g, cardRoll(g, c)!);
       break;
     case "audit":
       if (target === "gate") open(g, 1);
@@ -1198,7 +1225,7 @@ function cmd(
       break;
     }
     case "wash":
-      g.trace = Math.max(0, g.trace - 3 - 2 * u);
+      g.trace = Math.max(0, g.trace - cardRoll(g, c)!);
       break;
     case "cutout":
       if (f) f.mute += 2 + u;

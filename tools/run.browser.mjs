@@ -182,9 +182,9 @@ try {
       { timeout: 35000 },
     );
     const n = await state(p);
-    // The UI can immediately settle a clear and advance to its service interrupt.
+    // The player owns the handoff from the result to the next service.
     if (expected.phase === "clear" || expected.phase === "won") {
-      assert.notEqual(n.phase, "fight");
+      assert.equal(n.phase, expected.phase);
       result.exits[expected.gate === 0 ? "gate" : "daemons"]++;
     }
     assert.equal(n.strain, expected.strain);

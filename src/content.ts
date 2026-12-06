@@ -55,7 +55,7 @@ export const RUNNERS: Record<RunnerId, Runner> = {
   underground: {
     limits: { strain: 15, trace: 9 },
     name: "Underground",
-    role: "Signal pirate",
+    role: "Signal pirate · Replay high rolls",
     color: "#f5a45f",
     signature: "Loop Deck",
     portrait: "underground",
@@ -114,6 +114,15 @@ export const RUNNERS: Record<RunnerId, Runner> = {
   },
 };
 const catalog: CardDef[] = [];
+// Each program samples one of three consecutive values per copy and cycle.
+export const CARD_ROLLS: Partial<
+  Record<string, { min: number; patchedMin: number; unit: string }>
+> = {
+  sideband: { min: 1, patchedMin: 2, unit: "damage" },
+  counterfeit: { min: 2, patchedMin: 2, unit: "₠" },
+  lever: { min: 2, patchedMin: 3, unit: "locks" },
+  wash: { min: 2, patchedMin: 4, unit: "Trace" },
+};
 function define(
   id: string,
   name: string,
@@ -219,8 +228,8 @@ define(
   2,
   "gate",
   "breach",
-  "Open 3 locks.",
-  "Open 4 locks.",
+  "Open 2–4 locks.",
+  "Open 3–5 locks.",
   "Underground",
 );
 define(
@@ -296,8 +305,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 1 Mask. First use per layer earns 3 e-cash.",
-  "Gain 3 Mask. First use per layer earns 3 e-cash.",
+  "Gain 1 Mask. First use per layer earns 2–4 e-cash.",
+  "Gain 3 Mask. First use per layer earns 2–4 e-cash.",
   "Underground",
 );
 define(
@@ -495,8 +504,8 @@ define(
   2,
   "self",
   "cloak",
-  "Remove 3 partial Trace.",
-  "Remove 5 partial Trace.",
+  "Remove 2–4 partial Trace.",
+  "Remove 4–6 partial Trace.",
   "Corpo",
 );
 define(
@@ -726,8 +735,8 @@ define(
   1,
   "foe",
   "operator",
-  "Hit for 2. After an Operator, hit for 4 instead and gain 2 Mask.",
-  "Hit for 3. After an Operator, hit for 5 instead and gain 2 Mask.",
+  "Hit for 1–3. After an Operator, add 2 damage and gain 2 Mask.",
+  "Hit for 2–4. After an Operator, add 2 damage and gain 2 Mask.",
   "Underground",
 );
 define(
@@ -1063,7 +1072,7 @@ export const FOES: Record<string, FoeDef> = {
     hp: 13,
     role: "Shield",
     about:
-      "Starts with Plating. Alternates a feedback pulse and shielding an ally.",
+      "Starts with Plating. Each pair of cycles contains one feedback pulse and one shield. Their order is rolled at the start of the pair.",
   },
   coil: {
     name: "Feedback Coil",
@@ -1097,7 +1106,8 @@ export const FOES: Record<string, FoeDef> = {
     name: "Leech",
     hp: 9,
     role: "Parasite",
-    about: "Deals neural feedback and repairs itself when damage gets through.",
+    about:
+      "Rolls 1–3 feedback each cycle. Its intent shows the roll. Repairs itself for damage that gets through.",
   },
   warden: {
     name: "Warden",

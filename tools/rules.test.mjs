@@ -23,6 +23,7 @@ import {
 } from "../src/progression.ts";
 import {
   createGame,
+  cardRoll,
   restoreLibrary,
   prepareRig,
   equipRig,
@@ -188,6 +189,98 @@ function battle(ids, runner = "corpo", nodeId = "bell-buoy") {
 function queue(g, index, target = "self") {
   assert.ok(enqueue(g, 100 + index, target));
 }
+
+test("card rolls cover all faces, survive reload and pay their displayed amount", () => {
+  for (const [id, min, patch] of [
+    ["sideband", 1, 2],
+    ["lever", 2, 3],
+    ["counterfeit", 2, 2],
+    ["wash", 2, 4],
+  ]) {
+    for (const up of [false, true]) {
+      const faces = new Set();
+      for (let seed = 0; seed < 24; seed++) {
+        const g = battle([id, "repeat"], "underground");
+        g.seed = seed;
+        g.deck[0].up = up;
+        g.gate = g.gateMax = 18;
+        g.trace = 8;
+        g.foes[0].hp = g.foes[0].max = 20;
+        const rolled = cardRoll(g, g.deck[0]);
+        faces.add(rolled);
+        queue(
+          g,
+          0,
+          id === "sideband" ? g.foes[0].uid : id === "lever" ? "gate" : "self",
+        );
+        queue(g, 1);
+        const saved = structuredClone(g);
+        const prediction = queueForecast(g);
+        assert.deepEqual(g, saved);
+        assert.equal(cardRoll(saved, saved.deck[0]), rolled);
+        const measure = (s) =>
+          ({
+            sideband: 20 - s.foes[0].hp,
+            lever: 18 - s.gate,
+            counterfeit: s.cash,
+            wash: 8 - s.trace,
+          })[id];
+        const values = [];
+        execute(g, (s, e) => {
+          if (e.kind === "card") values.push(measure(s));
+        });
+        const repeated =
+          id === "counterfeit"
+            ? rolled
+            : id === "wash"
+              ? Math.min(8, rolled * 2)
+              : rolled * 2;
+        assert.deepEqual(values, [rolled, repeated]);
+        assert.deepEqual(g, prediction.final);
+      }
+      const low = up ? patch : min;
+      assert.deepEqual([...faces].sort(), [low, low + 1, low + 2]);
+    }
+  }
+});
+
+test("Bulwark telegraphs both actions per pair and Leech executes its advertised roll", () => {
+  const firstMoves = new Set(),
+    siphons = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    const g = battle(["mask"]);
+    g.seed = seed;
+    const f = g.foes[0];
+    f.id = "bulwark";
+    for (const cycle of [1, 3]) {
+      g.cycle = cycle;
+      const first = intent(g, f).kind;
+      firstMoves.add(first);
+      g.cycle++;
+      assert.deepEqual(
+        new Set([first, intent(g, f).kind]),
+        new Set(["hit", "protect"]),
+      );
+    }
+    f.id = "leech";
+    const n = intent(g, f).n;
+    siphons.add(n);
+    const copy = structuredClone(g);
+    copy.nextId++;
+    copy.foes[0].uid++;
+    assert.equal(
+      intent(copy, copy.foes[0]).n,
+      n,
+      "a draft purchase cannot invalidate the route scan",
+    );
+    const before = g.strain;
+    execute(g, (s, e) => {
+      if (e.kind === "enemy") assert.equal(s.strain - before, n);
+    });
+  }
+  assert.equal(firstMoves.size, 2);
+  assert.deepEqual([...siphons].sort(), [1, 2, 3]);
+});
 test("Corpo shots count actual executions across copies and replays and reset on entry", () => {
   const g = battle(["proxyrevolver", "repeat", "proxyrevolver"]);
   delete g.revolverShots; // A run saved before the cartridge was introduced.
@@ -568,6 +661,8 @@ test("Mirror protects itself and Bulwark can shield a later-acting ally through 
   g.phase = "route";
   selectRoute(g, "pump-gallery");
   applyEdit(g, "pass");
+  if (intent(g, g.foes[0]).kind === "hit") execute(g);
+  assert.equal(intent(g, g.foes[0]).kind, "protect");
   execute(g);
   assert.equal(g.foes[1].buffer, 3);
   const h = battle(["mask"]);
@@ -900,6 +995,7 @@ test("Ghost Beat follows the preceding target and Sideband pays for its position
     g.foes = [a, { ...a, uid: a.uid + 37 }];
     const b = g.foes[1];
     g.deck[1].up = g.deck[2].up = up;
+    const linkedDamage = cardRoll(g, g.deck[2]) + 2;
     queue(g, 0, a.uid);
     queue(g, 1);
     queue(g, 2, b.uid);
@@ -911,11 +1007,12 @@ test("Ghost Beat follows the preceding target and Sideband pays for its position
     assert.deepEqual(beats, [
       [19, 20, 0],
       [19 - splash, 20 - splash, 0],
-      [19 - splash, 20 - splash - (up ? 5 : 4), 2],
+      [19 - splash, 20 - splash - linkedDamage, 2],
     ]);
 
     const other = battle(["crack", "ghostbeat", "sideband"], "underground");
     other.deck[1].up = up;
+    const unlinkedDamage = cardRoll(other, other.deck[2]);
     const gate = other.gate;
     queue(other, 2, other.foes[0].uid);
     queue(other, 0, "gate");
@@ -926,7 +1023,7 @@ test("Ghost Beat follows the preceding target and Sideband pays for its position
         snapshots.push([state.gate, state.mask, state.foes[0].hp]);
     });
     assert.equal(snapshots[0][1], 0);
-    assert.equal(snapshots[0][2], other.foes[0].max - 2);
+    assert.equal(snapshots[0][2], other.foes[0].max - unlinkedDamage);
     assert.equal(snapshots[2][0], Math.max(0, gate - 1 - splash));
   }
 });

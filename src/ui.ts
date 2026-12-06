@@ -19,13 +19,22 @@ import {
   soundOn,
   toggleSound,
 } from "./audio.ts";
+import { playBattle, holdOutcome, skipAnimation } from "./battle-fx.ts";
 import {
-  playBattle,
   paceLabel,
   changePace,
-  skipAnimation,
-} from "./battle-fx.ts";
-import { CARDS, RUNNERS, FOES, EXCLUSIVE, runtimeOf } from "./content.ts";
+  motionScale,
+  outcome,
+  switchScreen,
+} from "./screen-flow.ts";
+import {
+  CARDS,
+  CARD_ROLLS,
+  RUNNERS,
+  FOES,
+  EXCLUSIVE,
+  runtimeOf,
+} from "./content.ts";
 import type { RunnerId, CardDef } from "./content.ts";
 import {
   LAYERS,
@@ -53,13 +62,13 @@ import {
   reinforced,
   node,
   card,
+  cardRoll,
   alive,
   validTargets,
   usedSlots,
   slotCapacity,
   overloadCost,
   enqueue,
-  preview,
   takeClear,
   applyEvent,
   rareOffer,
@@ -113,6 +122,7 @@ let runner: RunnerId = g?.runner || "corpo",
   unlockFlash = "",
   storageOK = true;
 let focusReturn: HTMLElement | null = null;
+let connectionNote = "";
 let keyboardMode = false,
   lastTick = performance.now();
 function clockActive() {
@@ -236,11 +246,17 @@ function header() {
       btn("rigview", "Rig", "navbtn") +
       btn("log", "Log", "navbtn")
     : btn("registry", "Unlocks", "navbtn");
-  return `<header class="topbar"><div class="topinner">${identity}<nav aria-label="Game tools">${actions}${btn("help", "Help", "navbtn")}<button type="button" class="navbtn audio-control" data-a="audio" aria-label="Sound effects" aria-pressed="${soundOn()}">${soundOn() ? "Sound on" : "Sound off"}</button></nav></div></header>`;
+  const enabled = soundOn();
+  const speaker = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 9h4l6-5v16l-6-5H3z"/>${
+    enabled
+      ? '<path class="sound-waves" d="M16 8a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14"/>'
+      : '<path class="mute-cut" d="m3 3 18 18"/><path class="mute-slash" d="m3 3 18 18"/>'
+  }</svg>`;
+  return `<header class="topbar"><div class="topinner">${identity}<nav aria-label="Game tools">${actions}<button type="button" class="navbtn audio-control" data-a="audio" aria-label="Sound effects" aria-pressed="${enabled}" title="${enabled ? "Mute sound" : "Unmute sound"}">${speaker}</button></nav></div></header>`;
 }
 function intro() {
   const r = RUNNERS[runner],
-    resume = !!g && g.phase !== "lost" && g.phase !== "won";
+    finished = g?.phase === "lost" || g?.phase === "won";
   const portraits = (Object.keys(RUNNERS) as RunnerId[])
     .map((id) => {
       const x = RUNNERS[id];
@@ -260,7 +276,7 @@ function intro() {
     ),
   ).join("");
   return `<div class="wrap lobby">
- ${resume ? `<div class="resume"><div><b>Run in progress</b><span>${RUNNERS[g!.runner].name} · Layer ${g!.depth + 1}/6 · ${DIFFICULTIES[g!.rank].name}</span></div>${btn("resume", "Resume run", "primary")}</div>` : ""}
+ ${g ? `<div class="resume"><div><b>${finished ? (g.phase === "won" ? "Registry restored" : "Connection lost") : "Run in progress"}</b><span>${RUNNERS[g.runner].name} · Layer ${g.depth + 1}/6 · ${DIFFICULTIES[g.rank].name}</span></div>${btn("resume", finished ? "View run result" : "Resume run", finished ? "btn" : "primary")}</div>` : ""}
  <div class="dossier-grid" aria-label="Select your runner">${portraits}</div>
  <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite("gear", LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><small class="base-stats">Strain limit <b>${r.limits.strain}</b> · Trace per ping <b>${r.limits.trace}</b></small><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
 }
@@ -371,6 +387,7 @@ function artCard(
     act?: string;
     disabled?: boolean;
     shot?: number;
+    roll?: string;
   } = {},
 ) {
   const upgraded = opt.up || false;
@@ -387,14 +404,16 @@ function artCard(
         : opt.act === "offer" && EXCLUSIVE[c.id]
           ? RUNNERS[EXCLUSIVE[c.id]].name
           : "";
-  const badge = shot
-    ? `<small class="card-flag chamber" data-charged="${opt.shot === 3}">${shot}</small>`
-    : c.time
-      ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>`
-      : opt.act === "offer" && EXCLUSIVE[c.id]
-        ? `<small class="card-flag">${state}</small>`
-        : "";
-  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state + " " + shot)}">
+  const badge = opt.roll
+    ? `<small class="card-flag roll-badge">${opt.roll}</small>`
+    : shot
+      ? `<small class="card-flag chamber" data-charged="${opt.shot === 3}">${shot}</small>`
+      : c.time
+        ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>`
+        : opt.act === "offer" && EXCLUSIVE[c.id]
+          ? `<small class="card-flag">${state}</small>`
+          : "";
+  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state + " " + (opt.roll || shot))}">
     <div class="window-title" data-kind="${c.kind}"><strong>${c.name}${upgraded ? "+" : ""}</strong>${typeIcon}${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
     ${artField(c, upgraded, badge, opt.shot)}
     <div class="card-copy"><p>${text}</p></div>
@@ -442,7 +461,9 @@ function enemy(f: Foe, p: Game, planned?: DaemonPlan) {
 function previewLine(p: Game) {
   const x = g!;
   if (p.phase === "lost")
-    return `<b class="danger">Fatal outcome</b> · ${escape(p.ending)}`;
+    return p.pings >= 3
+      ? '<b class="danger">3/3 pings</b> · Position triangulated'
+      : `<b class="danger">${p.strain}/${runnerLimits(p.runner).strain} Strain</b> · Link severed`;
   const dif = (n: number) => (n > 0 ? "+" + n : "" + n);
   const out: string[] = [];
   if (p.phase === "clear" || p.phase === "won")
@@ -594,15 +615,21 @@ function fight() {
       ${btn("pace", paceLabel(), "navbtn pace", "", false, "Change playback speed")}
     </div></div>
   </section>
-  <div class="hand-title"><h2>Hand</h2><small>${notes.join(" · ") || (x.cycle === 1 && x.depth === 0 ? "Open all locks or disable every Daemon." : "")}</small>${btn("deck", "Draw " + x.draw.length + " · Discard " + x.discard.length, "textbtn")}</div>
+  <div class="hand-title"><h2>Hand</h2>${connectionNote && x.cycle === 1 ? `<span class="connection-note">${escape(connectionNote)}</span>` : ""}<small>${notes.join(" · ") || (x.cycle === 1 && x.depth === 0 ? "Open all locks or disable every Daemon." : "")}</small>${btn("deck", "Draw " + x.draw.length + " · Discard " + x.discard.length, "textbtn")}</div>
  <div class="hand">${x.hand
    .map((uid) => {
      const c = card(x, uid),
        d = CARDS[c.id],
-       queued = x.queue.some((q) => q.uid === uid);
+       queued = x.queue.some((q) => q.uid === uid),
+       range = CARD_ROLLS[c.id];
      return artCard(d, {
        uid,
        up: c.up,
+       roll: range
+         ? c.id === "counterfeit" && x.nodeFlags.includes("counterfeit")
+           ? "Already paid"
+           : "Roll · " + cardRoll(x, c) + " " + range.unit
+         : undefined,
        queued,
        order: plan.findIndex((q) => q.uid === uid) + 1,
        selected: uid === selected,
@@ -619,23 +646,28 @@ function fight() {
    .join("")}</div>`;
 }
 
+function resultBanner(title: string, description: string, art: string) {
+  const x = g!,
+    signal = outcome(x);
+  const cleared = x.depth + Number(x.phase !== "lost");
+  return `<div class="result-banner" style="--verdict-color:${signal.color}">
+    ${sprite("events", art)}<div class="result-copy">
+    <div class="result-path"><span class="result-track" aria-hidden="true">${LAYERS.map((_, i) => `<i class="${i < cleared ? "done" : ""} ${i === x.depth ? "latest" : ""}"></i>`).join("")}</span><span>Layer ${pad(x.depth + 1)} / ${LAYERS[x.depth]}</span></div>
+    <h1>${escape(title)}</h1><p>${escape(description)}</p></div></div>`;
+}
 function clearScreen() {
   const x = g!;
   const archive = x.lastArchive && patchOffer(x).length > 0;
-  return `<div class="result-banner">${sprite("events", "layer")}<div><h1>${node(x).name} cleared</h1><p>${x.gate <= 0 ? "Access granted." : "All Daemons offline."}</p></div></div>
-  <div class="result-stats"><div><span>Cycles</span><b>${x.cycle}</b></div><div><span>Contract pay</span><b>₠ ${x.lastPay}</b></div><div><span>Confirmed pings</span><b>${x.pings} / 3</b></div></div>
+  const next = EVENTS.find((e) => e.id === x.events[x.depth])!;
+  return `${resultBanner(node(x).name + " cleared", outcome(x).label + ".", "layer")}
+  <div class="result-stats"><div class="payout"><span>Contract paid</span><b>+₠ ${x.lastPay}</b></div><div><span>Cycles</span><b>${x.cycle}</b></div><div><span>Confirmed pings</span><b>${x.pings} / 3</b></div></div>
   ${archive ? `<section class="archive"><h2>Archive patch</h2>${patchChoices(x, "archivepatch")}</section>` : ""}
-  <div class="actions">${btn("clear", archive ? "Skip archive patch" : "Continue", archive ? "btn" : "primary")}</div>`;
+  <div class="actions">${btn("clear", archive ? "Skip archive patch" : "Continue to " + next.name + " →", archive ? "btn" : "primary")}</div>`;
 }
 function eventScreen() {
   const x = g!,
     e = EVENTS.find((e) => e.id === x.eventId)!;
-  const lastId = x.path.at(-1),
-    previous = NODES.flat().find((n) => n.id === lastId);
-  const receipt = previous
-    ? `<p class="receipt"><b>✓ ${previous.name} cleared</b><span>₠ +${x.lastPay} · ${x.cycle} ${x.cycle === 1 ? "cycle" : "cycles"}</span></p>`
-    : "";
-  return `${receipt}<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body">${sprite("events", e.id)}<div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
+  return `<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body">${sprite("events", e.id)}<div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
     .map((c) => {
       const why = eventReason(x, c.op);
       return `<button class="event-choice ${c.op === "leave" ? "leave" : ""}" data-a="event" data-v="${c.op}" ${why ? "disabled" : ""}><span class="choice-symbol">${c.op === "leave" ? "↳" : c.op === "rarePing" ? "◇" : c.op === "clearPing" ? "⌁" : "+"}</span><div><strong>${c.title}</strong><p>${c.detail}</p>${c.op === "rarePing" ? `<p class="rare-offer">${typeLabel(rareOffer(x))} <b>${rareOffer(x).name}</b> · ${rareOffer(x).text}</p>` : ""}${c.op === "recoverCard" ? `<p class="rare-offer">${typeLabel(recoveredCard(x))} <b>${recoveredCard(x).name}</b> · ${recoveredCard(x).text}</p>` : ""}${why ? `<small>${why}</small>` : ""}</div></button>`;
@@ -706,7 +738,7 @@ function edit() {
 function finish() {
   const x = g!,
     won = x.phase === "won";
-  return `<div class="result-banner final ${won ? "victory" : "defeat"}">${sprite("events", won ? "ferry" : "alert")}<div><h1>${won ? "Registry restored" : x.pings >= 3 ? "Position triangulated" : "Neural link severed"}</h1><p>${escape(x.ending)}</p></div></div><div class="result-stats"><div><span>Runner</span><b>${RUNNERS[x.runner].name}</b></div><div><span>Layers cleared</span><b>${won ? 6 : Math.max(0, x.path.length - 1)} / 6</b></div><div><span>Cycles</span><b>${x.turns}</b></div><div><span>Active play</span><b>${duration(x.activeMs)}</b></div><div><span>Earned</span><b>₠ ${x.earned}</b></div></div><p class="notice">${won && x.rank < 2 ? DIFFICULTIES[x.rank + 1].name + " is available for " + RUNNERS[x.runner].name + ". " : ""}Registry progress and skins are saved in this browser.</p><div class="actions">${btn("hangar", "Runner directory", "primary")}${btn("registry", "View unlocks", "btn")}${btn("deck", "Inspect final deck", "btn")}</div>`;
+  return `${resultBanner(won ? "Registry restored" : x.pings >= 3 ? "Position triangulated" : "Neural link severed", x.ending, won ? "ferry" : "alert")}<div class="result-stats"><div><span>Runner</span><b>${RUNNERS[x.runner].name}</b></div><div><span>Layers cleared</span><b>${won ? 6 : x.depth} / 6</b></div><div><span>Cycles</span><b>${x.turns}</b></div><div><span>Active play</span><b>${duration(x.activeMs)}</b></div><div><span>Earned</span><b>₠ ${x.earned}</b></div></div><p class="notice">${won && x.rank < 2 ? DIFFICULTIES[x.rank + 1].name + " is available for " + RUNNERS[x.runner].name + ". " : ""}Registry progress and skins are saved in this browser.</p><div class="actions">${btn("hangar", "Runner directory", "primary")}${btn("registry", "View unlocks", "btn")}${btn("deck", "Inspect final deck", "btn")}</div>`;
 }
 document.addEventListener("input", (event) => {
   const el = event.target;
@@ -815,6 +847,15 @@ function showModal(m: string, arg = "") {
   modal = m;
   modalArg = arg;
   renderModal();
+  const scale = motionScale();
+  if (scale)
+    overlay.querySelector(".dialog")?.animate(
+      [
+        { opacity: 0.4, transform: "translateY(6px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 180 * scale, easing: "ease-out" },
+    );
   requestAnimationFrame(() =>
     overlay.querySelector<HTMLElement>("button")?.focus(),
   );
@@ -980,20 +1021,46 @@ function renderModal() {
       btn("close", "Keep planning", "btn") +
       "</div>";
   }
-  if (modal === "fatal") {
-    title = "Execute a fatal queue?";
-    body =
-      '<p>This forecast ends the run. You can still change cards or turn off Overload.</p><div class="actions">' +
-      btn("close", "Keep planning", "primary") +
-      btn("commit", "Execute anyway", "btn") +
-      "</div>";
-  }
   document.body.classList.add("modalopen");
   app.inert = true;
   overlay.innerHTML = `<div class="scrim"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="dialog-top"><h2 id="modal-title">${title}</h2>${btn("close", "×", "closebtn", "", false, "Close panel")}</div><div class="dialog-body">${body}</div></section></div>`;
   decorateTerms(overlay);
 }
-function render() {
+function render(editReceipt = "") {
+  const next = hangar || !g ? "lobby" : g.phase;
+  const previous = app.dataset.screen;
+  document.documentElement.style.setProperty(
+    "--ui-tempo",
+    String(motionScale()),
+  );
+  if (previous && previous !== next) {
+    connectionNote = "";
+    if (
+      g &&
+      next === "fight" &&
+      (previous === "route" || previous === "edit")
+    ) {
+      connectionNote = [editReceipt, "Connected to " + node(g).name]
+        .filter(Boolean)
+        .join(" · ");
+      cue("queue");
+    }
+    return switchScreen(app, next, () => {
+      paint();
+      if (keyboardMode) {
+        const heading = app.querySelector<HTMLElement>(
+          ".mission h1, .combat .hand-title h2, .lobby",
+        );
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        }
+      }
+    });
+  }
+  paint();
+}
+function paint() {
   const currentRunner = hangar ? runner : g!.runner;
   document.documentElement.dataset.runner = currentRunner;
   document.documentElement.style.setProperty("--class", color(currentRunner));
@@ -1020,7 +1087,7 @@ function render() {
   app.innerHTML =
     header() +
     body +
-    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Meridian / Neural Mesh</span>' : pathbar()}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span></footer>` +
+    `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Meridian / Neural Mesh</span>' : pathbar()}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span>${btn("help", "Help", "textbtn", "", false, "Game help")}</footer>` +
     (flash || unlockFlash
       ? `<div class="toast" role="status">${escape(flash || unlockFlash)}${btn("dismiss", "×", "tiny", "", false, "Dismiss")}</div>`
       : "");
@@ -1044,7 +1111,6 @@ function newRun() {
   closeModal();
   persist();
   render();
-  window.scrollTo(0, 0);
 }
 function pickHand(uid: number, position?: number) {
   const x = g!;
@@ -1082,12 +1148,11 @@ async function playQueue() {
     clockActive();
     result.activeMs = start.activeMs;
     g = result;
-    if (g.phase === "clear" && (!g.lastArchive || !patchOffer(g).length))
-      takeClear(g, null);
     selected = null;
     flash = "";
     persist();
-    render();
+    if (result.phase !== "fight") await holdOutcome(app, result);
+    await render();
     speak(
       result.phase === "fight"
         ? "Cycle " +
@@ -1099,9 +1164,13 @@ async function playQueue() {
             "."
         : result.phase === "lost"
           ? result.ending
-          : "Layer clear",
+          : result.phase === "won"
+            ? "Registry restored."
+            : outcome(result).label +
+              ". Contract paid, " +
+              result.lastPay +
+              " e-cash.",
     );
-    if (result.phase !== "fight") window.scrollTo(0, 0);
   } finally {
     playing = false;
     app.classList.remove("running");
@@ -1186,7 +1255,7 @@ function action(a: string, v: string, position?: number) {
     skipAnimation();
     return;
   }
-  if (playing) return;
+  if (playing || (app.inert && !modal)) return;
   if (a === "audition") {
     audition(v);
     return;
@@ -1194,6 +1263,10 @@ function action(a: string, v: string, position?: number) {
   if (a === "audio") {
     toggleSound();
     render();
+    if (keyboardMode)
+      app
+        .querySelector<HTMLButtonElement>(".audio-control")
+        ?.focus({ preventScroll: true });
     return;
   }
   if (a === "pace") {
@@ -1263,19 +1336,18 @@ function action(a: string, v: string, position?: number) {
     flash = "";
     closeModal();
     render();
-    window.scrollTo(0, 0);
     return;
   }
   if (a === "resume") {
     if (!g) return;
     hangar = false;
     render();
-    window.scrollTo(0, 0);
     return;
   }
   if (!g) return;
   const x = g,
-    phase = x.phase;
+    phase = x.phase,
+    historyLength = x.history.length;
   flash = "";
   unlockFlash = "";
   switch (a) {
@@ -1328,10 +1400,6 @@ function action(a: string, v: string, position?: number) {
         showModal("pass");
         return;
       }
-      if (preview(x).phase === "lost") {
-        showModal("fatal");
-        return;
-      }
       void playQueue();
       return;
     case "commit":
@@ -1341,7 +1409,7 @@ function action(a: string, v: string, position?: number) {
       takeClear(x, null);
       break;
     case "archivepatch":
-      takeClear(x, +v);
+      if (takeClear(x, +v)) tell(x.history.at(-1)!);
       break;
     case "event":
       if (v === "cutTrace" || v === "runtime" || v === "benchPatch") {
@@ -1399,11 +1467,12 @@ function action(a: string, v: string, position?: number) {
       break;
   }
   persist();
-  render();
-  if (phase !== x.phase) {
-    window.scrollTo(0, 0);
-    return;
-  }
+  render(
+    phase === "edit" && x.history.length > historyLength
+      ? x.history.at(-1)
+      : "",
+  );
+  if (phase !== x.phase) return;
   if (a === "hand" && selected !== null) {
     const t = app.querySelector<HTMLElement>('[data-a="target"]');
     if (keyboardMode) t?.focus();
