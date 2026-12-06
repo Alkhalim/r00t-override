@@ -109,6 +109,11 @@ function register(id: string) {
     svg.append(library);
     document.body.append(svg);
   }
+  if (id === "proxyrevolver")
+    library.insertAdjacentHTML(
+      "beforeend",
+      '<clipPath id="revolver-first"><rect x="96" y="12" width="56" height="48"/></clipPath><clipPath id="revolver-second"><rect x="156" y="13" width="54" height="46"/></clipPath>',
+    );
   const [w, h] = CARD_EMITTERS[id].size;
   const image = (ref: string, url: string) =>
     `<image id="${ref}" href="./art/cards/${url}.webp" width="${w}" height="${h}"/>`;
@@ -121,18 +126,26 @@ function register(id: string) {
   loaded.add(id);
 }
 
-export function programArt(id: string, patched = false) {
+export function programArt(id: string, patched = false, chamber?: number) {
   register(id);
   const [w, h] = CARD_EMITTERS[id].size,
     extra = patched && PATCH_PART[id];
-  return `<svg class="sprite program-art" viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/cards/${id}.webp" width="${w}" height="${h}"/>${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
+  const registers =
+    id === "proxyrevolver"
+      ? '<use class="register-dim" href="#card-ink-proxyrevolver-damage"/><use class="register-active" href="#card-ink-proxyrevolver-damage"/>'
+      : "";
+  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/cards/${id}.webp" width="${w}" height="${h}"/>${registers}${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
 }
 
 /** Play only the ink from the component that supplied this effect. */
 export function lightArt(svg: SVGSVGElement, key: Effect) {
   if (!svg.dataset.effects?.split(" ").includes(key)) return;
-  const id = svg.dataset.card!,
-    pixel = CARD_EMITTERS[id].parts[key]!;
+  const id = svg.dataset.card!;
+  let pixel = CARD_EMITTERS[id].parts[key]!;
+  if (id === "proxyrevolver" && key === "damage") {
+    if (svg.dataset.chamber === "1") pixel = [123, 42];
+    if (svg.dataset.chamber === "2") pixel = [181, 39];
+  }
   if (!svg.querySelector('[data-lit="' + key + '"]'))
     svg.insertAdjacentHTML(
       "beforeend",

@@ -159,11 +159,24 @@ export async function playBattle(
             );
       const art = handArt(current?.uid),
         previousArt = handArt(e.replayOf);
+      const chamber =
+        before.revolverShots !== state.revolverShots
+          ? ((state.revolverShots - 1) % 3) + 1
+          : undefined;
+      if (chamber)
+        for (const sprite of [art, previousArt]) {
+          if (sprite?.dataset.card === "proxyrevolver")
+            sprite.dataset.chamber = String(chamber);
+        }
       // The resolver stays next to the board even when the hand is below the fold.
       if (current)
         caption.insertAdjacentHTML(
           "afterbegin",
-          programArt(current.id, current.up),
+          programArt(
+            current.id,
+            current.up,
+            current.id === "proxyrevolver" ? chamber : undefined,
+          ),
         );
       let mini = caption.querySelector<SVGSVGElement>(".program-art");
       source?.classList.add("fx-source");
@@ -415,6 +428,7 @@ export async function playBattle(
               programArt(
                 painted.dataset.card!,
                 Boolean(painted.querySelector(".patch-part")),
+                painted.dataset.card === "proxyrevolver" ? chamber : undefined,
               ),
             );
             mini = caption.querySelector<SVGSVGElement>(".program-art");

@@ -36,6 +36,9 @@ import {
   prepareRig,
   preloadable,
   draftPartners,
+  alternateSignature,
+  exchangeSignature,
+  EXCHANGE_PRICE,
   openingScan,
   equipRig,
   selectRoute,
@@ -333,8 +336,8 @@ for (const [key, effect] of Object.entries(EFFECTS)) {
 }
 const typeIcon = '<i class="art-trace" aria-hidden="true"></i>';
 const cardInfo = (c: CardDef, up = false) => (up ? c.patch : c.text);
-function artField(c: CardDef, patched = false, badge = "") {
-  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${programArt(c.id, patched)}${badge}</div>`;
+function artField(c: CardDef, patched = false, badge = "", chamber?: number) {
+  return `<div class="card-art ${c.mark}" data-kind="${c.kind}">${programArt(c.id, patched, chamber)}${badge}</div>`;
 }
 function artCard(
   c: CardDef,
@@ -372,7 +375,7 @@ function artCard(
         : "";
   return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state + " " + shot)}">
     <div class="window-title" data-kind="${c.kind}"><strong>${c.name}${upgraded ? "+" : ""}</strong>${typeIcon}${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
-    ${artField(c, upgraded, badge)}
+    ${artField(c, upgraded, badge, opt.shot)}
     <div class="card-copy"><p>${text}</p></div>
     <div class="card-foot">${typeLabel(c)}<small>${cost}</small></div>
   </button>`;
@@ -508,9 +511,18 @@ function fight() {
     return `<div class="in-row" data-cost="${q ? CARDS[card(x, q.uid).id].cost : 1}" ${q && q.target !== "pending" ? `data-input="${q.uid}" data-kind="${CARDS[card(x, q.uid).id].kind}"` : ""}><i class="jack"></i></div>`;
   }).join("");
   const dlist = x.drivers.map((d) => resident(d)).join("");
-  const guard = alive(x).find((f) => interlock(f) > 0);
-  const alert = guard
-    ? `<small class="interlock">${held} held · lower ${FOES[guard.id].name} to ${Math.floor(guard.max / 2)} Integrity</small>`
+  const guards = alive(x).filter((f) => interlock(f) > 0);
+  const releases = guards.map((f) =>
+    f.id === "mirror"
+      ? "break Mirror’s Buffer"
+      : "lower " +
+        FOES[f.id].name +
+        " to " +
+        Math.floor(f.max / 2) +
+        " Integrity",
+  );
+  const alert = held
+    ? `<small class="interlock" title="${releases.join(" and ")}">${held} held · ${guards.length === 1 ? releases[0] : guards.map((f) => FOES[f.id].name).join(" + ")}</small>`
     : "";
   const gateHint = x.nodeFlags.includes("gateJam")
     ? "Relay spent"
@@ -649,8 +661,25 @@ function edit() {
     offer && x.depth < 5
       ? draftPartners(x, offer).map((card) => card.name)
       : [];
+  const alternate = alternateSignature(x);
+  const exchange = alternate
+    ? btn(
+        "exchange",
+        "Swap " +
+          CARDS[alternate.current].name +
+          " for " +
+          CARDS[alternate.next].name +
+          " · ₠ " +
+          EXCHANGE_PRICE +
+          " · once per run",
+        "btn",
+        "",
+        x.cash < EXCHANGE_PRICE,
+        "Both shared offers stay available.",
+      )
+    : "";
   const draft = `<div class="draft">${x.offers.map((id) => artCard(CARDS[id], { act: "offer", selected: offer === id, up: !!EXCLUSIVE[id] && x.depth >= 3 })).join("")}</div>${offer ? `<div class="actions">${btn("install", "Add " + CARDS[offer].name, "primary")}${btn("replace", "Replace a card", "btn")}</div>${partners.length ? `<p class="notice">Next library pairing · ${partners.join(" or ")}</p>` : ""}` : ""}`;
-  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}</aside><div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${!patch ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
+  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Use a patch kit on one card. Extra patches cost ₠ " + PATCH_PRICE + "." : "Choose one instruction to add or swap into your program.")}<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}</aside><div class="edit-layout"><section class="workbench">${patch ? (x.freePatches ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${exchange}${!patch ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${btn("skipedit", "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
 }
 function finish() {
   const x = g!,
@@ -1327,6 +1356,12 @@ function action(a: string, v: string, position?: number) {
       break;
     case "skipedit":
       applyEdit(x, "pass");
+      break;
+    case "exchange":
+      if (exchangeSignature(x)) {
+        if (!x.offers.includes(offer)) offer = "";
+        tell("Signature exchanged.");
+      }
       break;
     case "buygear":
       if (buyHardware(x, v)) tell(GEAR[v].name + " fitted.");

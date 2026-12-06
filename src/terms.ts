@@ -13,7 +13,9 @@ const definitions = {
   Drain:
     "A Reaper spends Runtime from your oldest Driver. Medusa spends your Mask and deals a hit for the remainder.",
   Siphon: "A Leech repairs itself for each point of Strain it deals.",
-  Reflect: "Mirror deals a hit based on the number of cards in your queue.",
+  Reflect:
+    "Mirror hits for 1 per queued card (minimum 1), plus 2 if any card targets the gate.",
+  Pierces: "A piercing hit ignores the target’s Buffer and Plating.",
   Replicate:
     "Adds a Fork if the layer has fewer than three online Daemons. The new Fork acts next cycle.",
   Mask: "Each point blocks 1 Trace from a Daemon report. Unused Mask expires after this cycle.",
@@ -38,7 +40,7 @@ const definitions = {
     "A Daemon’s remaining health. Direct hits and Corruption reduce it. At zero the Daemon stops acting.",
   Lock: "One unit of the exit gate. Open all locks to advance immediately, even with Daemons online. Taking every Daemon offline also clears the layer.",
   Interlock:
-    "A Warden holds the final lock and a Black Pylon holds two. Reduce it to half Integrity or lower to release its locks.",
+    "A Warden holds one lock and a Black Pylon holds two until reduced to half Integrity. Mirror holds one while it has Buffer.",
   Overload:
     "Arms a fourth queue slot. You pay the displayed Strain only when executing a queue using all four slots.",
   Strain:
@@ -100,6 +102,7 @@ const pigments: Partial<Record<Term, Effect>> = {
   Integrity: "damage",
   Feedback: "damage",
   Reflect: "damage",
+  Pierces: "damage",
   Amplify: "damage",
   Lock: "locks",
   Interlock: "locks",

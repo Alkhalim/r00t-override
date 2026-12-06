@@ -142,7 +142,7 @@ export function queueForecast(g: Game) {
           d.id === "proxyrevolver" &&
           before.revolverShots !== after.revolverShots
         )
-          step.shot = (before.revolverShots % 3) + 1;
+          step.shot = ((after.revolverShots - 1) % 3) + 1;
         step.changes = changes(before, after, runnerLimits(g.runner).trace);
         if (d.kind === "Operator" && step.predecessor === undefined)
           step.note = "Needs a preceding Command";

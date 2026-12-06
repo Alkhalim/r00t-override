@@ -3109,6 +3109,11 @@ progress::-moz-progress-bar {
   vertical-align: middle;
   margin-right: 6px;
 }
+.program-art .register-dim, .program-art .register-active { display: none; }
+.program-art[data-chamber] .register-dim { display: inline; filter: brightness(.28); }
+.program-art[data-chamber] .register-active { display: inline; }
+.program-art[data-chamber="1"] :is(.register-active, .lit-detail) { clip-path: url(#revolver-first); }
+.program-art[data-chamber="2"] :is(.register-active, .lit-detail) { clip-path: url(#revolver-second); }
 .program-art > :is(.program-shell, .patch-part) {
   transition: opacity 85ms ease-out;
 }

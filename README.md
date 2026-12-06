@@ -22,12 +22,12 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
-| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its third shot. Draft Knight Fork to set up Chess Blade. |
+| Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its drum, or use Knight Fork’s Fault to prime the piercing shot immediately. |
 | Underground | 15 | 9 | 3 modules of choice | Ghost Beat follows the preceding Command’s target. Follow a Daemon hit to damage the whole group, or follow a gate Command to open more locks. |
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
-The roster contains 68 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers.
+The roster contains 68 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
 
 ## Publish on GitHub Pages
 
@@ -92,30 +92,31 @@ For a strategy comparison, pass `--tactic purge-only` to exclude direct gate tar
 
 ## Runner and Daemon playtest
 
-The release check used 40 fresh seeds per runner, beginning at 37441. Each seed gave every runner the same route. Both build policies used 36 sampling passes to compare queue orders against the visible one-cycle forecast. Either could take an opportunistic gate or group clear. Each cell below counts completed six-layer runs out of 40.
+The release comparison used 48 fresh Perimeter seeds per runner, starting at **91357**, with fresh starting hardware. Each runner faced the same route on a given seed. The deliberate planner sampled 36 queue orderings and their prefixes per cycle, scored the visible outcome and could change its target to survive. Values in the first three columns are full six-layer wins out of 48.
 
-| Runner | Adaptive play | Favor locks in drafts and queues | Favor Daemon damage in drafts and queues | Median cycles in an adaptive win |
+| Runner | Adaptive play | Lock-focused draft and queue | Damage-focused draft and queue | Median cycles in an adaptive win |
 | --- | ---: | ---: | ---: | ---: |
-| Corpo | 34 | 32 | 18 | 18 |
-| Underground | 39 | 38 | 35 | 14 |
-| Spec Ops | 35 | 37 | 35 | 18 |
-| Biohacker | 31 | 34 | 27 | 18 |
+| Corpo | 41 | 45 | 31 | 19 |
+| Underground | 46 | 45 | 41 | 14 |
+| Spec Ops | 46 | 45 | 39 | 17 |
+| Biohacker | 40 | 40 | 32 | 18 |
 
-- Corpo’s Mask economy supports a strong hybrid. The attack policy disabled every Daemon in 180 partitions but lost 19 runs to Strain. Spending Mask on Settlement leaves fewer answers to the next report.
-- Underground’s two lines now produce distinct outcomes. Ghost Beat, Backbeat and Sideband helped the damage build win 106 partitions by disabling every Daemon. The gate build did that six times. Underground is still the fastest, most forgiving runner here.
-- Spec Ops won 37 times with the gate build and 35 with the damage build. The latter cleared 152 partitions through damage against 30 for the gate build. The Breach Rig lets both take advantage of a well-timed hit.
-- Biohacker’s damage build disabled all Daemons in 218 partitions and opened seven gates. The locks build opened 159 gates and disabled every Daemon in 75 partitions. Its short Trace bar gives a Corruption deck a reason to interrupt reporters.
+**How much does drafting change?** Holding the combat policy fixed and changing its library and patch priorities moved Biohacker from 115 group wipes with lock drafting to 175 with damage drafting. Corpo moved from 59 to 84, Spec Ops from 49 to 65, and Underground from 12 to 31. When the combat policy also pursued the drafted strategy, Underground’s lock build wiped three groups and its attack build wiped 132. The Breach Rig allowed Spec Ops to gain gate progress while attacking even on its damage runs.
 
-Across 320 adaptive Perimeter runs, the quick policy won 112 of 160 and the deliberate policy won 139 of 160. Nine different Daemons delivered a finishing action. Pylon ended 27 runs and Uplink ended 19. The deliberate queues survived 130 cycles where passing would have lost that turn. With the same seeds and fresh equipment on Hardpoint, deliberate play won 117 of 160. These automated outcomes measure the tested policies. Human difficulty and decision time still need player testing.
+**Where are the threats?** Across the 384 mixed-build runs, twelve Daemon types ended runs. Black Pylon delivered 41 finishing actions, Uplink 19 and Feedback Coil 12. Quick planning won 118 of 192 and deliberate planning won 173 of 192. Deliberate queues survived 179 cycles where an empty queue would have lost immediately. On Hardpoint the same deliberate policy won 144 of 192. Mirror inflicted 247 Strain across the two Perimeter policies even though it never delivered the final hit.
 
-Eight browser playthroughs used the actual class, rig, queue, event and library controls, on seeds 731 and 9421. Six restored the registry. Biohacker was triangulated in 19 cycles and Underground exceeded its Strain limit in seven. The winning runs took 12–21 cycles. On seed 731 the Corpo player acquired Chess Blade, Knight Fork and Castle Rook across the three libraries.
+**Where is bypass still easy?** Underground opened 282 gates with its lock-focused build. In 47 of those exits no Daemon lost Integrity and no enemy action inflicted Trace or Strain or spent the runner’s Mask or Buffer. An early gate clear or a jam can produce that outcome. Spec Ops recorded zero such exits in its 250 gate clears.
 
-Reproduce the two directed strategies with the following commands. Use `--build mixed --policy both` without `--tactic` to compare quick and deliberate adaptive play. Add `--json` for per-Daemon action counts and defense expenditures.
+**Corpo remains vulnerable to Strain.** The damage build lost 17 of 48 runs, all to Strain. On the 48 release routes it improved from 22 wins on the previous build to 31. On a separate 36-route tuning set it fell from 27 to 23. Across both sets it went from 49 to 54 wins out of 84.
+
+**Browser checks.** Sixteen runs exercised both deck strategies for each class on seeds 6181 and 42703. Fourteen reached the registry in 14–24 cycles. On seed 6181, Corpo used the signature exchange to pick Knight Fork, drafted Chess Blade, wiped five groups, and burned out at the last layer. On the same seed Spec Ops cleared four gates and wiped two groups with its locks deck, then wiped all six groups with its damage deck. The 24-cycle Corpo victory on seed 42703 took 2 minutes 40 seconds through the controls at normal playback speed. Human decision time still needs player testing.
 
 ```sh
-node tools/playtest.mjs --seed 37441 --seeds 40 --rank 0 --policy deliberate --fixed-route --audit --build breach --tactic breach
-node tools/playtest.mjs --seed 37441 --seeds 40 --rank 0 --policy deliberate --fixed-route --audit --build pressure --tactic purge
+node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --policy deliberate --fixed-route --audit --build breach --tactic breach
+node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --policy deliberate --fixed-route --audit --build pressure --tactic purge
 ```
+
+Use `--tactic balanced` on both commands to isolate drafting and patch choices from combat priorities. Add `--json` for exchanges, damage-free exits and Daemon actions. The browser runner also accepts `--build` and `--tactic`. Set `RUNNER` and `RUN_SEED` to play a particular class and contract.
 
 ## Design and pacing findings
 

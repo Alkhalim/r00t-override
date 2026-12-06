@@ -36,6 +36,9 @@ import {
   applyEvent,
   applyEdit,
   draftPartners,
+  alternateSignature,
+  exchangeSignature,
+  EXCHANGE_PRICE,
   overloadCost,
   usedSlots,
   takeClear,
@@ -309,6 +312,102 @@ test("all mission, deck and unlock references resolve; every class sees signatur
       assert.ok(g.offers.slice(1).every((id) => !EXCLUSIVE[id]));
     }
   }
+});
+
+test("Fault primes a piercing third shot and both the forecast and next copy follow the drum", () => {
+  for (const cursor of [0, 1, 2, 7]) {
+    const g = battle(["proxyrevolver", "repeat", "proxyrevolver"]);
+    const f = g.foes[0];
+    f.hp = f.max = 30;
+    f.fault = 2;
+    f.buffer = 5;
+    f.plate = 2;
+    g.revolverShots = cursor;
+    queue(g, 0, f.uid);
+    queue(g, 1);
+    queue(g, 2, f.uid);
+    const plan = queueForecast(g);
+    assert.deepEqual(
+      plan.steps.map((step) => step.shot),
+      [3, undefined, 2],
+    );
+    const events = [];
+    execute(g, (_, e) => {
+      if (e.kind === "card")
+        events.push([f.hp, f.buffer, f.plate, g.revolverShots % 3]);
+    });
+    assert.deepEqual(events, [
+      [23, 5, 2, 0],
+      [23, 4, 1, 1],
+      [23, 3, 0, 2],
+    ]);
+    assert.deepEqual(g, plan.final);
+  }
+  const dead = battle(["jab", "proxyrevolver"]);
+  const target = dead.foes[0];
+  target.hp = 1;
+  dead.foes.push({ ...target, uid: target.uid + 61, hp: 12 });
+  queue(dead, 0, target.uid);
+  queue(dead, 1, target.uid);
+  assert.equal(queueForecast(dead).steps[1].shot, undefined);
+  execute(dead);
+  assert.equal(dead.revolverShots, 0);
+});
+
+test("Indemnity pays for a takedown only after the disabling card and only this cycle", () => {
+  for (const leading of [false, true]) {
+    const g = battle(["indemnity", "jab"]);
+    const f = g.foes[0];
+    f.hp = 1;
+    g.foes.push({ ...f, uid: f.uid + 51, hp: 20 });
+    if (leading) queue(g, 0);
+    queue(g, 1, f.uid);
+    if (!leading) queue(g, 0);
+    let payout;
+    execute(g, (_, e) => {
+      if (e.kind === "card" && e.uid === 100) payout = g.buffer;
+    });
+    assert.equal(payout, leading ? 1 : 3);
+    g.hand = [100];
+    g.queue = [];
+    queue(g, 0);
+    execute(g, (_, e) => {
+      if (e.kind === "card") payout = g.buffer;
+    });
+    assert.equal(payout, 1);
+  }
+});
+
+test("a shielded Mirror holds the gate; removing its Buffer first or waiting releases it", () => {
+  for (const leading of [true, false]) {
+    const g = battle(["crack", "jab"]);
+    const f = g.foes[0];
+    f.id = "mirror";
+    f.buffer = 2;
+    g.gate = 1;
+    g.gateMax = 6;
+    g.cycle = 2;
+    g.nodeFlags.push("gateJam");
+    if (leading) queue(g, 0, "gate");
+    queue(g, 1, f.uid);
+    if (!leading) queue(g, 0, "gate");
+    assert.equal(protectedLocks(g), 1);
+    assert.deepEqual(intent(g, f), { kind: "mirror", n: 4 });
+    const forecast = queueForecast(g);
+    execute(g);
+    assert.deepEqual(g, forecast.final);
+    assert.equal(g.gate, leading ? 1 : 0);
+    if (leading) assert.equal(g.strain, 4);
+  }
+  const g = battle([]);
+  const f = g.foes[0];
+  f.id = "mirror";
+  f.buffer = 2;
+  g.cycle = 2;
+  assert.equal(protectedLocks(g), 1);
+  assert.equal(intent(g, f).n, 1);
+  execute(g);
+  assert.equal(protectedLocks(g), 0);
 });
 test("late signatures arrive patched and exchanges preserve free patch kits", () => {
   const g = createGame("biohacker", 19);
@@ -918,4 +1017,49 @@ test("draft partners survive a patch bench and reload and leave two other offers
     assert.equal(g.lastDraft, undefined);
     assert.ok(!draftPartners(g, "splitwave").some((c) => c.id === "spotweld"));
   }
+});
+
+test("the quoted signature exchange is stable, paid once and preserves both shared offers", () => {
+  for (const runner of Object.keys(RUNNERS))
+    for (let seed = 0; seed < 24; seed++) {
+      const g = createGame(runner, seed);
+      g.depth = 1;
+      selectRoute(g, routeOptions(g)[0].id);
+      const quote = alternateSignature(g);
+      assert.ok(quote);
+      assert.deepEqual(
+        alternateSignature(JSON.parse(JSON.stringify(g))),
+        quote,
+      );
+      const offers = [...g.offers];
+      g.cash = EXCHANGE_PRICE - 1;
+      const before = structuredClone(g);
+      assert.equal(exchangeSignature(g), false);
+      assert.deepEqual(g, before);
+      g.cash = EXCHANGE_PRICE;
+      assert.ok(exchangeSignature(g));
+      assert.equal(g.cash, 0);
+      assert.deepEqual(
+        g.offers,
+        offers.map((id) => (id === quote.current ? quote.next : id)),
+      );
+      assert.equal(EXCLUSIVE[quote.next], runner);
+      assert.equal(new Set(g.offers).size, 3);
+      assert.ok(new Set(g.offers.map((id) => CARDS[id].kind)).size >= 2);
+      g.cash = 10;
+      assert.equal(exchangeSignature(g), false);
+      assert.equal(applyEdit(g, "install", undefined, quote.current), false);
+      assert.ok(applyEdit(g, "install", undefined, quote.next));
+      g.phase = "route";
+      g.depth = 3;
+      selectRoute(g, routeOptions(g)[0].id);
+      assert.equal(alternateSignature(g), undefined);
+      assert.equal(g.cash, 10);
+    }
+  const g = createGame("corpo", 2);
+  g.depth = 2;
+  selectRoute(g, routeOptions(g)[0].id);
+  g.cash = 10;
+  assert.equal(exchangeSignature(g), false);
+  assert.equal(g.cash, 10);
 });

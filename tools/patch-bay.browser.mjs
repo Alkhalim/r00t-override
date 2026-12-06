@@ -1,6 +1,12 @@
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { createGame, enqueue, selectRoute, preview } from "../src/engine.ts";
+import {
+  createGame,
+  enqueue,
+  selectRoute,
+  routeOptions,
+  preview,
+} from "../src/engine.ts";
 import { CARDS } from "../src/content.ts";
 import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
@@ -779,10 +785,49 @@ try {
     await p.locator('[data-hand-uid="101"] .chamber').textContent(),
     "Shot 3/3",
   );
+  const spindle = p.locator('[data-hand-uid="101"] .program-art');
+  assert.equal(await spindle.getAttribute("data-chamber"), "3");
+  assert.equal(
+    await spindle
+      .locator(".register-active")
+      .evaluate((el) => getComputedStyle(el).clipPath),
+    "none",
+  );
   if (process.env.CORPO_PREVIEW) {
     await p.waitForLoadState("networkidle");
     await p.screenshot({ path: process.env.CORPO_PREVIEW });
   }
+  const registers = [await spindle.screenshot()];
+  for (const [cursor, clip] of [
+    [0, "revolver-first"],
+    [1, "revolver-second"],
+  ]) {
+    await seed(p, { ...corpo, revolverShots: cursor });
+    assert.equal(
+      await spindle.getAttribute("data-chamber"),
+      String(cursor + 1),
+    );
+    assert.ok(
+      (
+        await spindle
+          .locator(".register-active")
+          .evaluate((el) => getComputedStyle(el).clipPath)
+      ).includes(clip),
+    );
+    registers.push(await spindle.screenshot());
+  }
+  assert.equal(
+    new Set(registers.map((png) => png.toString("base64"))).size,
+    3,
+    "three visually distinct chamber states",
+  );
+  const marked = structuredClone(corpo);
+  marked.revolverShots = 0;
+  marked.foes[0].fault = 2;
+  assert.ok(enqueue(marked, 101, marked.foes[0].uid));
+  await seed(p, marked);
+  assert.equal(await spindle.getAttribute("data-chamber"), "3");
+  await seed(p, corpo);
   await hit(p, "hand", 102);
   await hit(p, "execute");
   await p
@@ -796,6 +841,22 @@ try {
   await p.locator("#app.running").waitFor({ state: "detached" });
   await hit(p, "hangar");
   await p.locator('[data-a="resume"]').waitFor();
+  const library = createGame("corpo", 2);
+  library.depth = 1;
+  library.cash = 7;
+  assert.ok(selectRoute(library, routeOptions(library)[0].id));
+  await seed(p, library);
+  await p.setViewportSize({ width: 320, height: 820 });
+  const exchangeButton = p.locator('[data-a="exchange"]');
+  assert.ok(await exchangeButton.isVisible());
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    320,
+  );
+  await exchangeButton.click();
+  assert.equal((await read(p)).cash, 4);
+  assert.equal(await exchangeButton.count(), 0);
+  await p.setViewportSize({ width: 1280, height: 820 });
   await effectSignals(p);
   await daemonSignals(p);
   assert.deepEqual(errors, []);

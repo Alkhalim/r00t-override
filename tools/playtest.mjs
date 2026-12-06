@@ -11,6 +11,9 @@ import {
   PATCH_PRICE,
   alive,
   applyEdit,
+  alternateSignature,
+  exchangeSignature,
+  EXCHANGE_PRICE,
   applyEvent,
   buyHardware,
   buyPatch,
@@ -265,11 +268,7 @@ function shop(g, random, stats) {
     stats.spend += price;
   }
 }
-function edit(g, random, stats) {
-  if (g.offers.some((id) => EXCLUSIVE[id] && EXCLUSIVE[id] !== g.runner))
-    throw Error("Other class’s exclusive was offered");
-  for (const offer of g.offers) bump(stats.offeredCards, offer);
-  shop(g, random, stats);
+export function chooseEdit(g, random) {
   const weak = weakCard(g, random);
   const patch = noiseSort(
     serviceKind(g.depth) === "patch" && g.freePatches ? patchOffer(g) : [],
@@ -320,6 +319,34 @@ function edit(g, random, stats) {
   } else {
     op = "pass";
   }
+  return { op, uid, id };
+}
+export function wantsExchange(g) {
+  if (
+    !["pressure", "breach"].includes(buildPolicy) ||
+    g.cash < EXCHANGE_PRICE ||
+    shopOption === "closed"
+  )
+    return false;
+  const quote = alternateSignature(g);
+  if (!quote) return false;
+  const fit = (id) => deckFit(g, { id, up: false });
+  return fit(quote.next) > Math.max(...g.offers.map(fit));
+}
+function edit(g, random, stats) {
+  if (g.offers.some((id) => EXCLUSIVE[id] && EXCLUSIVE[id] !== g.runner))
+    throw Error("Other class’s exclusive was offered");
+  for (const offer of g.offers) bump(stats.offeredCards, offer);
+  if (wantsExchange(g) && exchangeSignature(g)) {
+    bump(stats.purchases, "signatureExchange");
+    bump(
+      stats.offeredCards,
+      g.offers.find((id) => EXCLUSIVE[id]),
+    );
+    stats.spend += EXCHANGE_PRICE;
+  }
+  shop(g, random, stats);
+  const { op, uid, id } = chooseEdit(g, random);
   if (!applyEdit(g, op, uid, id)) throw Error("Rejected edit " + op);
   bump(stats.edits, op);
   if (id) {
@@ -564,7 +591,8 @@ function percentile(values, p) {
     Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))
   ];
 }
-function recordCycle(g, stats) {
+function recordCycle(g, stats, layer) {
+  const integrity = new Map(g.foes.map((f) => [f.uid, f.hp]));
   const totalTrace = () => g.pings * runnerLimits(g.runner).trace + g.trace;
   let lastTrace = totalTrace(),
     lastStrain = g.strain,
@@ -572,6 +600,10 @@ function recordCycle(g, stats) {
     lastMask = g.mask;
   execute(g, (state, e) => {
     if (e.kind === "card") bump(stats.resolvedCards, card(g, e.uid).id);
+    for (const f of state.foes) {
+      if (f.hp < (integrity.get(f.uid) ?? f.hp)) layer.damagedDaemon = true;
+      integrity.set(f.uid, f.hp);
+    }
     if (e.kind === "enemy") {
       const id = g.foes.find((f) => f.uid === e.uid).id;
       const row = (stats.daemons[id] ??= {
@@ -589,6 +621,13 @@ function recordCycle(g, stats) {
       row.strain += Math.max(0, state.strain - lastStrain);
       row.maskSpent += Math.max(0, lastMask - state.mask);
       row.bufferSpent += Math.max(0, lastBuffer - state.buffer);
+      if (
+        totalTrace() > lastTrace ||
+        state.strain > lastStrain ||
+        state.mask < lastMask ||
+        state.buffer < lastBuffer
+      )
+        layer.facedPressure = true;
       if (state.phase === "lost") row.lethal++;
     }
     lastTrace = totalTrace();
@@ -610,6 +649,8 @@ function runBatch(runner, kind, rank) {
     resolvedCards: emptyCounts(),
     daemons: emptyCounts(),
     lethalPassesAverted: 0,
+    gatesWithoutDamage: 0,
+    gatesWithoutDamageOrPressure: 0,
     purchases: emptyCounts(),
     offeredCards: emptyCounts(),
     draftedCards: emptyCounts(),
@@ -630,10 +671,12 @@ function runBatch(runner, kind, rank) {
       random = die((seed ^ 0x9e3779b9) >>> 0);
     const starter = chooseRig(g, rank, die(seed ^ 0x3f0aa237), stats);
     let safety = 0;
+    let layer;
     while (!["won", "lost"].includes(g.phase)) {
       if (++safety > 250)
         throw Error("Simulation stopped after 250 phase changes");
       if (g.phase === "route") {
+        layer = { damagedDaemon: false, facedPressure: false };
         // Optional matched routes give build comparisons the same encounters.
         const routeRandom = args.includes("--fixed-route")
           ? die((seed + g.depth * 10039) >>> 0)
@@ -646,11 +689,16 @@ function runBatch(runner, kind, rank) {
         const lethalPass =
           args.includes("--audit") && preview(g).phase === "lost";
         plan(g, kind, random, stats);
-        recordCycle(g, stats);
+        recordCycle(g, stats, layer);
         if (lethalPass && g.phase !== "lost") stats.lethalPassesAverted++;
         if (g.phase === "won" || g.phase === "clear") {
-          if (g.gate === 0) gateWins.push(g.depth);
-          else attackWins.push(g.depth);
+          if (g.gate === 0) {
+            gateWins.push(g.depth);
+            if (!layer.damagedDaemon) {
+              stats.gatesWithoutDamage++;
+              if (!layer.facedPressure) stats.gatesWithoutDamageOrPressure++;
+            }
+          } else attackWins.push(g.depth);
         }
       }
     }

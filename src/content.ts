@@ -263,8 +263,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 2 Mask and 1 Buffer. Gain 3 Buffer instead if you have a confirmed ping.",
-  "Gain 3 Mask and 1 Buffer. Gain 3 Buffer instead if you have a confirmed ping.",
+  "Gain 2 Mask and 1 Buffer. Gain 3 Buffer instead after a kill this cycle or with a confirmed ping.",
+  "Gain 3 Mask and 1 Buffer. Gain 3 Buffer instead after a kill this cycle or with a confirmed ping.",
   "Corpo",
 );
 define(
@@ -865,8 +865,8 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 2. Every third Revolver shot this layer hits for 5 instead.",
-  "Hit for 3. Every third Revolver shot this layer hits for 6 instead.",
+  "Hit for 2. Every third shot pierces for 5. Fault primes it immediately.",
+  "Hit for 3. Every third shot pierces for 6. Fault primes it immediately.",
   "Corpo",
 );
 define(
@@ -920,7 +920,9 @@ export const CARDS: Record<string, CardDef> = Object.fromEntries(
 );
 // A library purchase can seed one complementary, unowned field card at the next library.
 export const DRAFT_PARTNERS: Partial<Record<string, string[]>> = {
-  knightfork: ["chessblade"],
+  proxyrevolver: ["knightfork"],
+  pawnadvance: ["castlerook"],
+  knightfork: ["chessblade", "proxyrevolver"],
   chessblade: ["knightfork"],
   castlerook: ["escrow", "shutter"],
   escrow: ["castlerook"],
@@ -1109,7 +1111,7 @@ export const FOES: Record<string, FoeDef> = {
     hp: 8,
     role: "Reflector",
     about:
-      "Alternates gaining Buffer and a feedback hit that grows with your queue length.",
+      "Alternates gaining 2 Buffer and reflecting 1 damage per queued card (minimum 1). Gate targeting adds 2 damage. Its Buffer holds the final lock until spent or expired.",
   },
   pylon: {
     name: "Black Pylon",

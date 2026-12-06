@@ -78,6 +78,7 @@ export interface Game {
   eventId: string;
   offers: string[];
   lastDraft?: string;
+  signatureExchanged?: boolean;
   ending: string;
   extraDraw: number;
   archive: boolean;
@@ -367,6 +368,49 @@ function rewardPool(g: Game) {
   const c = pick(contrast.length ? contrast : remaining);
   return [a, b, c].filter(Boolean).map((d) => d.id);
 }
+export const EXCHANGE_PRICE = 3;
+export function alternateSignature(g: Game) {
+  if (
+    g.phase !== "edit" ||
+    serviceKind(g.depth) !== "draft" ||
+    g.signatureExchanged
+  )
+    return;
+  const current = g.offers.find((id) => EXCLUSIVE[id] === g.runner);
+  if (!current) return;
+  const sharedKinds = new Set(
+    g.offers.filter((id) => !EXCLUSIVE[id]).map((id) => CARDS[id].kind),
+  );
+  const options = Object.values(CARDS).filter(
+    (c) =>
+      EXCLUSIVE[c.id] === g.runner &&
+      c.tier === "field" &&
+      c.id !== current &&
+      (sharedKinds.size > 1 || !sharedKinds.has(c.kind)),
+  );
+  if (!options.length) return;
+  const owned = new Set(g.deck.map((c) => c.id));
+  const partners = new Set(g.deck.flatMap((c) => DRAFT_PARTNERS[c.id] ?? []));
+  const missing = options.filter((c) => !owned.has(c.id));
+  const paired = missing.filter((c) => partners.has(c.id));
+  const pool = paired.length ? paired : missing.length ? missing : options;
+  // Browsing, reloading and buying hardware leave the quoted alternate unchanged.
+  const roll =
+    (Math.imul(g.seed ^ (g.seed >>> 16), 2654435761) +
+      Math.imul(g.depth, 2246822519)) >>>
+    0;
+  return { current, next: pool[roll % pool.length].id };
+}
+export function exchangeSignature(g: Game) {
+  if (g.cash < EXCHANGE_PRICE) return false;
+  const quote = alternateSignature(g);
+  if (!quote) return false;
+  g.offers[g.offers.indexOf(quote.current)] = quote.next;
+  g.cash -= EXCHANGE_PRICE;
+  g.signatureExchanged = true;
+  g.history.push("Signature exchange · " + CARDS[quote.next].name);
+  return true;
+}
 export function preloadable(g: Game) {
   return g.deck.filter(
     (c) => !g.spent.includes(c.uid) && !g.drivers.some((d) => d.uid === c.uid),
@@ -489,6 +533,7 @@ function hurt(g: Game, n: number, shield = true) {
   return n - blocked;
 }
 export function interlock(f: Foe) {
+  if (f.id === "mirror") return Number(f.hp > 0 && f.buffer > 0);
   if (f.hp <= Math.floor(f.max / 2)) return 0;
   return f.id === "pylon" ? 2 : f.id === "warden" ? 1 : 0;
 }
@@ -530,6 +575,7 @@ function expire(g: Game, d: Driver, amount: number) {
 }
 function kill(g: Game, f: Foe) {
   g.kills++;
+  once(g, "takedown");
   log(g, FOES[f.id].name + " offline.");
 }
 function corrupt(g: Game, f: Foe, n: number) {
@@ -672,7 +718,10 @@ export function intent(g: Game, f: Foe): Move {
     m.kind === "leech"
   )
     m.n += extra;
-  if (m.kind === "mirror") m.n = Math.max(1, g.queue.length) + extra;
+  if (m.kind === "mirror") {
+    const gateFeedback = g.queue.some((q) => q.target === "gate") ? 2 : 0;
+    m.n = Math.max(1, g.queue.length) + gateFeedback + extra;
+  }
   if (m.kind === "drain") m.times = 2 + extra;
   return m;
 }
@@ -855,10 +904,13 @@ function cmd(
     return;
   }
   switch (c.id) {
-    case "proxyrevolver":
-      g.revolverShots = (g.revolverShots ?? 0) + 1;
-      hit(g, f, (g.revolverShots % 3 === 0 ? 5 : 2) + u);
+    case "proxyrevolver": {
+      const cursor = g.revolverShots ?? 0;
+      g.revolverShots = cursor + (f && f.fault > 0 ? 3 - (cursor % 3) : 1);
+      const charged = g.revolverShots % 3 === 0;
+      hit(g, f, (charged ? 5 : 2) + u, charged);
       break;
+    }
     case "pawnadvance":
       open(g, 1 + u);
       if (g.queue[0]?.uid === c.uid) g.mask += 2;
@@ -964,7 +1016,7 @@ function cmd(
     }
     case "indemnity":
       g.mask += 2 + u;
-      g.buffer += g.pings >= 1 ? 3 : 1;
+      g.buffer += g.pings >= 1 || g.flags.includes("takedown") ? 3 : 1;
       break;
     case "overprint":
       open(g, (previous && CARDS[previous.id].kind === "Operator" ? 3 : 1) + u);

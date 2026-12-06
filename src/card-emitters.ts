@@ -69,7 +69,7 @@ export const CARD_EMITTERS: Record<string,Drawing>={
   pullfuse: {"size":[368,355],"parts":{"runtime":[108,69],"locks":[271,226]}},
   groundwire: {"size":[353,255],"parts":{"buffer":[82,37],"mask":[247,201]}},
   splitwave: {"size":[384,227],"parts":{"damage":[63,111],"fault":[292,118]}},
-  proxyrevolver: {"size":[330,178],"parts":{"damage":[162,49]}},
+  proxyrevolver: {"size":[344,190],"parts":{"damage":[155,77]}},
   pawnadvance: {"size":[384,256],"parts":{"locks":[278,226],"mask":[83,118]}},
   knightfork: {"size":[361,256],"parts":{"locks":[75,199],"fault":[277,120]}},
   castlerook: {"size":[266,383],"parts":{"buffer":[133,191]}},

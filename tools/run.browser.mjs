@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { plan, die } from "./playtest.mjs";
+import { plan, die, chooseEdit, wantsExchange } from "./playtest.mjs";
 import { CARDS } from "../src/content.ts";
 import { eventReason, patchOffer, preview } from "../src/engine.ts";
 import { EVENTS } from "../src/missions.ts";
@@ -21,6 +21,10 @@ const result = {
   runner,
   seed,
   policy: "deliberate",
+  build: process.argv.includes("--build")
+    ? process.argv[process.argv.indexOf("--build") + 1]
+    : "first offer",
+  exits: { gate: 0, daemons: 0 },
   pace: process.env.PACE || "1x",
   clicks: 0,
   settlements: 0,
@@ -109,12 +113,35 @@ try {
       continue;
     }
     if (g.phase === "edit") {
+      if (wantsExchange(g)) {
+        await click("exchange");
+        const changed = await state(p);
+        assert.equal(changed.signatureExchanged, true);
+        result.edits.push(
+          "exchange for " +
+            CARDS[changed.offers.find((id) => !g.offers.includes(id))].name,
+        );
+        g = changed;
+      }
       const gear = p.locator("[data-a=buygear]:enabled");
       if (await gear.count()) {
         await gear.first().click();
         result.clicks++;
       }
-      if (await sel("choosepatch").count()) {
+      if (process.argv.includes("--build")) {
+        const { op, uid, id } = chooseEdit(await state(p), random);
+        if (op === "install" || op === "replace") {
+          await click("offer", id);
+          await click(op);
+          if (op === "replace") await click("doreplace", uid);
+          result.edits.push(op + " " + CARDS[id].name);
+        } else if (op === "patch") {
+          await click("choosepatch", uid);
+          result.edits.push(
+            "patch " + CARDS[g.deck.find((c) => c.uid === uid).id].name,
+          );
+        } else await click("skipedit");
+      } else if (await sel("choosepatch").count()) {
         await click("choosepatch");
         result.edits.push("patch");
       } else if (
@@ -155,6 +182,11 @@ try {
       { timeout: 35000 },
     );
     const n = await state(p);
+    // The UI can immediately settle a clear and advance to its service interrupt.
+    if (expected.phase === "clear" || expected.phase === "won") {
+      assert.notEqual(n.phase, "fight");
+      result.exits[expected.gate === 0 ? "gate" : "daemons"]++;
+    }
     assert.equal(n.strain, expected.strain);
     assert.equal(n.pings, expected.pings);
     result.cycles.push({
@@ -170,9 +202,12 @@ try {
   }
   g = await state(p);
   assert.ok(["won", "lost"].includes(g.phase));
+  if (g.phase === "won")
+    assert.equal(result.exits.gate + result.exits.daemons, 6);
   Object.assign(result, {
     outcome: g.phase,
     ending: g.ending,
+    deck: g.deck.map((c) => CARDS[c.id].name + (c.up ? " +" : "")),
     seconds: (Date.now() - begin) / 1000,
     playbackSeconds: result.cycles.reduce((a, v) => a + v.waitMs, 0) / 1000,
   });
