@@ -6,6 +6,8 @@ type Drawing = {
 };
 // prettier-ignore
 export const CARD_EMITTERS: Record<string,Drawing>={
+  loadedcache: {"size":[384,192],"parts":{"replay":[97,82],"runtime":[204,147]}},
+  badsector: {"size":[384,256],"parts":{"damage":[92,210],"buffer":[313,95]}},
   crack: {"size":[309,357],"parts":{"locks":[151,46],"damage":[155,210]}},
   ram: {"size":[368,187],"parts":{"damage":[26,102]}},
   jab: {"size":[378,234],"parts":{"damage":[276,69]}},

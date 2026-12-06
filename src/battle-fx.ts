@@ -8,7 +8,7 @@ import {
   programArt,
   type Effect,
 } from "./effect-art.ts";
-import { CARDS, FOES } from "./content.ts";
+import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
 import { card, execute, runnerLimits, rollText } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue } from "./audio.ts";
@@ -175,7 +175,7 @@ export async function playBattle(
         const receipt = document.createElement("strong");
         receipt.className = "roll-reveal";
         receipt.textContent = label;
-        const ink = EFFECTS[roll.id === "counterfeit" ? "cash" : "locks"].color;
+        const ink = EFFECTS[CARD_ROLLS[roll.id]!.effect].color;
         receipt.style.setProperty("--roll-ink", ink);
         if (e.replayOf === undefined && mini)
           caption.replaceChildren(mini, receipt);
@@ -186,6 +186,20 @@ export async function playBattle(
         const hand = app.querySelector<HTMLElement>(
           '[data-hand-uid="' + (e.replayOf ?? e.uid) + '"] .roll-badge',
         );
+        if (roll.reroll) {
+          receipt.textContent =
+            "Low " + roll.reroll.from + " · Loaded Cache rerolls";
+          receipt.style.setProperty("--roll-ink", EFFECTS.replay.color);
+          const cache = hud.querySelector<SVGSVGElement>(
+            '[data-resident="' + roll.reroll.driverUid + '"] .program-art',
+          );
+          if (cache) lightArt(cache, "replay");
+          if (hand) hand.textContent = "Low " + roll.reroll.from;
+          await wait(520);
+          cache?.querySelector('[data-lit="replay"]')?.remove();
+          receipt.textContent = label;
+          receipt.style.setProperty("--roll-ink", ink);
+        }
         if (hand) {
           hand.textContent = "Rolled " + roll.value;
           hand.classList.add("revealed");

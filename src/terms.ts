@@ -1,5 +1,7 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
 const definitions = {
+  "Low roll":
+    "Rolling the minimum when a Command fires. It counts for the rest of the cycle, even if Loaded Cache rerolls it. Dice revealed in hand are already fixed.",
   Roll: "A single value is fixed for this cycle. A range marked On execution rolls when the Command fires and rolls again on Replay. Each face is equally likely.",
   Hit: "A direct attack against Daemon Integrity. Buffer and Plating can absorb damage.",
   Heal: "Remove Strain from your runner, down to zero.",
@@ -125,6 +127,7 @@ const pigments: Partial<Record<Term, Effect>> = {
   "e-cash": "cash",
   Runtime: "runtime",
   Replay: "replay",
+  "Low roll": "replay",
   Jam: "jam",
 };
 const pattern = new RegExp(

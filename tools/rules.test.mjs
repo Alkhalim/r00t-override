@@ -11,6 +11,7 @@ import {
   EXCLUSIVE,
   FOES,
   RUNNERS,
+  runtimeOf,
 } from "../src/content.ts";
 import { NODES, EVENTS, ROOT_PROFILES, rootProfile } from "../src/missions.ts";
 import { LOADOUTS, MILESTONES, GEAR } from "../src/gear.ts";
@@ -275,6 +276,137 @@ test("execution dice stay hidden, branch over independent Replays and match the 
       }
     }
   }
+});
+
+function executeWithFaces(g, faces) {
+  const rolls = [];
+  let at = 0;
+  execute(
+    g,
+    (state, event) => {
+      for (const roll of event.rolls ?? []) {
+        rolls.push({
+          ...roll,
+          buffer: state.buffer,
+          pulses: event.driverPulses ?? [],
+        });
+      }
+    },
+    () => {
+      assert.ok(at < faces.length, "unexpected extra die");
+      return faces[at++];
+    },
+  );
+  assert.equal(at, faces.length, "all expected dice were rolled");
+  return rolls;
+}
+
+test("Underground starts with Bad Sector and can draft and patch its exclusive reroll Driver", () => {
+  const g = createGame("underground", 127);
+  assert.equal(g.deck.filter((c) => c.id === "badsector").length, 1);
+  assert.ok(draftPartners(g, "badsector").some((c) => c.id === "loadedcache"));
+  for (const id of ["badsector", "loadedcache"]) {
+    assert.equal(EXCLUSIVE[id], "underground");
+    assert.equal(CARDS[id].tier, "field");
+  }
+  assert.equal(runtimeOf(CARDS.loadedcache, false), 3);
+  assert.equal(runtimeOf(CARDS.loadedcache, true), 5);
+});
+
+test("Loaded Cache spends one shared retry per cycle and the original low still earns Buffer", () => {
+  const g = battle(["badsector", "repeat"], "underground");
+  const target = g.foes[0].uid;
+  g.foes[0].hp = g.foes[0].max = 30;
+  g.drivers = [700, 701].map((uid) => ({
+    uid,
+    id: "loadedcache",
+    time: 3,
+    up: false,
+  }));
+  queue(g, 0, target);
+  queue(g, 1);
+  const [first, replay] = executeWithFaces(g, [0, 2, 0]);
+  assert.deepEqual(first.reroll, { from: 1, driverUid: 700 });
+  assert.deepEqual(first.pulses, [{ uid: 700, effect: "replay" }]);
+  assert.deepEqual([first.value, first.lowBonus, first.buffer], [3, 3, 3]);
+  assert.deepEqual([replay.value, replay.lowBonus, replay.buffer], [1, 3, 6]);
+  assert.equal(replay.reroll, undefined);
+  assert.ok(
+    g.log.includes(
+      "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer.",
+    ),
+  );
+  assert.equal(g.cycle, 2);
+  g.deck[0].up = true;
+  queue(g, 0, target);
+  const [next] = executeWithFaces(g, [0, 0]);
+  assert.deepEqual([next.reroll.from, next.value, next.lowBonus], [2, 2, 3]);
+  queue(g, 0, target);
+  const [ordinary] = executeWithFaces(g, [1]);
+  assert.deepEqual(
+    [ordinary.value, ordinary.lowBonus, ordinary.buffer],
+    [3, undefined, 0],
+  );
+});
+
+test("the order of an install, a cash roll and Bad Sector changes which die gets rerolled", () => {
+  for (const installFirst of [true, false]) {
+    const g = battle(
+      ["loadedcache", "counterfeit", "badsector"],
+      "underground",
+    );
+    queue(g, installFirst ? 0 : 1);
+    queue(g, installFirst ? 1 : 0);
+    queue(g, 2, g.foes[0].uid);
+    const [cash, hit] = executeWithFaces(
+      g,
+      installFirst ? [0, 2, 2] : [0, 0, 2],
+    );
+    assert.equal(cash.value, installFirst ? 4 : 2);
+    assert.equal(!!cash.reroll, installFirst);
+    assert.equal(!!hit.reroll, !installFirst);
+    assert.equal(hit.value, 3);
+    assert.equal(hit.lowBonus, 3);
+  }
+});
+
+test("a visible minimum and an already-paid Counterfeit leave the reroll and bonus untouched", () => {
+  const g = battle(["sideband", "counterfeit", "badsector"], "underground");
+  while (cardRoll(g, g.deck[0]) !== 1) g.seed++;
+  g.nodeFlags.push("counterfeit");
+  g.drivers = [{ uid: 700, id: "loadedcache", time: 3, up: false }];
+  queue(g, 0, g.foes[0].uid);
+  queue(g, 1);
+  queue(g, 2, g.foes[0].uid);
+  const [hit] = executeWithFaces(g, [2]);
+  assert.equal(hit.lowBonus, undefined);
+  assert.equal(hit.reroll, undefined);
+  assert.equal(hit.buffer, 0);
+});
+
+test("forecast weights the conditional reroll and original-low payoff without consuming either", () => {
+  const g = battle(["loadedcache", "badsector"], "underground");
+  g.foes[0].hp = g.foes[0].max = 3;
+  queue(g, 0);
+  queue(g, 1, g.foes[0].uid);
+  const original = structuredClone(g);
+  const forecast = queueForecast(g);
+  assert.deepEqual(g, original);
+  assert.equal(forecast.possible.length, 5);
+  assert.ok(Math.abs(forecast.odds.clear - 4 / 9) < 1e-10);
+  const { rollRange, changes } = forecast.steps[1];
+  assert.equal(rollRange, "Roll 1–3 damage");
+  for (const line of ["33% cache reroll", "33% low-roll bonus", "Buffer 0–3"])
+    assert.ok(changes.includes(line), JSON.stringify(changes));
+});
+
+test("putting Bad Sector after a fresh cash die raises its shield chance from one third to five ninths", () => {
+  const g = battle(["counterfeit", "badsector"], "underground");
+  queue(g, 0);
+  queue(g, 1, g.foes[0].uid);
+  assert.ok(queueForecast(g).steps[1].changes.includes("56% low-roll bonus"));
+  assert.ok(reorderQueue(g, 1, 0));
+  assert.ok(queueForecast(g).steps[0].changes.includes("33% low-roll bonus"));
 });
 
 test("a threshold roll can skip a later card and avert a lethal Daemon action", () => {

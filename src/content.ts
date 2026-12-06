@@ -55,13 +55,13 @@ export const RUNNERS: Record<RunnerId, Runner> = {
   underground: {
     limits: { strain: 15, trace: 9 },
     name: "Underground",
-    role: "Signal pirate · Replay high rolls",
+    role: "Signal pirate · Replay and reroll",
     color: "#f5a45f",
     signature: "Loop Deck",
     portrait: "underground",
     deck: [
       "crack",
-      "jab",
+      "badsector",
       "sideband",
       "repeat",
       "loopdeck",
@@ -121,14 +121,46 @@ export const CARD_ROLLS: Partial<
       min: number;
       patchedMin: number;
       unit: string;
+      effect: "damage" | "trace" | "locks" | "cash";
       timing: "hand" | "execute";
     }
   >
 > = {
-  sideband: { min: 1, patchedMin: 2, unit: "damage", timing: "hand" },
-  counterfeit: { min: 2, patchedMin: 2, unit: "₠", timing: "execute" },
-  lever: { min: 2, patchedMin: 3, unit: "locks", timing: "execute" },
-  wash: { min: 2, patchedMin: 4, unit: "Trace", timing: "hand" },
+  sideband: {
+    min: 1,
+    patchedMin: 2,
+    unit: "damage",
+    effect: "damage",
+    timing: "hand",
+  },
+  counterfeit: {
+    min: 2,
+    patchedMin: 2,
+    unit: "₠",
+    effect: "cash",
+    timing: "execute",
+  },
+  badsector: {
+    min: 1,
+    patchedMin: 2,
+    unit: "damage",
+    effect: "damage",
+    timing: "execute",
+  },
+  lever: {
+    min: 2,
+    patchedMin: 3,
+    unit: "locks",
+    effect: "locks",
+    timing: "execute",
+  },
+  wash: {
+    min: 2,
+    patchedMin: 4,
+    unit: "Trace",
+    effect: "trace",
+    timing: "hand",
+  },
 };
 function define(
   id: string,
@@ -723,6 +755,30 @@ define(
   "Corpo",
 );
 define(
+  "loadedcache",
+  "Loaded Cache",
+  "Driver",
+  1,
+  "self",
+  "driver",
+  "Reroll the first low roll each cycle while online. Keep the new face.",
+  "Reroll the first low roll each cycle while online. Keep the new face.",
+  "Underground",
+  "field",
+  3,
+);
+define(
+  "badsector",
+  "Bad Sector",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Roll 1–3 damage. Gain 3 Buffer on a low roll here or earlier this cycle.",
+  "Roll 2–4 damage. Gain 3 Buffer on a low roll here or earlier this cycle.",
+  "Underground",
+);
+define(
   "backbeat",
   "Backbeat",
   "Driver",
@@ -947,6 +1003,10 @@ export const DRAFT_PARTNERS: Partial<Record<string, string[]>> = {
   backbeat: ["ghostbeat"],
   ghostbeat: ["backbeat"],
   sideband: ["ghostbeat"],
+  badsector: ["loadedcache", "lever"],
+  loadedcache: ["badsector", "lever"],
+  lever: ["loadedcache", "badsector"],
+  counterfeit: ["loadedcache", "badsector"],
   afterimage: ["overprint", "echo"],
   overprint: ["afterimage", "echo"],
   spotweld: ["splitwave", "pierce"],
@@ -978,6 +1038,8 @@ export const EXCLUSIVE: Record<string, RunnerId> = {
   settlement: "corpo",
   retainer: "corpo",
   backbeat: "underground",
+  badsector: "underground",
+  loadedcache: "underground",
   sideband: "underground",
   salvage: "specops",
   smoke: "specops",
@@ -1015,6 +1077,7 @@ export function runtimeOf(d: CardDef, up: boolean) {
     (up &&
     [
       "loopdeck",
+      "loadedcache",
       "rangefinder",
       "plate",
       "limiter",

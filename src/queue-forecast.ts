@@ -188,7 +188,7 @@ function simulate(g: Game, sampleFace: () => number) {
 export function queueForecast(g: Game) {
   // Follow the real command path. A skipped slot or an already-paid
   // Counterfeit creates no branches. Each re-executed Unseal gets its own die.
-  type Branch = ReturnType<typeof simulate>;
+  type Branch = ReturnType<typeof simulate> & { probability: number };
   const branches: Branch[] = [];
   const pending: number[][] = [[]];
   const odds = { clear: 0, loss: 0 };
@@ -202,10 +202,10 @@ export function queueForecast(g: Game) {
       }
       return path[at++];
     });
-    branches.push(branch);
     // A branch that closes the gate early never pays the probability cost
     // of later dice. Each actual die has three equally likely faces.
     const probability = 3 ** -at;
+    branches.push({ ...branch, probability });
     if (branch.final.phase === "lost") odds.loss += probability;
     if (branch.final.phase === "clear" || branch.final.phase === "won")
       odds.clear += probability;
@@ -241,6 +241,21 @@ export function queueForecast(g: Game) {
     const common = step.changes.filter((c) =>
       variants.every((s) => s.changes.includes(c)),
     );
+    if (rolls.length) {
+      const chance = (matches: (r: RollReceipt) => boolean) =>
+        Math.round(
+          100 *
+            branches.reduce(
+              (sum, b) =>
+                sum + (b.frames[i]?.rolls.some(matches) ? b.probability : 0),
+              0,
+            ),
+        );
+      const reroll = chance((r) => !!r.reroll);
+      const bonus = chance((r) => !!r.lowBonus);
+      if (reroll) common.push(reroll + "% cache reroll");
+      if (bonus) common.push(bonus + "% low-roll bonus");
+    }
     const varying = (label: string, delta: (f: SlotFrame) => number) => {
       const values = frames.map(delta);
       if (!reached) values.push(0);

@@ -1019,14 +1019,22 @@ export function reorderQueue(g: Game, from: number, to: number) {
   g.queue.splice(to, 0, step);
   return true;
 }
-export type RollReceipt = { id: string; value: number };
+export type RollReceipt = {
+  id: string;
+  value: number;
+  reroll?: { from: number; driverUid: number };
+  lowBonus?: number;
+};
 export function rollText(roll: RollReceipt) {
   return (
     CARDS[roll.id].name +
     " rolled " +
+    (roll.reroll ? roll.reroll.from + " → " : "") +
     roll.value +
     " " +
-    CARD_ROLLS[roll.id]!.unit
+    CARD_ROLLS[roll.id]!.unit +
+    (roll.reroll ? " (Loaded Cache)" : "") +
+    (roll.lowBonus ? " · +" + roll.lowBonus + " Buffer" : "")
   );
 }
 function resolveRoll(
@@ -1038,12 +1046,25 @@ function resolveRoll(
   const range = CARD_ROLLS[c.id]!;
   // Every hypothetical execution also advances its cloned run stream once,
   // keeping later draws aligned with the corresponding real execution.
-  const sample = random(g);
-  const face = sampleFace ? sampleFace() : Math.floor(sample * 3);
-  const roll = {
-    id: c.id,
-    value: (c.up ? range.patchedMin : range.min) + face,
+  const min = c.up ? range.patchedMin : range.min;
+  const draw = () => {
+    const sample = random(g);
+    return min + (sampleFace ? sampleFace() : Math.floor(sample * 3));
   };
+  const roll: RollReceipt = { id: c.id, value: draw() };
+  if (roll.value === min) {
+    once(g, "lowRoll");
+    const cache = hasDriver(g, "loadedcache");
+    if (cache && once(g, "cacheReroll")) {
+      roll.reroll = { from: roll.value, driverUid: cache.uid };
+      roll.value = draw();
+      driverFired(g, cache, "replay");
+    }
+  }
+  if (c.id === "badsector" && g.flags.includes("lowRoll")) {
+    roll.lowBonus = 3;
+    g.buffer += roll.lowBonus;
+  }
   (event.rolls ??= []).push(roll);
   log(g, rollText(roll) + ".");
   return roll.value;
@@ -1063,6 +1084,9 @@ function cmd(
     return;
   }
   switch (c.id) {
+    case "badsector":
+      hit(g, f, resolveRoll(g, c, event, sampleFace));
+      break;
     case "proxyrevolver": {
       const cursor = g.revolverShots ?? 0;
       g.revolverShots = cursor + (f && f.fault > 0 ? 3 - (cursor % 3) : 1);

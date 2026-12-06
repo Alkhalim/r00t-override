@@ -23,7 +23,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
 | Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its drum, or use Knight Fork’s Fault to prime the piercing shot immediately. |
-| Underground | 15 | 9 | 3 modules of choice | Replay Sideband when its visible damage roll is high. Unseal rolls when it fires and rolls again on Replay. Counterfeit pays a random 2–4 e-cash on its first use each layer. |
+| Underground | 15 | 9 | 3 modules of choice | Start with Bad Sector. Queue it after an execution roll for another chance at 3 Buffer, or Replay it to collect the bonus again. Draft Loaded Cache to reroll the first minimum each cycle. |
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 

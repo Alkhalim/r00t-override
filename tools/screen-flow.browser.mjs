@@ -168,6 +168,39 @@ try {
   );
   await fast.close();
 
+  const gamble = createGame("underground", 731);
+  selectRoute(gamble, "bell-buoy");
+  gamble.foes[0].hp = gamble.foes[0].max = 3;
+  const sector = gamble.deck.find((c) => c.id === "badsector");
+  const cache = { uid: gamble.nextId++, id: "loadedcache", up: false };
+  gamble.deck.push(cache);
+  gamble.hand = [cache.uid, sector.uid];
+  assert.ok(enqueue(gamble, cache.uid, "self"));
+  assert.ok(enqueue(gamble, sector.uid, gamble.foes[0].uid));
+  gamble.rng = 5; // First face is the minimum, second face is the maximum.
+  const combo = await load(gamble);
+  assert.match(
+    await combo.locator(".forecast-action").innerText(),
+    /44% clear/,
+  );
+  await click(combo, "planview");
+  const plan = await combo.getByRole("dialog").innerText();
+  assert.match(plan, /33% cache reroll/);
+  assert.match(plan, /33% low-roll bonus/);
+  await click(combo, "close");
+  await click(combo, "execute");
+  await combo
+    .locator(".roll-reveal", { hasText: "Low 1 · Loaded Cache rerolls" })
+    .waitFor();
+  await combo
+    .locator(`[data-resident="${cache.uid}"] [data-lit="replay"]`)
+    .waitFor({ state: "attached" });
+  const finalRoll = "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer";
+  await combo.locator(".roll-reveal", { hasText: finalRoll }).waitFor();
+  await screen(combo, "clear");
+  assert.ok((await state(combo)).log.includes(finalRoll + "."));
+  await combo.close();
+
   const archive = await load(encounter("offline", true), {
     mobile: true,
     fallback: true,
