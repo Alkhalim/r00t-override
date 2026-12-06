@@ -108,5 +108,7 @@ Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json
 
 Each card illustration uses colored accents on the parts that carry its effects. Crack has an amber lock and a vermilion fracture. On Blood Key, rose marks the Strain cost. A patch lights up a new accent if it adds an effect. **Help → Artwork colors** lets you compare examples for all 13 colors. The same hues identify keywords, the lit part of the resolving card, its signal, and the value changed at the destination. A Command arrow, Operator link, or Driver dial sits at the upper right of the card name. The effect palette and per-card placements live in `src/effect-art.ts`.
 
+All 16 Daemons have original illustrations with their functional colors painted into the machinery. A Daemon’s intent and its armed component share a color. During playback the signal starts at that component. A queued jam or a change in available targets updates the preview.
+
 The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the five CC0 recordings behind 17 short cues and variants. Use **Help → Sound check** to audition cues and save an effects level. With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
 

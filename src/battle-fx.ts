@@ -1,3 +1,4 @@
+import { daemonPlan, fireEmitter } from "./daemon-intent.ts";
 import { pulsePatch } from "./patch-bay.ts";
 import { EFFECTS, lightArt, programArt, type Effect } from "./effect-art.ts";
 import { FOES } from "./content.ts";
@@ -147,7 +148,24 @@ export async function playBattle(
         e.kind === "enemy"
           ? FOES[before.foes.find((f) => f.uid === e.uid)!.id].name
           : "";
-      caption.textContent = sourceName ? sourceName + " · " + e.label : e.label;
+      const actor = e.move && before.foes.find((f) => f.uid === e.uid);
+      const intent =
+        e.move && actor
+          ? daemonPlan(actor, e.move, before, e.label === "Suppressed")
+          : undefined;
+      caption.textContent = sourceName
+        ? sourceName + " · " + (intent?.label ?? e.label)
+        : e.label;
+      if (source && intent) {
+        fireEmitter(source, intent);
+        if (intent.effect) {
+          source.style.setProperty(
+            "--signal-ink",
+            EFFECTS[intent.effect].color,
+          );
+          caption.style.color = EFFECTS[intent.effect].color;
+        }
+      }
       const handArt = (uid: number | undefined) =>
         uid === undefined
           ? null
@@ -236,7 +254,7 @@ export async function playBattle(
         const old = before.foes.find((x) => x.uid === f.uid),
           el = foeEl(f.uid);
         if (!old) {
-          signal(source, "Replicated");
+          signal(source, "Replicated", "replay");
           continue;
         }
         if (!el) continue;
@@ -330,15 +348,31 @@ export async function playBattle(
           e.label === "Suppressed" ? "Suppressed" : "No change",
           e.label === "Suppressed" ? "jam" : undefined,
         );
-      } else if (!affected.size && source)
-        signal(source, e.label, e.label === "Suppressed" ? "jam" : undefined);
+      } else if (!affected.size && source) {
+        let localLabel = intent?.label ?? e.label;
+        if (e.move && e.label !== "Suppressed") {
+          if (e.move.kind === "countdown") localLabel = "Charging";
+          else if (e.move.kind === "trace" || e.move.kind === "survey")
+            localLabel = "Report dampened";
+          else if (e.move.kind === "repair") localLabel = "Gate full";
+          else if (e.move.kind === "mend") localLabel = "At full Integrity";
+        }
+        signal(
+          source,
+          localLabel,
+          intent?.effect ?? (e.label === "Suppressed" ? "jam" : undefined),
+        );
+      }
       const jack = current
         ? get('[data-input="' + current.uid + '"] .jack')
         : source;
       for (const [effect, signals] of groups) {
         if (skip) break;
         layer.replaceChildren();
-        const pigment = effect ? EFFECTS[effect].color : "#b5b6c0";
+        const emission =
+          source && intent ? fireEmitter(source, intent, effect) : undefined;
+        const sourceColor = emission?.effect ?? effect;
+        const pigment = sourceColor ? EFFECTS[sourceColor].color : "#b5b6c0";
         caption.style.color = pigment;
         source?.style.setProperty("--signal-ink", pigment);
         // Only the active instance is lit. Other copies of the same art share SVG defs.
@@ -368,6 +402,7 @@ export async function playBattle(
         }
         const rect = jack?.getBoundingClientRect();
         const point =
+          emission?.point ??
           [...lit.values()].find(
             (p) =>
               p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight,
@@ -377,7 +412,7 @@ export async function playBattle(
             : undefined);
         for (const { el } of signals) {
           if (point && (lit.size || (jack !== el && !source?.contains(el))))
-            connect(layer, point, el, effect);
+            connect(layer, point, el, sourceColor);
         }
         await wait(245);
         if (skip) break;
@@ -424,6 +459,11 @@ export async function playBattle(
             (before.foes.find((v) => v.uid === f.uid)?.hp ?? 0) > 0,
         );
       await wait(quiet && !consequential ? 185 : consequential ? 620 : 465);
+      if (intent && source) {
+        source.querySelector(".firing")?.classList.remove("firing");
+        source.querySelector(".emission-wave")?.remove();
+        source.querySelector(".daemon-display")?.classList.add("acted");
+      }
       source?.classList.remove("fx-source");
       source?.style.removeProperty("--signal-ink");
       caption.style.removeProperty("color");

@@ -1,3 +1,9 @@
+import {
+  daemonFigure,
+  intentMarkup,
+  inactivePlan,
+  type DaemonPlan,
+} from "./daemon-intent.ts";
 import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
 import { queueForecast } from "./queue-forecast.ts";
 import { mountPatchBay } from "./patch-bay.ts";
@@ -37,8 +43,6 @@ import {
   node,
   card,
   alive,
-  intent,
-  intentText,
   validTargets,
   usedSlots,
   slotCapacity,
@@ -341,9 +345,8 @@ function artCard(
 function daemonArt(id: string) {
   return sprite("daemons", id, "daemon-art");
 }
-function enemy(f: Foe, p: Game) {
+function enemy(f: Foe, p: Game, planned?: DaemonPlan) {
   const x = g!,
-    m = intent(x, f),
     hp = p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp;
   const targeting =
     selected !== null &&
@@ -366,13 +369,15 @@ function enemy(f: Foe, p: Game) {
     x.queue.length && hp !== f.hp
       ? `<span class="projected">${hp < f.hp ? "−" : "+"}${Math.abs(hp - f.hp)}</span>`
       : "";
-  const move = f.skip ? "Jammed" : intentText(m);
+  const plan =
+    planned ?? inactivePlan(hp === 0 ? "Offline before action" : "No action");
+  const move = plan.label;
   return `<button class="foe ${targeting ? "targetable" : ""}" data-foe="${f.uid}" data-a="${targeting ? "target" : "enemyinfo"}" data-v="${f.uid}" aria-label="${targeting ? "Target" : "Inspect"} ${FOES[f.id].name}, ${f.hp} Integrity. ${move}.">
-    <div class="daemon-stage" data-program="${f.id}" style="--projection:url(./art/daemons/${f.id}.webp);--delay:-${f.uid % 11}s">${daemonArt(f.id)}</div>
+    <div class="daemon-stage" data-program="${f.id}">${daemonFigure(f.id, plan)}</div>
     <div class="enemy-metrics"><div class="enemy-card"><h3 class="window-title">${FOES[f.id].name}</h3>
       <div class="integrity"><strong><b class="live-hp">${f.hp}</b>/${f.max}</strong>${change}<small>Integrity</small></div>
       <div class="hpbar" style="--n:${f.max}" aria-hidden="true"><i style="width:${(100 * f.hp) / f.max}%"></i>${x.queue.length && hp < f.hp ? `<b style="left:${(100 * hp) / f.max}%;width:${(100 * (f.hp - hp)) / f.max}%"></b>` : ""}</div>
-    </div><span class="intent ${m.kind}">${escape(move)}</span><div class="foe-tags">${tags}</div></div>
+    </div><span class="intent" data-intent="${plan.effect ?? "idle"}" style="--intent-ink:${plan.effect ? EFFECTS[plan.effect].color : "var(--muted)"}">${intentMarkup(plan)}</span><div class="foe-tags">${tags}</div></div>
   </button>`;
 }
 function previewLine(p: Game) {
@@ -408,7 +413,7 @@ function fight() {
   const x = g!,
     n = node(x),
     active = selected !== null ? card(x, selected) : undefined,
-    { final: forecast, steps } = queueForecast(x);
+    { final: forecast, steps, daemons } = queueForecast(x);
   const gt = !!active && validTargets(x, active).some((v) => v === "gate");
   const held = Math.max(0, ...alive(x).map(interlock));
   const gates = Array.from(
@@ -499,7 +504,7 @@ function fight() {
       : `<span class="forecast-label">On pass</span><span>${previewLine(forecast)}</span>`;
   return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}">${status(true)}
     <div class="foes">${alive(x)
-      .map((f) => enemy(f, forecast))
+      .map((f) => enemy(f, forecast, daemons[f.uid]))
       .join("")}</div>
     <button class="gate ${gt ? "targetable" : ""}" data-a="${gt ? "target" : "gateinfo"}" data-v="gate"><div class="window-title">Exit gate</div>
       <div class="locksegments" aria-hidden="true">${gates}</div>
@@ -813,7 +818,8 @@ function renderModal() {
   if (modal === "enemyinfo" && x) {
     const f = x.foes.find((v) => v.uid === Number(modalArg))!;
     title = FOES[f.id].name;
-    body = `<div class="inspect-art">${daemonArt(f.id)}</div><p>${FOES[f.id].about}</p><p><b>${f.hp}/${f.max} Integrity</b> · Next: ${intentText(intent(x, f))}.</p><p class="muted">Choose a targeted card from your hand to act on this Daemon.</p>`;
+    const plan = queueForecast(x).daemons[f.uid] ?? inactivePlan("No action");
+    body = `<div class="inspect-art">${daemonFigure(f.id, plan)}</div><p>${FOES[f.id].about}</p><p><b>${f.hp}/${f.max} Integrity</b> · ${intentMarkup(plan)}.</p><p class="muted">Choose a targeted card from your hand to act on this Daemon.</p>`;
   }
   if (modal === "gateinfo") {
     title = "Exit gate";

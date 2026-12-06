@@ -1,3 +1,4 @@
+import { daemonPlan, type DaemonPlan } from "./daemon-intent.ts";
 import { CARDS, FOES } from "./content.ts";
 import { card, execute, runnerLimits } from "./engine.ts";
 import type { Game } from "./engine.ts";
@@ -99,6 +100,7 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
 export function queueForecast(g: Game) {
   const final = structuredClone(g);
   let before = snapshot(g);
+  const daemons: Record<number, DaemonPlan> = {};
   const steps = g.queue.map((q, i): CardOutcome => {
     const d = CARDS[card(g, q.uid).id];
     const previous = i > 0 ? g.queue[i - 1] : undefined;
@@ -112,6 +114,15 @@ export function queueForecast(g: Game) {
   });
   execute(final, (state, beat) => {
     const after = snapshot(state);
+    if (beat.kind === "enemy" && beat.move) {
+      const actor = before.foes.find((f) => f.uid === beat.uid)!;
+      daemons[actor.uid] = daemonPlan(
+        actor,
+        beat.move,
+        before,
+        beat.label === "Suppressed",
+      );
+    }
     if (beat.kind === "card") {
       const i = steps.findIndex((s) => s.uid === beat.uid),
         step = steps[i];
@@ -144,5 +155,5 @@ export function queueForecast(g: Game) {
         final.phase === "lost"
           ? "Link lost before this slot"
           : "Layer cleared before this slot";
-  return { final, steps };
+  return { final, steps, daemons };
 }

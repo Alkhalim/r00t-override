@@ -8,6 +8,7 @@ import {
 } from "../src/engine.ts";
 import { EVENTS, LAYERS, NODES } from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
+import { EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
   process.env.PLAYWRIGHT_MODULE || "playwright",
@@ -67,6 +68,9 @@ try {
   const skins = [
     ...Object.keys(CARDS).map((k) => "cards/" + k),
     ...Object.keys(FOES).map((k) => "daemons/" + k),
+    ...Object.entries(EMITTERS).flatMap(([id, regions]) =>
+      Object.keys(regions).map((key) => "daemons/emitters/" + id + "-" + key),
+    ),
     ...EVENTS.map((e) => "events/" + e.id),
     "events/layer",
     "events/ferry",
@@ -205,7 +209,7 @@ try {
   }
   assert.deepEqual(bad, []);
   console.log(
-    "Decoded all 96 sprites and six layer diagrams. Resumed six layers and 13 interrupts by saved ID. Checked mobile width, reduced motion, mute, persisted volume and playback to the end of all 17 audio files.",
+    "Decoded all sprites, Daemon emitter layers, and six layer diagrams. Resumed six layers and 13 interrupts by saved ID. Checked mobile width, reduced motion, mute, persisted volume and playback to the end of all 17 audio files.",
   );
 } finally {
   await browser.close();

@@ -1,6 +1,8 @@
 import { queueForecast } from "../src/queue-forecast.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 import test from "node:test";
+import { daemonPlan } from "../src/daemon-intent.ts";
+import { EMITTERS } from "../src/daemon-emitters.ts";
 import assert from "node:assert/strict";
 import { CARDS, EXCLUSIVE, FOES, RUNNERS } from "../src/content.ts";
 import { NODES, EVENTS } from "../src/missions.ts";
@@ -66,6 +68,42 @@ test("art colors cover every program and change when a patch adds an effect", ()
   assert.deepEqual(effectsOf("repeat", true), ["replay", "buffer"]);
   assert.deepEqual(effectsOf("imprint"), ["replay"]);
   assert.deepEqual(effectsOf("imprint", true), ["replay", "mask"]);
+});
+
+test("every Daemon intent has an authored emitter and forecast follows the resolved move", () => {
+  assert.deepEqual(Object.keys(EMITTERS).sort(), Object.keys(FOES).sort());
+  for (const id of Object.keys(FOES)) {
+    const seen = new Set();
+    for (let cycle = 1; cycle <= 6; cycle++) {
+      for (const loaded of [false, true]) {
+        const g = battle(["crack"]);
+        const actor = g.foes[0];
+        actor.id = id;
+        actor.hp = 5;
+        actor.max = 12;
+        actor.born = 0;
+        g.cycle = cycle;
+        g.strain = 0;
+        g.buffer = 0;
+        if (loaded) {
+          g.mask = 1;
+          g.drivers = [{ id: "plate", uid: 110, up: false, time: 2 }];
+          g.foes.push({ ...actor, uid: actor.uid + 30, id: "sentry" });
+        }
+        const predicted = queueForecast(g).daemons[actor.uid];
+        const expected = daemonPlan(actor, intent(g, actor), g);
+        assert.deepEqual(predicted, expected, id);
+        for (const { part } of predicted.channels) {
+          assert.ok(EMITTERS[id][part], id + " " + part);
+          seen.add(part);
+        }
+      }
+    }
+    assert.deepEqual([...seen].sort(), Object.keys(EMITTERS[id]).sort(), id);
+  }
+  const g = battle(["blackout"]);
+  queue(g, 0, g.foes[0].uid);
+  assert.deepEqual(queueForecast(g).daemons[g.foes[0].uid].channels, []);
 });
 
 function battle(ids, runner = "corpo", nodeId = "bell-buoy") {

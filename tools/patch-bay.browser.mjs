@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { createGame, enqueue, selectRoute, preview } from "../src/engine.ts";
 import { CARDS } from "../src/content.ts";
+import { EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
   process.env.PLAYWRIGHT_MODULE || "playwright",
@@ -194,6 +195,96 @@ async function drag(
   }
   if (!(await p.locator(".awaiting-target").count())) await wired(p);
 }
+async function daemonSignals(p) {
+  const g = board(["crack", "mask", "spore", "repeat", "plate"]);
+  g.mask = 0;
+  g.foes[0].born = 0;
+  g.cycle = 2;
+  g.foes[0].id = "sentry";
+  await seed(p, g);
+  await p.setViewportSize({ width: 1140, height: 770 });
+  const foe = p.locator(".foe").first();
+  const part = (key) => foe.locator('.daemon-emitter[data-part="' + key + '"]');
+  assert.equal(await foe.locator(".intent").textContent(), "Report +2");
+  assert.equal(
+    await foe.locator(".intent").evaluate((el) => getComputedStyle(el).color),
+    "rgb(250, 82, 172)",
+  );
+  assert.match(await part("trace").getAttribute("class"), /ready/);
+  assert.doesNotMatch(await part("damage").getAttribute("class"), /ready/);
+  if (process.env.DAEMON_PREVIEW)
+    await p
+      .locator(".opponents")
+      .screenshot({ path: process.env.DAEMON_PREVIEW + "-intent.png" });
+  async function checkEmission(outcome) {
+    await hit(p, "execute");
+    await hit(p, "commit");
+    const firing = foe.locator('.daemon-emitter.firing[data-part="trace"]');
+    await firing.waitFor({ state: "attached" });
+    const cost = p.locator('.fx-float[data-effect="' + outcome + '"]').first();
+    await cost.waitFor();
+    assert.equal(
+      await p.locator(".fx-wires path").first().getAttribute("data-effect"),
+      "trace",
+    );
+    const delta = await firing.evaluate((el, xy) => {
+      const pos = new DOMPoint(...xy).matrixTransform(
+        el.ownerSVGElement.getScreenCTM(),
+      );
+      const pin = document.querySelector(".fx-wires circle");
+      return Math.hypot(
+        pos.x - Number(pin.getAttribute("cx")),
+        pos.y - Number(pin.getAttribute("cy")),
+      );
+    }, EMITTERS.sentry.trace);
+    assert.ok(delta < 1, "Signal starts on the painted lens");
+    if (process.env.DAEMON_PREVIEW && outcome === "trace")
+      await p
+        .locator(".opponents")
+        .screenshot({ path: process.env.DAEMON_PREVIEW + "-fire.png" });
+    await p.locator("#app.running").waitFor({ state: "detached" });
+  }
+  await checkEmission("trace");
+  assert.equal(await read(p).then((g) => g.trace), 3);
+  assert.match(await part("damage").getAttribute("class"), /ready/);
+  g.mask = 2;
+  await p.setViewportSize({ width: 360, height: 800 });
+  await seed(p, g);
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth === innerWidth),
+  );
+  await checkEmission("mask");
+  assert.equal(await read(p).then((g) => g.trace), 1);
+  g.foes[0].skip = true;
+  await seed(p, g);
+  assert.equal(await foe.locator(".daemon-emitter.ready").count(), 0);
+  assert.equal(await foe.locator(".intent").textContent(), "Jammed");
+  await hit(p, "execute");
+  await hit(p, "commit");
+  await p.locator('.fx-float[data-effect="jam"]').first().waitFor();
+  assert.equal(await foe.locator(".daemon-emitter.firing").count(), 0);
+  await p.locator("#app.running").waitFor({ state: "detached" });
+  g.foes[0].id = "medusa";
+  g.cycle = 1;
+  g.mask = 1;
+  g.foes[0].skip = false;
+  await seed(p, g);
+  assert.equal(await foe.locator(".daemon-emitter.ready").count(), 2);
+  await hit(p, "execute");
+  await hit(p, "commit");
+  await p
+    .locator('.fx-wires path[data-effect="damage"]')
+    .first()
+    .waitFor({ state: "attached" });
+  assert.match(await part("damage").getAttribute("class"), /firing/);
+  await p
+    .locator('.fx-wires path[data-effect="mask"]')
+    .first()
+    .waitFor({ state: "attached" });
+  assert.match(await part("mask").getAttribute("class"), /firing/);
+  await p.locator("#app.running").waitFor({ state: "detached" });
+}
+
 async function effectSignals(p) {
   const g = board(["crack", "splice", "graft", "retainer", "loopdeck"]);
   enqueue(g, 101, "gate");
@@ -596,6 +687,7 @@ try {
   await hit(t, "close");
   assert.equal(await t.locator(".hand .window-title > .art-trace").count(), 5);
   await effectSignals(p);
+  await daemonSignals(p);
   assert.deepEqual(errors, []);
   console.log(
     "Passed socket and plug geometry, 0–4 cables, duplicate programs, two-slot programs, colors, live drag, keyboard, touch, cancellation, resume, animation order, skip and reduced motion.",

@@ -1027,6 +1027,7 @@ export type CombatBeat = {
   kind: "card" | "enemy" | "corruption" | "overload" | "sweep" | "runtime";
   uid?: number;
   label: string;
+  move?: Move;
   replayOf?: number;
   corruptionDamage?: Record<number, number>;
 };
@@ -1154,6 +1155,7 @@ export function execute(
         act(g, f, m);
         beat?.(g, {
           kind: "enemy",
+          move: m,
           uid: f.uid,
           label: skipped ? "Suppressed" : intentText(m),
         });
