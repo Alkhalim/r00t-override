@@ -78,6 +78,12 @@ async function load(
           value: undefined,
         });
       window.stampSeen = false;
+      window.cues = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (...args) {
+        window.cues.push(this.src.split("/").pop());
+        return play.apply(this, args);
+      };
       new MutationObserver(() => {
         if (document.querySelector(".board-verdict")) window.stampSeen = true;
       }).observe(document, { childList: true, subtree: true });
@@ -197,7 +203,18 @@ try {
     .waitFor({ state: "attached" });
   const finalRoll = "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer";
   await combo.locator(".roll-reveal", { hasText: finalRoll }).waitFor();
+  assert.equal(await combo.locator(".roll-value").innerText(), "1 → 3 damage");
+  assert.equal(await combo.locator(".roll-bonus").innerText(), "+3 Buffer");
+  await combo
+    .locator('.foe[data-integrity="critical"] .lost-integrity')
+    .waitFor({ state: "attached" });
   await screen(combo, "clear");
+  const comboSounds = await combo.evaluate(() =>
+    window.cues.filter((name) =>
+      ["reroll.ogg", "impact.ogg", "lowbonus.ogg"].includes(name),
+    ),
+  );
+  assert.deepEqual(comboSounds, ["reroll.ogg", "impact.ogg", "lowbonus.ogg"]);
   assert.ok((await state(combo)).log.includes(finalRoll + "."));
   await combo.close();
 

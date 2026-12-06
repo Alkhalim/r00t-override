@@ -1,5 +1,5 @@
 import { transmit, impact } from "./signal-fx.ts";
-import { daemonPlan, fireEmitter } from "./daemon-intent.ts";
+import { daemonPlan, fireEmitter, integrityBand } from "./daemon-intent.ts";
 import { pulsePatch } from "./patch-bay.ts";
 import {
   EFFECTS,
@@ -11,7 +11,7 @@ import {
 import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
 import { card, execute, runnerLimits, rollText } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
-import { cue } from "./audio.ts";
+import { cue, type Sound } from "./audio.ts";
 import { pace, motionScale, outcome } from "./screen-flow.ts";
 
 import { snapshot, names, foeStats, resources } from "./queue-forecast.ts";
@@ -174,8 +174,8 @@ export async function playBattle(
         const label = rollText(roll);
         const receipt = document.createElement("strong");
         receipt.className = "roll-reveal";
-        receipt.textContent = label;
-        const ink = EFFECTS[CARD_ROLLS[roll.id]!.effect].color;
+        const range = CARD_ROLLS[roll.id]!;
+        const ink = EFFECTS[range.effect].color;
         receipt.style.setProperty("--roll-ink", ink);
         if (e.replayOf === undefined && mini)
           caption.replaceChildren(mini, receipt);
@@ -187,6 +187,7 @@ export async function playBattle(
           '[data-hand-uid="' + (e.replayOf ?? e.uid) + '"] .roll-badge',
         );
         if (roll.reroll) {
+          cue("reroll");
           receipt.textContent =
             "Low " + roll.reroll.from + " · Loaded Cache rerolls";
           receipt.style.setProperty("--roll-ink", EFFECTS.replay.color);
@@ -197,8 +198,26 @@ export async function playBattle(
           if (hand) hand.textContent = "Low " + roll.reroll.from;
           await wait(520);
           cache?.querySelector('[data-lit="replay"]')?.remove();
-          receipt.textContent = label;
           receipt.style.setProperty("--roll-ink", ink);
+        }
+        receipt.replaceChildren(
+          document.createTextNode(CARDS[roll.id].name + " rolled "),
+        );
+        receipt.setAttribute("aria-label", label);
+        const value = document.createElement("b");
+        value.className = "roll-value";
+        value.textContent =
+          (roll.reroll ? roll.reroll.from + " → " : "") +
+          roll.value +
+          " " +
+          range.unit;
+        receipt.append(value);
+        if (roll.reroll) receipt.append(" (Loaded Cache)");
+        if (roll.lowBonus) {
+          const bonus = document.createElement("span");
+          bonus.className = "roll-bonus";
+          bonus.textContent = "+" + roll.lowBonus + " Buffer";
+          receipt.append(" · ", bonus);
         }
         if (hand) {
           hand.textContent = "Rolled " + roll.value;
@@ -307,6 +326,26 @@ export async function playBattle(
                   hp.textContent = String(value);
                   const bar = el.querySelector<HTMLElement>(".hpbar i")!;
                   bar.style.width = (100 * value) / f.max + "%";
+                  el.dataset.integrity = integrityBand(value, f.max);
+                  if (delta < 0) {
+                    const trail = document.createElement("span");
+                    trail.className = "lost-integrity";
+                    trail.style.left = bar.style.width;
+                    trail.style.width = (-100 * delta) / f.max + "%";
+                    trail.style.setProperty(
+                      "--impact-color",
+                      EFFECTS[effect].color,
+                    );
+                    bar
+                      .parentElement!.querySelector(".lost-integrity")
+                      ?.remove();
+                    bar.after(trail);
+                    trail.addEventListener(
+                      "animationend",
+                      () => trail.remove(),
+                      { once: true },
+                    );
+                  }
                   if (value === 0) el.classList.add("fx-offline");
                 },
               );
@@ -410,6 +449,25 @@ export async function playBattle(
             ...orderedEffects(current.id, current.up),
           ]
         : [];
+      // Play the main cue when its packet lands. The low-roll shield has its
+      // own confirmation, so a damage-plus-shield command can be heard in order.
+      let mainSound: [Effect, Sound] | undefined;
+      if (state.pings > before.pings) mainSound = ["trace", "ping"];
+      else if (state.strain > before.strain) mainSound = ["strain", "strain"];
+      else if (state.trace > before.trace) mainSound = ["trace", "report"];
+      else if (
+        state.drivers.some((d) => !before.drivers.some((p) => p.uid === d.uid))
+      )
+        mainSound = ["runtime", "install"];
+      else if (
+        state.foes.some(
+          (f) => f.hp < (before.foes.find((x) => x.uid === f.uid)?.hp ?? f.hp),
+        )
+      )
+        mainSound = [groups.has("damage") ? "damage" : "corruption", "impact"];
+      else if (state.gate !== before.gate) mainSound = ["locks", "gate"];
+      else if (state.buffer !== before.buffer) mainSound = ["buffer", "shield"];
+      else if (state.mask !== before.mask) mainSound = ["mask", "shield"];
       for (const effect of new Set([...ordered, ...groups.keys()])) {
         const signals = groups.get(effect);
         if (!signals) continue;
@@ -502,6 +560,9 @@ export async function playBattle(
         }
         await wait(245);
         if (skip) break;
+        if (effect === "buffer" && e.rolls?.some((r) => r.lowBonus))
+          cue("lowbonus");
+        else if (mainSound && effect === mainSound[0]) cue(mainSound[1]);
         layer
           .querySelectorAll(".signal-packet,.signal-comet")
           .forEach((packet) => packet.remove());
@@ -518,24 +579,6 @@ export async function playBattle(
         if (groups.size > 1) await wait(110);
       }
       if (skip) break;
-      const tookHit = state.foes.some(
-        (f) => f.hp < (before.foes.find((x) => x.uid === f.uid)?.hp ?? f.hp),
-      );
-      if (state.pings > before.pings) cue("ping");
-      else if (state.strain > before.strain) cue("strain");
-      else if (
-        state.trace + state.pings * runnerLimits(g.runner).trace >
-        before.trace + before.pings * runnerLimits(g.runner).trace
-      )
-        cue("report");
-      else if (
-        state.drivers.some((d) => !before.drivers.some((p) => p.uid === d.uid))
-      )
-        cue("install");
-      else if (tookHit) cue("impact");
-      else if (state.gate !== before.gate) cue("gate");
-      else if (state.buffer !== before.buffer || state.mask !== before.mask)
-        cue("shield");
       // Keep time for reading meaningful hits. Routine expiry and already
       // suppressed actions need less dwell once their values are visible.
       const quiet = runtime || e.kind === "renew" || e.label === "Suppressed";

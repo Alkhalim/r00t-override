@@ -185,17 +185,14 @@ function simulate(g: Game, sampleFace: () => number) {
   return { final, steps, daemons, frames };
 }
 
-export function queueForecast(g: Game) {
-  // Follow the real command path. A skipped slot or an already-paid
-  // Counterfeit creates no branches. Each re-executed Unseal gets its own die.
-  type Branch = ReturnType<typeof simulate> & { probability: number };
-  const branches: Branch[] = [];
+// Used by both the player's forecast and the playtester. Only dice that
+// actually resolve contribute to the probability of a path.
+export function* rollBranches<T>(resolve: (draw: () => number) => T) {
   const pending: number[][] = [[]];
-  const odds = { clear: 0, loss: 0 };
   while (pending.length) {
     const path = pending.pop()!;
     let at = 0;
-    const branch = simulate(g, () => {
+    const result = resolve(() => {
       if (at === path.length) {
         pending.push([...path, 1], [...path, 2]);
         path.push(0);
@@ -204,7 +201,17 @@ export function queueForecast(g: Game) {
     });
     // A branch that closes the gate early never pays the probability cost
     // of later dice. Each actual die has three equally likely faces.
-    const probability = 3 ** -at;
+    yield { result, probability: 3 ** -at };
+  }
+}
+
+export function queueForecast(g: Game) {
+  type Branch = ReturnType<typeof simulate> & { probability: number };
+  const branches: Branch[] = [];
+  const odds = { clear: 0, loss: 0 };
+  for (const { result: branch, probability } of rollBranches((draw) =>
+    simulate(g, draw),
+  )) {
     branches.push({ ...branch, probability });
     if (branch.final.phase === "lost") odds.loss += probability;
     if (branch.final.phase === "clear" || branch.final.phase === "won")

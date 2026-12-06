@@ -403,6 +403,7 @@ footer .saved {
   position: relative;
 }
 .runner-pane .status-runner {
+  container-type: size;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -416,7 +417,7 @@ footer .saved {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-position: center bottom;
+  object-position: 12% bottom;
 }
 .status-runner > b {
   font: 400 1rem var(--display);
@@ -425,7 +426,7 @@ footer .saved {
 }
 .runner-pane .status-runner > b {
   position: absolute;
-  left: 50%;
+  left: min(50%, calc(12% + 39cqh));
   bottom: 5px;
   transform: translateX(-50%);
   background: var(--class);
@@ -1947,9 +1948,6 @@ progress::-moz-progress-bar {
   .opponents[data-count="1"] {
     grid-template-columns: 40% minmax(0, 1fr) 82px;
   }
-  .opponents:not([data-count="1"]) .status-runner img {
-    object-position: center;
-  }
   .opponents:not([data-count="1"]) .status-runner > b {
     font-size: 0.74rem;
   }
@@ -2130,9 +2128,6 @@ progress::-moz-progress-bar {
   .opponents[data-count="1"] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr) minmax(56px, 0.45fr);
     gap: 4px;
-  }
-  .opponents[data-count="1"] .runner-pane .status-runner img {
-    object-position: center;
   }
   .status-runner > b,
   .runner-pane .status-runner > b {
@@ -2643,7 +2638,22 @@ progress::-moz-progress-bar {
   padding: 2px 5px;
   font: 700 0.78rem/1.3 var(--body);
 }
-.roll-reveal { display: inline-block; }
+.roll-reveal {
+  display: inline;
+  color: var(--cream);
+  background: #101320;
+  border-left: 3px solid var(--roll-ink);
+  padding: 3px 6px;
+  box-decoration-break: clone;
+}
+.roll-reveal .roll-value {
+  color: var(--roll-ink);
+  font: 700 1em var(--mono);
+}
+.roll-reveal .roll-bonus {
+  color: var(--effect-buffer);
+  white-space: nowrap;
+}
 .hand .pcard.dragging {
   cursor: grabbing;
 }
@@ -3135,6 +3145,32 @@ progress::-moz-progress-bar {
 }
 .hpbar i {
   background: var(--effect-damage);
+}
+.hpbar .lost-integrity {
+  position: absolute;
+  inset-block: 0;
+  background: var(--impact-color);
+  border-right: 1px solid var(--cream);
+  transform-origin: left;
+  pointer-events: none;
+}
+.foe[data-integrity="frayed"] .daemon-shell,
+.foe[data-integrity="critical"] .daemon-shell {
+  mask-image: repeating-linear-gradient(0deg, #000 0 11%, #0008 11% 12%);
+  filter: saturate(.78);
+}
+.foe[data-integrity="critical"] .daemon-shell {
+  mask-image: repeating-linear-gradient(-5deg, #000 0 7%, #0005 7% 9%);
+  filter: saturate(.6) contrast(1.13);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lost-integrity {
+    animation: integrity-drain calc(500ms * var(--ui-tempo, 1)) ease-out both;
+  }
+  @keyframes integrity-drain {
+    35% { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
 }
 .locksegments .on {
   color: var(--effect-locks);

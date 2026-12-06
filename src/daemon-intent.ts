@@ -107,6 +107,10 @@ export function intentMarkup(plan: DaemonPlan): string {
     .join(" · ");
 }
 
+export function integrityBand(hp: number, max: number) {
+  return hp <= max / 4 ? "critical" : hp <= max / 2 ? "frayed" : "intact";
+}
+
 export function daemonFigure(id: string, plan: DaemonPlan) {
   const regions = EMITTERS[id];
   const layers = Object.keys(regions)

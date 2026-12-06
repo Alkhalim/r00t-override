@@ -27,3 +27,7 @@ The game uses trimmed transients from the Freesound high-quality previews.
 Edits include filtering, pitch and envelope changes, layering with damped
 tones, level matching and mono Ogg Vorbis encoding. The edited cues and
 original tone layers are dedicated to the public domain under CC0 1.0.
+
+The reroll cue sequences transients from the move cue with a rising spool tone.
+The lowbonus cue layers the shield relay with two damped confirmation tones.
+Both edits are also CC0 1.0.

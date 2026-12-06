@@ -168,6 +168,24 @@ node tools/playtest.mjs --seed 48629 --seeds 64 --rank 0 --fixed-route --policy 
 
 Add `--no-overload` to cap a forecast planner at three slots.
 
+## Underground gamble and lock drafts
+
+These are paired rank-zero runs on 96 seeds starting at 6181, spaced 1699 apart. Each pair gets the same route, starting hardware and pilot decision stream for each cycle. Both pilots evaluate the full distribution of execution dice, can overload, and can pass off-plan offers. Shop prices, drops, Driver expiry and enemy actions follow the live rules.
+
+| Draft | Combat priority | Runs won | Median cycles in wins | Gate clears | Daemon clears |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Loaded Cache, Bad Sector, Unseal and Replay | Either exit | 65/96 | 15 | 506 | 39 |
+| Lock cards and lock-opening Operators | Either exit | 57/96 | 14 | 496 | 41 |
+| Same lock draft | Prefer gates | 59/96 | 14 | 516 | 23 |
+
+With the same combat priorities, both decks won on 47 seeds. Gamble alone won on 18, locks alone on 10, and both lost on 21. Loaded Cache reached the gamble deck in all 96 runs and rerolled 132 times across 70 runs. Bad Sector paid 259 shield bonuses in 644 executions, including Replays. Both archetypes usually finished layers by opening gates. The Shell root was the tougher test for gamble, with 21 wins in 48 visits compared with 44 in 48 at Relay.
+
+```sh
+node tools/playtest.mjs --runner underground --seed 6181 --seeds 96 --policy deliberate --fixed-route --paired-decisions --focused-draft --exact-rolls --run-details --build gamble --json
+```
+
+Use `--build breach` for the lock draft. Add `--tactic breach` to favor gate progress during combat. The JSON includes each seed, loadout, route, outcome and counts of Bad Sector rolls, shield bonuses and cache rerolls.
+
 ## Design and pacing findings
 
 Mega Crit reported more than 1.5 million sales by its 2019 GDC presentation. Its founders describe how exposing enemy intent made blocking a deliberate choice. Their published game description ties drafting to changing routes, enemy lineups and relic interactions. Steam's English reviews show strong player approval. These observations support a design interpretation: revealing the immediate problem gives the player a reason to value a particular card now. Casey Yano traced the early sales breakthrough to a Chinese streamer who introduced the game to a wider audience. [Yano on the early sales breakthrough](https://www.gamedeveloper.com/business/after-a-worrisome-start-i-slay-the-spire-i-has-sold-more-than-1-5-million-copies), [Mega Crit's GDC presentation](https://media.gdcvault.com/gdc2019/presentations/Giovannetti_Anthony_SlayTheSpire.pdf), [the founders' interview on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/), [game features and reviews on Steam](https://store.steampowered.com/app/646570/Slay_theSpire/).
@@ -184,9 +202,9 @@ Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json
 
 ## Artwork and audio
 
-Each card illustration uses colored accents on the parts that carry its effects. Crack has an amber lock and a vermilion fracture. On Blood Key, rose marks the Strain cost. A patch lights up a new accent if it adds an effect. **Help → Artwork colors** lets you compare examples for all 13 colors. The same hues identify keywords, the lit part of the resolving card, its signal, and the value changed at the destination. A Command arrow, Operator link, or Driver dial sits at the upper right of the card name. The effect palette lives in `src/effect-art.ts`. Each of the 68 programs has its own illustration. Transparent layers in `art/cards/emitters` isolate the actual painted components, and `src/card-emitters.ts` locates their output points. Each signal travels from that component to the affected object. Its arrival takes the shape of the effect, such as a shackle releasing or a Buffer assembling.
+Each card illustration uses colored accents on the parts that carry its effects. Crack has an amber lock and a vermilion fracture. On Blood Key, rose marks the Strain cost. A patch lights up a new accent if it adds an effect. **Help → Artwork colors** lets you compare examples for all 13 colors. The same hues identify keywords, the lit part of the resolving card, its signal, and the value changed at the destination. A Command arrow, Operator link, or Driver dial sits at the upper right of the card name. The effect palette lives in `src/effect-art.ts`. Each of the 70 programs has its own illustration. Transparent layers in `art/cards/emitters` isolate the actual painted components, and `src/card-emitters.ts` locates their output points. Each signal travels from that component to the affected object. Its arrival takes the shape of the effect, such as a shackle releasing or a Buffer assembling.
 
 All 16 Daemons have original illustrations with their functional colors painted into the machinery. A Daemon’s intent and its armed component share a color. During playback the signal starts at that component. A queued jam or a change in available targets updates the preview.
 
-The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the five CC0 recordings behind 17 short cues and variants. Use **Help → Sound check** to audition cues and save an effects level. With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
+The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the five CC0 recordings behind 19 short cues and variants. Use **Help → Sound check** to audition cues and save an effects level. With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
 

@@ -149,7 +149,7 @@ try {
     assert.ok(v.duration > 0.06 && v.duration < 0.9);
     tested.add(v.file);
   }
-  assert.equal(tested.size, 17);
+  assert.equal(tested.size, keys.length + 3);
   await p.reload();
   const sound = p.getByRole("button", { name: "Sound effects" });
   assert.equal(await sound.innerText(), "");
@@ -283,7 +283,7 @@ try {
   }
   assert.deepEqual(bad, []);
   console.log(
-    "Decoded all sprites, program and Daemon emitter layers, and six layer diagrams. Resumed six layers and 13 interrupts by saved ID. Checked mobile width, reduced motion, mute, persisted volume and playback to the end of all 17 audio files.",
+    `Decoded sprites and emitter layers, resumed six layers and 13 interrupts, and verified mobile width, reduced motion, mute, saved volume and playback of all ${tested.size} audio files.`,
   );
 } finally {
   await browser.close();

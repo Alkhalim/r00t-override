@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 // node tools/playtest.mjs --seeds 20 --seed 731 --policy both
 import { CARDS, EXCLUSIVE, RUNNERS, DRAFT_PARTNERS } from "../src/content.ts";
 import { effectsOf } from "../src/effect-art.ts";
+import { rollBranches } from "../src/queue-forecast.ts";
 import { EVENTS, NODES, ROOT_PROFILES, rootProfile } from "../src/missions.ts";
 import { GEAR, LOADOUTS, MILESTONES } from "../src/gear.ts";
 import { equipmentPool, emptyProfile } from "../src/progression.ts";
@@ -72,7 +73,9 @@ if (
     "none",
     "breach",
     "pressure",
+    "gamble",
   ].includes(buildPolicy) ||
+  (buildPolicy === "gamble" && runnerOption !== "underground") ||
   !["0", "1", "2", "all"].includes(rankOption) ||
   !["fresh", "all"].includes(poolOption) ||
   !["mixed", "closed"].includes(shopOption) ||
@@ -80,7 +83,7 @@ if (
   !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--no-overload] [--checkpoints] [--compare-final] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--exact-rolls] [--focused-draft] [--paired-decisions] [--run-details] [--no-overload] [--checkpoints] [--compare-final] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -140,6 +143,15 @@ const deckPreferences = {
   },
 };
 function deckFit(g, c) {
+  if (buildPolicy === "gamble") {
+    if (c.id === "loadedcache")
+      return g.deck.some((x) => x.id === c.id && !g.spent.includes(x.uid))
+        ? 5
+        : 10;
+    if (c.id === "badsector") return 7;
+    if (["lever", "counterfeit", "repeat", "imprint"].includes(c.id)) return 4;
+    return 0;
+  }
   if (
     buildPolicy === "scouted" &&
     (g.depth > NODES.length - 2 ||
@@ -320,7 +332,9 @@ export function chooseEdit(g, random) {
     2,
   )[0];
   const fieldChoice = noiseSort(
-    g.offers,
+    args.includes("--focused-draft")
+      ? g.offers.filter((id) => deckFit(g, { id, up: false }) > 0)
+      : g.offers,
     (id) => cardValue(g, { id, up: false }),
     random,
     1.9,
@@ -360,7 +374,7 @@ export function chooseEdit(g, random) {
 }
 export function wantsExchange(g) {
   if (
-    !["pressure", "breach"].includes(buildPolicy) ||
+    !["pressure", "breach", "gamble"].includes(buildPolicy) ||
     g.cash < EXCHANGE_PRICE ||
     shopOption === "closed"
   )
@@ -613,9 +627,18 @@ function forecastQueue(g, kind, random) {
     // effects of THIS cycle: it never reads the new hand, card order or RNG.
     g.queue = actions;
     g.over = slots > 3;
-    // The pilot knows the range. Score its middle face while choosing a queue.
-    const next = preview(g, () => 1);
-    const score = outcome(g, next, actions);
+    let score = 0;
+    if (args.includes("--exact-rolls")) {
+      for (const { result, probability } of rollBranches((draw) =>
+        preview(g, draw),
+      ))
+        score += probability * outcome(g, result, actions);
+    } else
+      score = outcome(
+        g,
+        preview(g, () => 1),
+        actions,
+      );
     if (score > bestScore) {
       bestScore = score;
       best = actions;
@@ -709,7 +732,7 @@ function percentile(values, p) {
     Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))
   ];
 }
-function recordCycle(g, stats, layer) {
+function recordCycle(g, stats, layer, detail) {
   const integrity = new Map(g.foes.map((f) => [f.uid, f.hp]));
   const totalTrace = () => g.pings * runnerLimits(g.runner).trace + g.trace;
   let lastTrace = totalTrace(),
@@ -717,6 +740,15 @@ function recordCycle(g, stats, layer) {
     lastBuffer = g.buffer,
     lastMask = g.mask;
   execute(g, (state, e) => {
+    if (detail) {
+      if (e.kind === "card" && card(g, e.uid).id === "loadedcache")
+        detail.installs++;
+      for (const roll of e.rolls ?? []) {
+        if (roll.id === "badsector") detail.sectorRolls++;
+        if (roll.lowBonus) detail.bonuses++;
+        if (roll.reroll) detail.rerolls++;
+      }
+    }
     if (e.kind === "card") bump(stats.resolvedCards, card(g, e.uid).id);
     for (const f of state.foes) {
       if (f.hp < (integrity.get(f.uid) ?? f.hp)) layer.damagedDaemon = true;
@@ -781,6 +813,7 @@ function runBatch(runner, kind, rank) {
     turns = [],
     attackWins = [],
     gateWins = [];
+  const details = [];
   const prefixes = args.includes("--checkpoints")
     ? NODES.map(() => createHash("sha256"))
     : [];
@@ -790,11 +823,37 @@ function runBatch(runner, kind, rank) {
   for (let i = 0; i < seeds; i++) {
     const seed = (initialSeed + i * 1699) >>> 0,
       g = createGame(runner, seed),
-      random = die((seed ^ 0x9e3779b9) >>> 0);
+      pilot = die((seed ^ 0x9e3779b9) >>> 0);
     const starter = chooseRig(g, rank, die(seed ^ 0x3f0aa237), stats);
+    const detail = args.includes("--run-details")
+      ? {
+          seed,
+          starter,
+          cacheAcquired: false,
+          installs: 0,
+          sectorRolls: 0,
+          bonuses: 0,
+          rerolls: 0,
+        }
+      : undefined;
     let safety = 0;
     let layer;
     while (!["won", "lost"].includes(g.phase)) {
+      // In matched studies, a different number of draft offers or targets in
+      // one layer must not change the pilot's sampling in every later layer.
+      const phaseOffset = { route: 1, edit: 2, event: 3, clear: 4, fight: 5 }[
+        g.phase
+      ];
+      const random = args.includes("--paired-decisions")
+        ? die(
+            seed ^
+              Math.imul(g.depth + 1, 0x85ebca6b) ^
+              Math.imul(
+                (g.phase === "fight" ? g.cycle * 8 : 0) + phaseOffset,
+                0xc2b2ae35,
+              ),
+          )
+        : pilot;
       if (++safety > 250)
         throw Error("Simulation stopped after 250 phase changes");
       if (g.phase === "route") {
@@ -827,7 +886,7 @@ function runBatch(runner, kind, rank) {
         const lethalPass =
           args.includes("--audit") && preview(g).phase === "lost";
         plan(g, kind, random, stats);
-        recordCycle(g, stats, layer);
+        recordCycle(g, stats, layer, detail);
         if (lethalPass && g.phase !== "lost") stats.lethalPassesAverted++;
         if (g.phase === "won" || g.phase === "clear") {
           if (g.gate === 0) {
@@ -839,6 +898,8 @@ function runBatch(runner, kind, rank) {
           } else attackWins.push(g.depth);
         }
       }
+      if (detail && g.deck.some((c) => c.id === "loadedcache"))
+        detail.cacheAcquired = true;
     }
     if (g.activeRoot) {
       const row = (stats.rootProfiles[g.activeRoot] ??= {
@@ -855,6 +916,14 @@ function runBatch(runner, kind, rank) {
       }
     }
     turns.push(g.turns);
+    if (detail)
+      details.push({
+        ...detail,
+        won: g.phase === "won",
+        turns: g.turns,
+        route: [...g.path],
+        ending: g.ending,
+      });
     kills += g.kills;
     stats.earned += g.earned;
     if (
@@ -877,6 +946,7 @@ function runBatch(runner, kind, rank) {
     checkpoints: prefixes.map((hash) => hash.digest("hex")),
     policy: kind,
     runs: seeds,
+    ...(args.includes("--run-details") ? { details } : {}),
     wins: wins.length,
     winPct: Math.round((wins.length / seeds) * 100),
     traceDeaths,

@@ -7,6 +7,8 @@ export const AUDITIONS = {
   gate: "Lock",
   impact: "Integrity",
   shield: "Defense",
+  reroll: "Cache reroll",
+  lowbonus: "Low-roll Buffer",
   install: "Driver",
   strain: "Strain",
   report: "Trace",
@@ -14,7 +16,7 @@ export const AUDITIONS = {
   clear: "Access",
   loss: "Link lost",
 } as const;
-type Sound = keyof typeof AUDITIONS;
+export type Sound = keyof typeof AUDITIONS;
 const variants: Partial<Record<Sound, string[]>> = {
   queue: ["queue", "queue-b", "queue-c"],
   impact: ["impact", "impact-b"],
