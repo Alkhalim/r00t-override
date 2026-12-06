@@ -8,6 +8,7 @@ import {
 } from "../src/engine.ts";
 import { EVENTS, LAYERS, NODES } from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
+import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
@@ -68,6 +69,11 @@ try {
   const skins = [
     ...Object.keys(CARDS).map((k) => "cards/" + k),
     ...Object.keys(FOES).map((k) => "daemons/" + k),
+    ...Object.entries(CARD_EMITTERS).flatMap(([id, drawing]) =>
+      Object.keys(drawing.parts).map(
+        (key) => "cards/emitters/" + id + "-" + key,
+      ),
+    ),
     ...Object.entries(EMITTERS).flatMap(([id, regions]) =>
       Object.keys(regions).map((key) => "daemons/emitters/" + id + "-" + key),
     ),
@@ -209,7 +215,7 @@ try {
   }
   assert.deepEqual(bad, []);
   console.log(
-    "Decoded all sprites, Daemon emitter layers, and six layer diagrams. Resumed six layers and 13 interrupts by saved ID. Checked mobile width, reduced motion, mute, persisted volume and playback to the end of all 17 audio files.",
+    "Decoded all sprites, program and Daemon emitter layers, and six layer diagrams. Resumed six layers and 13 interrupts by saved ID. Checked mobile width, reduced motion, mute, persisted volume and playback to the end of all 17 audio files.",
   );
 } finally {
   await browser.close();

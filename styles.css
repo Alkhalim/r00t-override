@@ -1678,11 +1678,69 @@ progress::-moz-progress-bar {
   width: 100vw;
   height: 100dvh;
 }
-.fx-wires path {
+.signal-line {
   fill: none;
-  stroke: #ffdc92;
-  stroke-width: 2;
-  stroke-dasharray: 3 4;
+  stroke-width: 1.15;
+  opacity: 0.62;
+  stroke-linecap: round;
+}
+.signal-comet {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 13 100;
+  animation: signal-transit var(--flight) linear both;
+  filter: drop-shadow(0 0 2px currentColor);
+}
+@keyframes signal-transit {
+  from {
+    stroke-dashoffset: 13;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+.signal-terminal {
+  fill: currentColor;
+  stroke: #151622;
+  stroke-width: 1;
+}
+.signal-packet {
+  filter: drop-shadow(0 0 2px currentColor);
+}
+.signal-arrival {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1.5px #0e101d);
+}
+.response-fill {
+  fill: currentColor;
+  stroke: none;
+}
+.response-piece {
+  transform-origin: 0 0;
+  animation: response-motion var(--response) cubic-bezier(0.15, 0.72, 0.26, 1)
+    calc(var(--response) * var(--lag)) both;
+}
+@keyframes response-motion {
+  0% {
+    transform: var(--from);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: var(--to);
+    opacity: 0;
+  }
 }
 .fx-source {
   outline: 3px solid var(--wire, var(--gold));
@@ -1692,7 +1750,7 @@ progress::-moz-progress-bar {
   outline: none;
 }
 .fx-target {
-  animation: receive 0.48s steps(3, end);
+  isolation: isolate;
 }
 .fx-stack {
   position: absolute;
@@ -1706,31 +1764,45 @@ progress::-moz-progress-bar {
   z-index: 14;
 }
 .fx-float {
-  font: 650 clamp(0.84rem, 1.35vw, 1.13rem) / 1.1 var(--body);
-  background: var(--pigment, #bdc0cf);
-  color: var(--ink);
-  box-shadow: 2px 2px 0 #262b3c88;
-  border: 1px solid var(--dark);
+  font: 650 clamp(0.78rem, 1.15vw, 1.03rem) / 1.14 var(--body);
+  background: #10131eef;
+  color: var(--pigment, #c2c4cd);
+  border: 1px solid color-mix(in srgb, var(--pigment, #c2c4cd) 55%, #191e2a);
+  border-left: 3px solid currentColor;
+  border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 2px 7px #080b14ad;
   padding: 3px 6px;
   white-space: nowrap;
-  animation: float-up 0.57s steps(4, end) both;
+  animation: readout-arrive 0.25s ease-out both;
 }
-@keyframes receive {
-  25%,
-  60% {
-    outline: 2px solid var(--impact-color, var(--cream));
-    outline-offset: -2px;
-  }
+.ward-row .fx-stack {
+  inset: auto auto calc(100% + 6px) 0;
+  align-items: flex-start;
 }
-@keyframes float-up {
+.fx-float b {
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.foe > .fx-stack,
+.gate > .fx-stack {
+  transform: translateY(25px);
+}
+@keyframes readout-arrive {
   from {
-    transform: translateY(5px);
+    opacity: 0;
+    translate: 0 5px;
   }
   to {
-    transform: translateY(-8px);
+    opacity: 1;
+    translate: 0 0;
   }
 }
-
+@media (max-width: 560px) {
+  .foe > .fx-stack,
+  .gate > .fx-stack {
+    transform: translateY(16px);
+  }
+}
 @media (max-width: 940px) {
   body {
     padding: 7px;
@@ -2990,11 +3062,30 @@ progress::-moz-progress-bar {
   vertical-align: middle;
   margin-right: 6px;
 }
-.program-art:has(> .lit-detail) > use:first-child {
-  opacity: 0.38;
+.program-art > :is(.program-shell, .patch-part) {
+  transition: opacity 85ms ease-out;
+}
+.program-art:has(> .lit-detail) > :is(.program-shell, .patch-part) {
+  opacity: 0.43;
 }
 .program-art .lit-detail {
   filter: brightness(1.38) drop-shadow(0 0 3px var(--pigment));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .program-art .lit-detail {
+    animation: component-fire 340ms ease-out both;
+  }
+  @keyframes component-fire {
+    0% {
+      filter: brightness(1.05) drop-shadow(0 0 0 var(--pigment));
+    }
+    34% {
+      filter: brightness(1.55) drop-shadow(0 0 5px var(--pigment));
+    }
+    100% {
+      filter: brightness(1.22) drop-shadow(0 0 2px var(--pigment));
+    }
+  }
 }
 .pcard .card-copy .term.resolving-word {
   background: var(--pigment);

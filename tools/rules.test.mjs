@@ -2,6 +2,7 @@ import { queueForecast } from "../src/queue-forecast.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 import test from "node:test";
 import { daemonPlan } from "../src/daemon-intent.ts";
+import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
 import assert from "node:assert/strict";
 import { CARDS, EXCLUSIVE, FOES, RUNNERS } from "../src/content.ts";
@@ -50,6 +51,18 @@ test("art colors cover every program and change when a patch adds an effect", ()
     palette.size,
   );
   for (const id of Object.keys(CARDS)) {
+    const drawing = CARD_EMITTERS[id];
+    const [w, h] = drawing.size;
+    for (const [x, y] of Object.values(drawing.parts))
+      assert.ok(
+        Number.isInteger(x) &&
+          Number.isInteger(y) &&
+          x >= 0 &&
+          x < w &&
+          y >= 0 &&
+          y < h,
+        id + " painted pixel",
+      );
     const base = effectsOf(id);
     const patched = effectsOf(id, true);
     assert.ok(
@@ -68,6 +81,48 @@ test("art colors cover every program and change when a patch adds an effect", ()
   assert.deepEqual(effectsOf("repeat", true), ["replay", "buffer"]);
   assert.deepEqual(effectsOf("imprint"), ["replay"]);
   assert.deepEqual(effectsOf("imprint", true), ["replay", "mask"]);
+});
+
+test("installed Drivers report the exact instance that contributed, including renewals", () => {
+  const g = battle(["crack", "splice"]);
+  const ds = [
+    "plate",
+    "quietoffice",
+    "rangefinder",
+    "residue",
+    "loopdeck",
+    "backbeat",
+    "respire",
+  ];
+  g.drivers = ds.map((id, i) => ({ id, uid: i + 700, time: 4, up: false }));
+  g.strain = 3;
+  g.foes[0].hp = g.foes[0].max = 30;
+  g.gate = 8;
+  queue(g, 0, g.foes[0].uid);
+  queue(g, 1);
+  const expected = preview(g),
+    beats = [];
+  execute(g, (_, e) => beats.push(e));
+  assert.deepEqual(g, expected);
+  const parts = (kind, uid) =>
+    beats
+      .filter((e) => e.kind === kind && (uid === undefined || e.uid === uid))
+      .flatMap((e) => e.driverPulses ?? [])
+      .map((p) => ds[p.uid - 700] + "/" + p.effect);
+  assert.deepEqual(
+    new Set(parts("card", 100)),
+    new Set(["rangefinder/damage", "residue/corruption"]),
+  );
+  assert.deepEqual(
+    new Set(parts("card", 101)),
+    new Set(["loopdeck/locks", "backbeat/damage", "rangefinder/damage"]),
+  );
+  assert.deepEqual(parts("runtime"), ["respire/recovery"]);
+  assert.deepEqual(parts("renew"), ["plate/buffer", "quietoffice/mask"]);
+  assert.deepEqual(
+    beats.filter((b) => b.kind === "renew").map((b) => b.renewed),
+    [2, 1],
+  );
 });
 
 test("every Daemon intent has an authored emitter and forecast follows the resolved move", () => {

@@ -1,38 +1,215 @@
 Night Shift × Patch Bay / Mesh projections
 
-The card set uses subject-specific illustrations generated with the built-in image tool. The Sentry sprite provided the ink and material reference. Each card's small circuit mark is drawn by the game. The individual sprites export to art/cards/ as transparent WebP files.
+Card illustrations
 
-Card sheet 1
-A square game production atlas containing exactly 16 separate iconic illustrations, 4x4 positions, TRUE TRANSPARENT alpha behind all objects and clear generous individual cell margins. Inking, wireframe material and cel render comparable to reference cyberpunk security projection. These are illustrated virtual objects and actions from inside a security program. Think memorable hand-inked cyberpunk playing cards: broad luminous planes, expressive pixel breakup, near-black hard shadow, strong varied palettes, restrained wireframe. Make each named object easy to identify instantly. Radical variety across cells: vertical vs horizontal, soft vs angular, solid vs hollow, solitary vs clustered. No panels, card frame, type symbols, captions, text, letters, uniform discs or repeated amber diagonal slashes. Each object owns its full silhouette. Do not copy the subject of the style reference. Render these exact subjects in reading order:
-Row 1: obsidian padlock snapping into two halves with an amber crack suspended between them | massive broad red compression piston with three stepped dark teeth, horizontal shove | white surgical-thin lightning needle piercing a single teal pixel | pair of upright cobalt architectural buttresses holding up one luminous data plane
-Row 2: one hollow ivory theatre half-mask, one eye vanishes into purple scanlines | cyan rewind spool with two bold reversed echoes of the same tooth | huge unlocked amber combination tumbler spread apart in an exploded view | curved mint fingerprint trail bends under a scanning lens
-Row 3: a staggered staircase of pale gold punched file cards | cream expense voucher curling into a roll around a copper coin | translucent teal insurance canopy over a gold core | two torn coral and cyan data ribbons woven into a single knot
-Row 4: off-register crimson and blue prints stacked with contrasting offset corners | violet two-faced identity cameo separating into a false green duplicate | fractured red topographic contour with one brilliant white fault zigzag | two magenta and white ECG peaks with visibly unequal heights
-Reading order: crack, ram, jab, brace, mask, repeat, lever, audit, filing, mandate, indemnity, splice, overprint, counterfeit, mark, burst
+Use case: stylized-concept. A single new inventory illustration for R00T Override, a dark European cyberpunk card game set inside a security network. Completely isolated on genuine transparency. Full silhouette, generous margins. Night Shift screenprint, sharp beveled planes, bold shapes, sparse incised code hatching, a few torn square data fragments. Neutral dark graphite and warm bone with the specifically named luminous functional parts. Every part is LARGE, solid-colored, spatially separate and recognizable at playing-card size. Express the named object as a striking, purposeful software projection. No labels, lettering, numerals, card frame, UI background, city, human figure, logo, photorealism, generic teal rim light or extra colored details.
 
-Card sheet 2
-A square game production atlas containing exactly 16 separate iconic illustrations, 4x4 positions, TRUE TRANSPARENT alpha behind all objects and clear generous individual cell margins. Inking, wireframe material and cel render comparable to reference cyberpunk security projection. These are illustrated virtual objects and actions from inside a security program. Think memorable hand-inked cyberpunk playing cards: broad luminous planes, expressive pixel breakup, near-black hard shadow, strong varied palettes, restrained wireframe. Make each named object easy to identify instantly. Radical variety across cells: vertical vs horizontal, soft vs angular, solid vs hollow, solitary vs clustered. No panels, card frame, type symbols, captions, text, letters, uniform discs or repeated amber diagonal slashes. Each object owns its full silhouette. Do not copy the subject of the style reference. Render these exact subjects in reading order:
-Row 1: a dense compressed cobalt parcel with amber checksum seals | blue crescent shock absorber catching a pink square pulse | three poisonous lime spore pods scattering square seeds | magenta colony spreading across a hexagonal glass culture dish viewed obliquely
-Row 2: cyan precision forceps extracting an isolated purple crystal voxel | three hot pink X stitches closing a wound in a black data ribbon | branched copper relay scattering golden payment chips when contacts meet | yellow lightning pouring from a vertical blue capacitor, open silhouette
-Row 3: one upright smoky transparent acoustic baffle enclosing a tiny muted gold waveform | orange figure-eight tape loop threaded through a boxy violet memory head | teal triangle-target instrument with an off-center red calibration axis | violet liquid dripping downstream from a comb of corrupted bits
-Row 4: wide heavy navy defensive wall made of three towering golden blocks | two white-yellow clamps pinching the neck of a red overload wave | aqua cascading waterfall sweeping red trace flecks off a flat memory plane | square black censor cut visibly punched out of a pink broadcast waveform
-Reading order: slug, harness, spore, culture, biopsy, sutures, dividend, discharge, quietoffice, loopdeck, rangefinder, residue, plate, limiter, wash, cutout
+Command. A decisive action captured in one directional gesture.
+Operator. The central motif is two related forms interacting, with readable negative space at the join.
+Driver. A freestanding persistent mechanism with a small unobtrusive pair of mounting contacts, open geometry and a steady silhouette.
 
-Card sheet 3
-A square game production atlas containing exactly 16 separate iconic illustrations, 4x4 positions, TRUE TRANSPARENT alpha behind all objects and clear generous individual cell margins. Inking, wireframe material and cel render comparable to reference cyberpunk security projection. These are illustrated virtual objects and actions from inside a security program. Think memorable hand-inked cyberpunk playing cards: broad luminous planes, expressive pixel breakup, near-black hard shadow, strong varied palettes, restrained wireframe. Make each named object easy to identify instantly. Radical variety across cells: vertical vs horizontal, soft vs angular, solid vs hollow, solitary vs clustered. No panels, card frame, type symbols, captions, text, letters, uniform discs or repeated amber diagonal slashes. Each object owns its full silhouette. Do not copy the subject of the style reference. Render these exact subjects in reading order:
-Row 1: brass notched key vibrating into two smaller echoes | electric-blue trident of signal branches splitting upwards | chartreuse dissolving acid eating holes in an indigo data tile | single long crimson skeleton key made from an ECG trace with a garnet teardrop bow
-Row 2: cream authorization ticket attached to a ghostly cyan duplicate | three receding lilac phantom hand silhouettes with shifted cyan edges | thin cyan vector piercing three red shields with neat holes | green digital leaf grafted to a cracked magenta nerve cable
-Row 3: sunburst of uneven gold key teeth floating around one key head | black eclipse dramatically cutting an orange telemetry beam | slack orange jumper bridging a deep break between two data cliffs | two misregistered cyan and magenta profile silhouettes printed on one transparency
-Row 4: green translucent paired lungs inflating with a square waveform | slender violet radio mast beneath a flat dark signal horizon | red vertical guillotine of pixels cutting a braided black process thread | gold balance scales with a pale mask on one pan and red data on the other
-Reading order: echo, forkshot, caustic, bloodkey, proxy, afterimage, pierce, graft, relaykey, blackout, hotwire, imprint, respire, deadair, executioner, settlement
+Direct damage — Vermilion #ff5e4d
+Locks — Amber #ffca45
+Trace & reports — Magenta #fa52ac
+Buffer — Blue #58a9ff
+Mask — Violet #ab79ff
+Corruption — Acid green #abe447
+Fault — Orange #ff933d
+Recovery — Jade #4adcb1
+Strain cost — Rose #ff8a93
+E-cash — Silver #e2e8ef
+Runtime — Turquoise #4ddfe3
+Replay — Periwinkle #8395ff
+Jam — Sulfur yellow #e7ee6b
 
-Card sheet 4
-A square game production atlas containing exactly 16 separate iconic illustrations, 4x4 positions, TRUE TRANSPARENT alpha behind all objects and clear generous individual cell margins. Inking, wireframe material and cel render comparable to reference cyberpunk security projection. These are illustrated virtual objects and actions from inside a security program. Think memorable hand-inked cyberpunk playing cards: broad luminous planes, expressive pixel breakup, near-black hard shadow, strong varied palettes, restrained wireframe. Make each named object easy to identify instantly. Radical variety across cells: vertical vs horizontal, soft vs angular, solid vs hollow, solitary vs clustered. No panels, card frame, type symbols, captions, text, letters, uniform discs or repeated amber diagonal slashes. Each object owns its full silhouette. Do not copy the subject of the style reference. Render these exact subjects in reading order:
-Row 1: pale green hourglass with a few gold clock ticks suspended in its waist | two orange drum pads of different size each sending out one pulse | a tiny amber satellite waveform orbiting the side of a blue carrier wave | horseshoe-shaped teal reclamation magnet collecting gold data scrap
-Row 2: violet smoke expanding from a hollow cubic volume and erasing a pink echo | lime sickle-shaped data hook pulling purple spores off a crimson core | two distinct spore colonies exchanging emerald and magenta seeds through a pale membrane | amber lockbox holding a violet face token in escrow
-Row 3: cyan broken audio waveform hopping between a black downbeat and a bright second beat | short gold stitch welding together a broken cyan circuit corner | large purple digital cell visibly pinching into two teal daughter cells | black angular iris shutter closing around one rose signal
-Row 4: open crimson electrical switch with square-ended white interrupt gap | electric blue braid grounding a high golden charge into three stepped lines | contrasting pink and cyan tuning-fork waves separating around a prism | spare opal crystal
-Reading order: retainer, backbeat, sideband, salvage, smoke, harvest, bloom, escrow, ghostbeat, spotweld, mitosis, shutter, pullfuse, groundwire, splitwave, skip
+Crack (Command, crack) — exec-17469125-a049-496a-986c-2307e4507812.png
+A tall broken padlock, viewed straight on. AMBER top shackle for locks; a thick VERMILION lightning-shaped fracture cuts cleanly across its lower black casing for damage.
+
+Ram (Command, ram) — exec-27f6bb57-3e60-443b-b3e9-53ff76fd7c6c.png
+A three-stage horizontal compression piston driving left. A single wide VERMILION impact face and three etched shock notches at the nose. Monumental, blunt D-shaped profile.
+
+Impulse (Command, jab) — exec-c3d2c01f-cec1-484d-b165-94a002f885a4.png
+An extremely narrow dart of compressed waveform with a prominent VERMILION pointed pulse tip and staggered neutral tail fins, diving up a steep diagonal.
+
+Brace (Command, brace) — exec-92cac0ce-c6f3-4eda-ab34-ab2a6e07e58d.png
+An inverted U-shaped suspension trestle with two wide-set feet, supporting a continuous BLUE shield canopy bowed under load. Open negative space under the arch.
+
+Mask (Command, mask) — exec-7fba3335-119a-465b-b31a-0329b8de38d4.png
+An asymmetric empty half-mask floating in profile, with a folded edge and one broad VIOLET privacy visor. Severe theatre-mask silhouette.
+
+Repeat (Operator, repeat) — exec-c6fa9bb1-65e4-49c1-b655-75ce38d26d0a.png
+Two interlocking open return arrows folded from metal ribbon. PERIWINKLE looping ribbon for replay; separate BLUE faceted capacitor pad installed on the outer right tip for the Buffer upgrade.
+
+Unseal (Command, lever) — exec-b32cb4f7-0dc8-44b1-9d9a-e0ea8d30de25.png
+An elongated lifted shackle arch with three open wards dangling like a chime. AMBER row of unlocked tumblers, offset left, tall narrow silhouette.
+
+Audit Trail (Command, audit) — exec-381b6b1a-6cd3-4ca8-a2fc-66c0dbc56b06.png
+A segmented fingerprint scroll curling up diagonally into a reader. AMBER key teeth bottom left, VIOLET fingerprint pad in the middle, separate VERMILION contact needle at top right.
+
+Audit Stack (Command, filing) — exec-d821a04c-bdf6-4094-9706-9940d493e8f5.png
+A staircase of punched index dividers, fan-shaped and successive heights, with a bright AMBER row of gate notches along the upper edge.
+
+Expense Account (Command, mandate) — exec-67d656ab-928c-436a-bd94-82cfef721ca5.png
+A corporate expense terminal shaped like a curled receipt with a built-in coin chute. AMBER unlock stamp on left, VIOLET authorization seal upper right, SILVER stacked payout discs at bottom right. The rest strictly charcoal and warm bronze.
+
+Indemnity (Command, indemnity) — exec-f7f4b103-ab43-40b4-81da-0ddb939de734.png
+An open umbrella-like shell over a hovering cube. VIOLET privacy canopy on top and separate BLUE beveled shield cube below. Large gap between canopy and cube.
+
+Splice (Operator, splice) — exec-4caf0fd1-1459-4014-a383-d015bfc6ca89.png
+Two slotted ribbons drawn tight into one crossed knot. VIOLET upper-left to lower-right strip is Mask, BLUE lower-left to upper-right strip is Buffer. Bold clean over-under separation.
+
+Overprint (Command, overprint) — exec-9761eeee-47ee-4178-b652-0e73d95160bc.png
+Two overlapping skewed stencil sheets flying apart after a print strike. A single AMBER fresh lock relief projects from the top sheet.
+
+Counterfeit (Command, counterfeit) — exec-b1126daf-ba85-43f3-a46f-a13499eba2eb.png
+Two offset cameo wafers, slightly separated, turned back-to-back. VIOLET false-profile silhouette on the broad left wafer; a SILVER minted currency disc on the right, clearly isolated from warm charcoal shell.
+
+Fault Line (Command, mark) — exec-e947457c-f28d-46a3-bf5c-d2932f4e1c43.png
+A fractured fault-map tile, like an angular cliff split by a broad ORANGE topographic fissure. The fissure is the projected target weakness.
+
+Twin Pulse (Command, burst) — exec-e217265c-73c8-47ac-bf94-7fe3992ada45.png
+A long continuous ECG strip with TWO tall opposed VERMILION signal peaks rising from a black baseline; the double-peaked silhouette makes this distinguishable from a single impact.
+
+Dense Packet (Command, slug) — exec-6d0da15f-1a30-485d-9c70-bebd7207be48.png
+A dense cubic packet of stacked compressed octets with clipped corners and a VERMILION square impact seal sunk into its frontal face.
+
+Pulse Guard (Command, harness) — exec-6ca3d48e-f2a5-4959-9fd5-c6962bbfef51.png
+A curved, skeletal shoulder harness clamped around one large BLUE resonating guard membrane. Crescent silhouette with an open side.
+
+Spore (Command, spore) — exec-58728e6a-2e05-4399-8913-545aa7924508.png
+An irregular cluster of three barbed digital seed capsules. ACID GREEN luminous spore kernels are visible within split graphite husks.
+
+Culture (Command, culture) — exec-5548e6f5-3248-4205-b448-6a43b93cb32d.png
+A shallow, hexagonal culture dish shown at a slant. A VERMILION contact thorn grows from the upper right lip; JADE living recovery gel pools at the lower left. Clear space between them.
+
+Biopsy (Command, biopsy) — exec-86c7a099-bf9b-4486-99ac-cabb8ef66407.png
+A two-jaw microsampling forceps holding a single large ACID GREEN corruption sample at its left tip. Long open V silhouette.
+
+Live Sutures (Command, sutures) — exec-bd6ba6db-4580-4b18-8b43-4306d78569f2.png
+A diagonal gash closed by three chunky JADE cross stitches atop a wide BLUE flexible shielding membrane. Stitches and membrane must be separate, sharply defined materials.
+
+Relay Dividend (Command, dividend) — exec-2216340a-3274-40f4-9c87-22032d57a189.png
+A branching Y-shaped financial relay with an AMBER lock contact on the upper left and a stack of luminous SILVER payout tokens in a separate lower-right tray. Dark warm bronze housing.
+
+Discharge (Command, discharge) — exec-b4cfedfa-641e-4af0-8186-939ad0d50b52.png
+A broad broken battery cylinder on its side. TURQUOISE runtime cartridge protrudes from its left end. VERMILION branching discharge fork emerges from its right end.
+
+Quiet Channel (Driver, quietoffice) — exec-e2f05656-3d65-42e1-a625-183ff6ba5671.png
+A tall, isolated acoustic booth made from folded dark data sheets, with a bold VIOLET privacy curtain hanging down its open doorway.
+
+Loop Deck (Driver, loopdeck) — exec-79976ff6-ddc9-476d-8ead-97e8aa83aec3.png
+A figure-eight tape transport, two uneven loops threaded through a drive head. The continuous loop has one bright AMBER ratchet wheel for opening the gate.
+
+Phase Lock (Driver, rangefinder) — exec-e544cc8c-bb39-4bc4-aa80-06ea53b63af5.png
+A three-bladed triangular optical rangefinder with a large hollow center and a VERMILION crosshair aperture in the lower tip for boosted hits.
+
+Residue (Driver, residue) — exec-b45f4de3-bf31-4d07-9750-18e605f2dffb.png
+A suspended perforated sieve bar leaking three thick ACID GREEN trails of persistent digital residue. Bold horizontal comb and hanging droplets.
+
+Parity Wall (Driver, plate) — exec-e1d28643-4275-4fac-844c-05086d82f9da.png
+Three tall crenellated fins rising from a low base rail, a tiny floating stronghold. Large BLUE continuous protective plane joining the tops of the fins.
+
+Surge Limiter (Driver, limiter) — exec-445850ea-164d-438f-a586-218d8d51685e.png
+A pair of opposing clamp jaws squeezing an oscillating signal. A prominent ROSE ceramic stress fuse bridges the gap, sharply separate from neutral teeth.
+
+Signal Wash (Command, wash) — exec-f8cffbc3-80e2-405a-ab32-ce55f8914a60.png
+A waterfall of vertical MAGENTA data ribbons falling through a tilted graphite grate, with a stepped crest and a few square droplets, the trace-clearing mechanism.
+
+Cutout (Command, cutout) — exec-1ee1d023-dcfa-4e88-96fd-b2400f091d57.png
+A broken horizontal signal cable with a missing middle section. MAGENTA report attenuator on the right, a VERMILION cutting wedge on the left. Obvious negative gap.
+
+Echo Key (Command, echo) — exec-e605b748-0c36-48a8-843e-8c5c3c669858.png
+Three receding offset silhouettes of a skeleton key. The front key has AMBER stepped teeth; the shadow copies are neutral graphite.
+
+Fork Signal (Command, forkshot) — exec-f1c30cd6-8d48-42e4-a888-73c341072730.png
+A pronged three-way wave splitter. Three distinct VERMILION signal tips fan outward from one small central stem, like a trident in negative space.
+
+Dissolve (Command, caustic) — exec-989e57e5-7962-4426-acd1-e10f6b3a84f0.png
+A perforated square matrix dissolving into jagged acid bites and pixels. A bold ACID GREEN catalytic droplet is actively eating its lower right corner.
+
+Blood Key (Command, bloodkey) — exec-bad147e3-8e20-4c46-9058-9e458facafea.png
+A long horizontal medical key with a cardiogram stem. AMBER electronic key teeth on the left; a distinct ROSE blood-shaped data reservoir on the right. No realistic blood.
+
+Proxy Pass (Command, proxy) — exec-4354006e-7aba-493d-be18-db952ebf8391.png
+A broad proxy ticket passing through a short angular reader. AMBER punched admission tabs on the upper left; VIOLET identity hologram folding out of the lower right.
+
+Afterimage (Operator, afterimage) — exec-466179fb-17ca-4de0-b302-4dfb88a56613.png
+Two offset flat hands reaching in opposing directions, a clearly paired motion. BLUE guard hand to the left, right hand holding an AMBER gate-tooth for opening locks.
+
+Phase Pierce (Command, pierce) — exec-6c918a86-e805-4ac2-815a-34db74d316b8.png
+Three staggered hollow graphite shield outlines in perspective with one long straight VERMILION beam piercing all three. Beam has a strong red leading wedge.
+
+Live Graft (Command, graft) — exec-5847c3b9-09b6-4ae6-b692-fa9a41080f83.png
+A grafted translucent neural leaf on a bent stem. JADE recovery veins in the upper leaf, a MAGENTA tracking bead spliced into the lower stem.
+
+Master Key (Command, relaykey) — exec-8d810e31-c2b0-459f-b18b-8aa132b6b95e.png
+A toothed sunburst of keys orbiting a hub. AMBER gate teeth around the outer left arc and one conspicuous MAGENTA tracking eye set in the right spoke.
+
+Blackout (Command, blackout) — exec-84c74af0-0d17-4d14-8ebf-a0e501639c87.png
+A dark eclipsing disc at the end of a broad radial shutter. SULFUR YELLOW corona on the left interrupts the signal. Separate warm AMBER stepped unlocking pawl on the right. Use distinct chartreuse-lemon and golden amber.
+
+Bridge (Command, hotwire) — exec-09b75c76-59e2-44f2-a60b-c8334c1bdacc.png
+Two broken relay pylons joined across a gap by a single cable. AMBER lock socket on the left pier, MAGENTA trace bead at the sagging center of the cable, VERMILION strike contact at the right pier.
+
+Double Exposure (Operator, imprint) — exec-8ecedb76-868d-4f71-ab85-fe224d2795ce.png
+Two overlapping profile-shaped photographic exposure plates with a double-exposed edge. PERIWINKLE paired registration prisms at the left repeat the command. VIOLET privacy shutter on the far right is the upgrade. Separate by a dark seam.
+
+Reflow (Driver, respire) — exec-07a25304-b512-4af4-87d3-25b32fda9e03.png
+A matched pair of lung-shaped bellows suspended from a narrow bridge, a closed breathing circuit. A broad JADE regenerative diaphragm fills the lower lobes.
+
+Dead Air (Driver, deadair) — exec-51c2a57c-3a86-4184-9105-e7af448bd5da.png
+A narrow tilted transmission mast under a broken inverted arc. MAGENTA cancellation coil wrapped near the mast tip, with two opposing short signal wavelets.
+
+Terminate (Command, executioner) — exec-d81dc272-2acd-4528-8a34-3649d1241750.png
+A vertical severing thread falling onto a horizontal cable. VERMILION cutting bar above center and an AMBER severed locking clasp swinging loose at lower right.
+
+Settlement (Command, settlement) — exec-2d51140c-a5e8-41d5-b7d9-a7b759847a34.png
+An angular balance scale, two separated pans. The left holds a VIOLET mask token; the right holds a VERMILION impact weight. Black beam and warm bronze fulcrum.
+
+Retainer (Command, retainer) — exec-8ef5717d-baf1-4a95-90e7-140fcf988246.png
+An hourglass suspended in a bent square frame. VIOLET privacy seal on top lid; TURQUOISE runtime reservoir through the bottom bulb, separate and prominent.
+
+Backbeat (Driver, backbeat) — exec-4b9d3697-171f-400c-9bc1-5b827fa1e9d2.png
+Two low offset percussion pads on a short rail, with a floating black actuator. VERMILION striking diaphragm set into the larger front pad.
+
+Sideband (Command, sideband) — exec-0178b692-dfa8-4984-9db3-2f855d6ebfde.png
+A zigzag carrier wave peeling off into a smaller parallel side channel. VERMILION main impulse on the left, distinct VIOLET raised side-channel fin on the right.
+
+Reclaim (Command, salvage) — exec-4454e3d0-f826-4274-b0f5-a5e8dce4f5ae.png
+A blocky horseshoe recovery magnet pulling a fan of currency shards. VERMILION impact contact along one pole; SILVER currency discs collected in its lower gap. Use dark bronze housing.
+
+Ghost Field (Command, smoke) — exec-0c1ca023-385c-47ad-9e89-0e31102e09e8.png
+A split-open cubic field projector. A VIOLET veil curls out of the upper left half, a VERMILION short spike pulse protrudes from the lower right. Crisp outside silhouette.
+
+Harvest (Command, harvest) — exec-90e28e27-5373-44e7-8de4-22207c019b33.png
+An arched digital harvesting hook. ACID GREEN infected seed at upper lip, a separate JADE recovery vial at lower left, a VERMILION striking tooth on lower right. Keep all three anatomically separate.
+
+Cross Culture (Command, bloom) — exec-6ac5ce20-76b3-4643-b2f3-ce0d118aa372.png
+A colony branching horizontally from one spiked digital seed into three smaller blossoms. ACID GREEN growth nodes glow at the branch tips. Tangled botanical silhouette.
+
+Escrow Key (Command, escrow) — exec-dec24545-40b1-43ef-aba2-d5a448e65866.png
+A tiny reinforced deed vault in section. AMBER locking bolts on top, a large VIOLET mask seal held inside the central chamber.
+
+Ghost Beat (Operator, ghostbeat) — exec-1fe193df-fc11-402f-96a4-f4af4eff950d.png
+Two distinct pulses joined across a perforated rhythm strip. One AMBER gate-tooth waveform on the left, one VERMILION impact spike on the right. Twin peaks with different shapes.
+
+Bit Stitch (Command, spotweld) — exec-02350461-5c98-4896-92de-3b622e71976f.png
+A zigzag signal stitch jumping between two severed terminals. VERMILION welding contact at left-center, deep ORANGE weakness fracture along the right terminal. Keep warm hues isolated by black.
+
+Mitosis (Command, mitosis) — exec-be41be11-f5b0-49d4-ae7b-6d33825ce300.png
+A large digital cell stretched into a dumbbell and dividing to form a smaller twin. ACID GREEN kernels in a constricted rippled membrane. Distinct from a branching blossom.
+
+Occlude (Command, shutter) — exec-c828e736-9e38-4ade-b882-ce07e01bd534.png
+A rotary camera iris suspended inside a thick graphite bezel. BLUE shielding blades, with a separate AMBER mechanical lock latch on the far lower right rim.
+
+Interrupt (Command, pullfuse) — exec-84372941-19ea-4ee9-b3e8-f55d19bcf22c.png
+A plug pulled halfway out of an angled socket. TURQUOISE runtime fuse raised at top left; AMBER circuit gate contact exposed at lower right.
+
+Ground Loop (Command, groundwire) — exec-708b4aaa-6741-4ab6-a794-bd3316bfcd66.png
+A coiled grounding braid with a square terminator at each end. BLUE protective clamp on the upper left, separate VIOLET privacy ferrule at the lower right.
+
+Split Wave (Command, splitwave) — exec-1f2f2629-1a33-43af-ae26-1d4f2d7d51ae.png
+A sharply triangular splitter prism. VERMILION incoming pulse wedge on the left; ORANGE fault-marking ray bending off the right face into a broken sawtooth.
 
 Daemon illustrations
 

@@ -1,7 +1,14 @@
+import { transmit, impact } from "./signal-fx.ts";
 import { daemonPlan, fireEmitter } from "./daemon-intent.ts";
 import { pulsePatch } from "./patch-bay.ts";
-import { EFFECTS, lightArt, programArt, type Effect } from "./effect-art.ts";
-import { FOES } from "./content.ts";
+import {
+  EFFECTS,
+  effectsOf,
+  lightArt,
+  programArt,
+  type Effect,
+} from "./effect-art.ts";
+import { CARDS, FOES } from "./content.ts";
 import { card, execute, runnerLimits } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue } from "./audio.ts";
@@ -37,49 +44,6 @@ function wait(ms: number) {
     check();
   });
 }
-function connect(
-  layer: Element,
-  origin: { x: number; y: number },
-  dest: Element,
-  effect?: Effect,
-) {
-  const b = dest.getBoundingClientRect();
-  const { x, y } = origin;
-  const dx = b.left + b.width / 2,
-    dy = b.top + b.height / 2;
-  const ns = "http://www.w3.org/2000/svg";
-  const path = document.createElementNS(ns, "path");
-  const mid = Math.round((y + dy) / 2);
-  const route = `M${x} ${y} V${mid} H${dx} V${dy}`;
-  path.setAttribute("d", route);
-  const pigment = effect ? EFFECTS[effect].color : "#b5b6c0";
-  path.style.stroke = pigment;
-  if (effect) path.dataset.effect = effect;
-  layer.append(path);
-  const pin = document.createElementNS(ns, "circle");
-  pin.setAttribute("cx", String(x));
-  pin.setAttribute("cy", String(y));
-  pin.setAttribute("r", "3.5");
-  pin.setAttribute("fill", pigment);
-  pin.setAttribute("stroke", "#111528");
-  layer.append(pin);
-  const packet = document.createElementNS(ns, "rect");
-  packet.setAttribute("width", "10");
-  packet.setAttribute("height", "10");
-  packet.setAttribute("x", "-5");
-  packet.setAttribute("y", "-5");
-  packet.setAttribute("fill", pigment);
-  packet.setAttribute("stroke", "#111528");
-  packet.setAttribute("stroke-width", "2");
-  const motion = document.createElementNS(ns, "animateMotion");
-  motion.setAttribute("path", route);
-  motion.setAttribute("dur", pace === 1 ? "0.12s" : "0.24s");
-  motion.setAttribute("begin", "indefinite");
-  motion.setAttribute("fill", "freeze");
-  packet.append(motion);
-  layer.append(packet);
-  motion.beginElement();
-}
 function callout(el: Element, label: string, effect?: Effect) {
   let stack = el.querySelector<HTMLElement>(":scope > .fx-stack");
   if (!stack) {
@@ -94,9 +58,27 @@ function callout(el: Element, label: string, effect?: Effect) {
     tag.dataset.effect = effect;
     tag.style.setProperty("--pigment", EFFECTS[effect].color);
   }
-  tag.textContent = label;
+  const number = label.match(/^[+−]?\d+/);
+  if (number) {
+    const amount = document.createElement("b");
+    amount.textContent = number[0];
+    tag.append(amount, document.createTextNode(label.slice(number[0].length)));
+  } else tag.textContent = label;
   stack.append(tag);
 }
+// Parts in these drawings are catalogued in spatial order. Animate their causes first.
+const actionOrder: Partial<Record<string, Effect[]>> = {
+  audit: ["locks", "damage", "mask"],
+  bloodkey: ["strain", "locks"],
+  escrow: ["mask", "locks"],
+  shutter: ["locks", "buffer"],
+  smoke: ["damage", "mask"],
+  discharge: ["damage", "runtime"],
+};
+function orderedEffects(id: string, up: boolean) {
+  return actionOrder[id] ?? effectsOf(id, up);
+}
+
 const signed = (n: number) => (n > 0 ? "+" : "−") + Math.abs(n);
 export async function playBattle(
   app: HTMLElement,
@@ -135,15 +117,18 @@ export async function playBattle(
       const runtime = e.kind === "runtime";
       if (state.drivers.length && !hud.children.length)
         hud.innerHTML = state.drivers.map(resident).join("");
-      const source = runtime
-        ? hud
-        : e.kind === "card"
-          ? get('[data-queue-uid="' + e.uid + '"]')
-          : e.uid !== undefined
-            ? foeEl(e.uid)
-            : e.kind === "sweep"
-              ? resEl("trace")
-              : get(".overload");
+      const source =
+        e.kind === "renew"
+          ? get('[data-resident="' + e.uid + '"]')
+          : runtime
+            ? hud
+            : e.kind === "card"
+              ? get('[data-queue-uid="' + e.uid + '"]')
+              : e.uid !== undefined
+                ? foeEl(e.uid)
+                : e.kind === "sweep"
+                  ? resEl("trace")
+                  : get(".overload");
       const sourceName =
         e.kind === "enemy"
           ? FOES[before.foes.find((f) => f.uid === e.uid)!.id].name
@@ -180,7 +165,7 @@ export async function playBattle(
           "afterbegin",
           programArt(current.id, current.up),
         );
-      const mini = caption.querySelector<SVGSVGElement>(".program-art");
+      let mini = caption.querySelector<SVGSVGElement>(".program-art");
       source?.classList.add("fx-source");
       if (e.kind === "card") pulsePatch(app, e.uid!, true, pace === 1);
       await wait(e.kind === "card" ? 380 : 110);
@@ -223,11 +208,15 @@ export async function playBattle(
       }
       for (const k of resources) {
         const n =
-          state[k] -
-          before[k] +
-          (k === "trace"
-            ? (state.pings - before.pings) * runnerLimits(g.runner).trace
-            : 0);
+          e.kind === "renew"
+            ? k === e.driverPulses?.[0]?.effect
+              ? e.renewed ?? 0
+              : 0
+            : state[k] -
+              before[k] +
+              (k === "trace"
+                ? (state.pings - before.pings) * runnerLimits(g.runner).trace
+                : 0);
         if (!n) continue;
         const el = resEl(k) || get(".ward-row")!;
         signal(
@@ -366,12 +355,29 @@ export async function playBattle(
       const jack = current
         ? get('[data-input="' + current.uid + '"] .jack')
         : source;
-      for (const [effect, signals] of groups) {
+      const copied = e.replayOf === undefined ? undefined : card(g, e.replayOf);
+      const ordered = current
+        ? [
+            ...(CARDS[current.id].kind === "Driver"
+              ? ["runtime" as const]
+              : []),
+            ...(copied
+              ? ["replay" as const, ...orderedEffects(copied.id, copied.up)]
+              : []),
+            ...orderedEffects(current.id, current.up),
+          ]
+        : [];
+      for (const effect of new Set([...ordered, ...groups.keys()])) {
+        const signals = groups.get(effect);
+        if (!signals) continue;
         if (skip) break;
-        layer.replaceChildren();
+        layer.querySelectorAll(".signal-route").forEach((el) => el.remove());
         const emission =
           source && intent ? fireEmitter(source, intent, effect) : undefined;
-        const sourceColor = emission?.effect ?? effect;
+        const driverOrigin =
+          e.driverPulses?.some((p) => p.effect === effect) &&
+          e.kind === "enemy";
+        const sourceColor = driverOrigin ? effect : emission?.effect ?? effect;
         const pigment = sourceColor ? EFFECTS[sourceColor].color : "#b5b6c0";
         caption.style.color = pigment;
         source?.style.setProperty("--signal-ink", pigment);
@@ -385,9 +391,30 @@ export async function playBattle(
           const activeArt = art?.dataset.effects?.split(" ").includes(effect)
             ? art
             : previousArt;
-          const images = [activeArt, mini];
-          if (runtime && effect === "recovery")
-            images.push(hud.querySelector('.program-art[data-card="respire"]'));
+          const residentArts = (e.driverPulses ?? [])
+            .filter((p) => p.effect === effect)
+            .map((p) =>
+              hud.querySelector<SVGSVGElement>(
+                '[data-resident="' + p.uid + '"] .program-art',
+              ),
+            );
+          const painted = activeArt?.dataset.effects
+            ?.split(" ")
+            .includes(effect)
+            ? activeArt
+            : residentArts.find((a) => a);
+          if (painted && mini?.dataset.card !== painted.dataset.card) {
+            mini?.remove();
+            caption.insertAdjacentHTML(
+              "afterbegin",
+              programArt(
+                painted.dataset.card!,
+                Boolean(painted.querySelector(".patch-part")),
+              ),
+            );
+            mini = caption.querySelector<SVGSVGElement>(".program-art");
+          }
+          const images = [activeArt, ...residentArts, mini];
           for (const image of images) {
             if (!image) continue;
             const point = lightArt(image, effect);
@@ -402,6 +429,10 @@ export async function playBattle(
         }
         const rect = jack?.getBoundingClientRect();
         const point =
+          (e.driverPulses?.some((p) => p.effect === effect) &&
+          e.kind === "enemy"
+            ? [...lit.values()][0]
+            : undefined) ??
           emission?.point ??
           [...lit.values()].find(
             (p) =>
@@ -412,17 +443,31 @@ export async function playBattle(
             : undefined);
         for (const { el } of signals) {
           if (point && (lit.size || (jack !== el && !source?.contains(el))))
-            connect(layer, point, el, sourceColor);
+            transmit(layer, point, el, sourceColor, pace === 1);
+          for (const [image, origin] of lit)
+            if (
+              image.closest("[data-resident]") &&
+              origin !== point &&
+              current?.uid !==
+                Number(
+                  image.closest<HTMLElement>("[data-resident]")?.dataset
+                    .resident,
+                )
+            )
+              transmit(layer, origin, el, effect, pace === 1);
         }
         await wait(245);
         if (skip) break;
-        layer.querySelectorAll("rect").forEach((packet) => packet.remove());
+        layer
+          .querySelectorAll(".signal-packet,.signal-comet")
+          .forEach((packet) => packet.remove());
         for (const { el, label, apply } of signals) {
           (el as HTMLElement).style.setProperty(
             "--impact-color",
             effect ? EFFECTS[effect].color : "#b5b6c0",
           );
           el.classList.add("fx-target");
+          if (effect) impact(layer, el, effect, label, pace === 1);
           callout(el, label, effect);
           apply?.();
         }
@@ -449,7 +494,7 @@ export async function playBattle(
         cue("shield");
       // Keep time for reading meaningful hits. Routine expiry and already
       // suppressed actions need less dwell once their values are visible.
-      const quiet = runtime || e.label === "Suppressed";
+      const quiet = runtime || e.kind === "renew" || e.label === "Suppressed";
       const consequential =
         state.pings > before.pings ||
         state.strain > before.strain ||

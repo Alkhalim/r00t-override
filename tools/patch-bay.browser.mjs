@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { createGame, enqueue, selectRoute, preview } from "../src/engine.ts";
 import { CARDS } from "../src/content.ts";
+import { CARD_EMITTERS } from "../src/card-emitters.ts";
 import { EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
@@ -342,7 +343,7 @@ async function effectSignals(p) {
     );
   }
   async function observe() {
-    await p.evaluate(() => {
+    await p.evaluate((drawings) => {
       window.pigments = [];
       const observer = new MutationObserver(() => {
         const uid =
@@ -357,13 +358,42 @@ async function effectSignals(p) {
           const art = document.querySelector(
             '.hand .program-art:has(>[data-lit="' + key + '"])',
           );
-          const paint = getComputedStyle(tag).backgroundColor;
+          const use = art?.querySelector('[data-lit="' + key + '"]'),
+            source = use && drawings[art.dataset.card].parts[key];
+          const origin =
+            source &&
+            new DOMPoint(...source).matrixTransform(art.getScreenCTM());
+          const pin = path.parentElement.querySelector(".signal-terminal");
+          const inView =
+            origin &&
+            origin.x >= 0 &&
+            origin.x <= innerWidth &&
+            origin.y >= 0 &&
+            origin.y <= innerHeight;
+          const positioned =
+            !inView ||
+            Math.hypot(
+              origin.x - Number(pin.getAttribute("cx")),
+              origin.y - Number(pin.getAttribute("cy")),
+            ) < 1;
+          const painted =
+            use?.getAttribute("href") ===
+            "#card-ink-" + art?.dataset.card + "-" + key;
+          const impact = Boolean(
+            document.querySelector(
+              '.signal-arrival[data-response="' + key + '"] .response-piece',
+            ),
+          );
+          const paint = getComputedStyle(tag).color;
           const word = art?.closest(".pcard").querySelector(".resolving-word");
           if (!window.pigments.some((r) => r.uid === uid && r.key === key))
             window.pigments.push({
               uid,
               key,
               card: art?.dataset.card,
+              painted,
+              positioned,
+              impact,
               paint,
               wire: getComputedStyle(path).stroke,
               readable:
@@ -377,12 +407,13 @@ async function effectSignals(p) {
         subtree: true,
         childList: true,
       });
-    });
+    }, CARD_EMITTERS);
   }
   await observe();
   await hit(p, "execute");
   if (process.env.SIGNAL_PREVIEW) {
     await p.locator('.fx-float[data-effect="mask"]').first().waitFor();
+    await p.waitForTimeout(70);
     await p.screenshot({ path: process.env.SIGNAL_PREVIEW });
   }
   await p
@@ -395,6 +426,9 @@ async function effectSignals(p) {
         v.uid === String(uid) &&
         v.key === key &&
         v.card === id &&
+        v.painted &&
+        v.positioned &&
+        v.impact &&
         v.paint === cssColor(key) &&
         v.wire === v.paint,
     );
@@ -403,6 +437,10 @@ async function effectSignals(p) {
   assert.ok(!first.some((v) => v.uid === "101" && v.key === "damage"));
   assert.ok(matched(first, 102, "mask", "splice"));
   assert.ok(matched(first, 102, "buffer", "splice"));
+  assert.ok(
+    first.findIndex((row) => row.uid === "102" && row.key === "mask") <
+      first.findIndex((row) => row.uid === "102" && row.key === "buffer"),
+  );
   const next = board(["caustic", "repeat", "jab", "brace", "mask"]);
   next.foes[0].hp = next.foes[0].max = 30;
   enqueue(next, 101, next.foes[0].uid);
@@ -686,6 +724,22 @@ try {
   assert.match(await t.locator(".plan-list").textContent(), /Buffer \+1/);
   await hit(t, "close");
   assert.equal(await t.locator(".hand .window-title > .art-trace").count(), 5);
+  const passive = board(["crack", "splice", "mask", "ram", "jab"]);
+  passive.deck.push({ uid: 210, id: "residue", up: false });
+  passive.drivers = [{ uid: 210, id: "residue", up: false, time: 3 }];
+  enqueue(passive, 101, passive.foes[0].uid);
+  await seed(p, passive);
+  await hit(p, "execute");
+  const layer = p.locator(
+    '[data-resident="210"] .lit-detail[data-lit="corruption"]',
+  );
+  await layer.waitFor();
+  assert.equal(
+    await layer.getAttribute("href"),
+    "#card-ink-residue-corruption",
+  );
+  await hit(p, "skipfx");
+  await p.locator("#app.running").waitFor({ state: "detached" });
   await effectSignals(p);
   await daemonSignals(p);
   assert.deepEqual(errors, []);

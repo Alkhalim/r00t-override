@@ -1,3 +1,4 @@
+import type { Effect } from "./effect-art.ts";
 import { CARDS, RUNNERS, FOES, EXCLUSIVE, runtimeOf } from "./content.ts";
 import { GEAR, LOADOUTS } from "./gear.ts";
 import type { RunnerId, CardDef } from "./content.ts";
@@ -390,7 +391,7 @@ function enterNode(g: Game, staged?: number) {
   if (g.nextNodeEffect === "voucher") g.nodeFlags.push("voucher");
   delete g.nextNodeEffect;
 }
-function beginCycle(g: Game) {
+function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
   g.flags = [];
   g.queue = [];
   g.over = false;
@@ -401,7 +402,10 @@ function beginCycle(g: Game) {
     if (has(g, "ceramic")) g.buffer += 3;
     if (has(g, "reserve")) g.extraDraw++;
   }
-  for (const d of g.drivers) driverStart(g, d);
+  for (const d of g.drivers) {
+    const amount = driverStart(g, d);
+    if (amount) renew?.(d, amount);
+  }
   const count = 5 + g.extraDraw;
   g.extraDraw = 0;
   while (g.hand.length < count) {
@@ -414,8 +418,14 @@ function beginCycle(g: Game) {
   }
 }
 function driverStart(g: Game, d: Driver) {
-  if (d.id === "quietoffice") g.mask += d.up ? 2 : 1;
-  if (d.id === "plate") g.buffer += 2;
+  const amount =
+    d.id === "quietoffice" ? (d.up ? 2 : 1) : d.id === "plate" ? 2 : 0;
+  if (amount) {
+    const key = d.id === "plate" ? "buffer" : "mask";
+    g[key] += amount;
+    driverFired(g, d, key);
+  }
+  return amount;
 }
 function hasDriver(g: Game, id: string) {
   return g.drivers.find((d) => d.id === id);
@@ -489,13 +499,17 @@ function corrupt(g: Game, f: Foe, n: number) {
 function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
   if (!f || f.hp <= 0) return;
   const residue = g.drivers.filter((d) => d.id === "residue");
-  if (residue.length && once(g, "residue"))
+  if (residue.length && once(g, "residue")) {
+    for (const d of residue) driverFired(g, d, "corruption");
     corrupt(
       g,
       f,
       residue.reduce((sum, d) => sum + (d.up ? 2 : 1), 0),
     );
+  }
   if (has(g, "lens") && nodeOnce(g, "lens")) f.fault += 2;
+  for (const d of g.drivers)
+    if (d.id === "rangefinder") driverFired(g, d, "damage");
   n += f.fault + driverCount(g, "rangefinder");
   f.fault = 0;
   if (!pierce) {
@@ -534,7 +548,11 @@ function report(g: Game, f: Foe, n: number) {
     blocked = Math.min(g.mask, total);
   g.mask -= blocked;
   if (total === blocked) {
-    g.trace = Math.max(0, g.trace - driverCount(g, "deadair"));
+    for (const d of g.drivers)
+      if (d.id === "deadair" && g.trace > 0) {
+        g.trace--;
+        driverFired(g, d, "trace");
+      }
     log(g, "Report masked.");
   } else {
     g.tags = 0;
@@ -1019,12 +1037,31 @@ function cleared(g: Game) {
 }
 function endDrivers(g: Game) {
   for (const d of [...g.drivers]) {
-    if (d.id === "respire") g.strain = Math.max(0, g.strain - 1);
+    if (d.id === "respire" && g.strain > 0) {
+      g.strain--;
+      driverFired(g, d, "recovery");
+    }
     expire(g, d, 1);
   }
 }
+type DriverPulse = { uid: number; effect: Effect };
+const receipts = new WeakMap<Game, DriverPulse[]>();
+function driverFired(g: Game, d: Driver, effect: Effect) {
+  const pulses = receipts.get(g);
+  if (pulses && !pulses.some((p) => p.uid === d.uid && p.effect === effect))
+    pulses.push({ uid: d.uid, effect });
+}
 export type CombatBeat = {
-  kind: "card" | "enemy" | "corruption" | "overload" | "sweep" | "runtime";
+  driverPulses?: DriverPulse[];
+  renewed?: number;
+  kind:
+    | "card"
+    | "enemy"
+    | "corruption"
+    | "overload"
+    | "sweep"
+    | "runtime"
+    | "renew";
   uid?: number;
   label: string;
   move?: Move;
@@ -1035,11 +1072,30 @@ export function execute(
   g: Game,
   beat?: (state: Game, event: CombatBeat) => void,
 ) {
+  if (!beat) return resolveCycle(g);
+  const pulses: DriverPulse[] = [];
+  receipts.set(g, pulses);
+  try {
+    return resolveCycle(g, (state, event) => {
+      if (pulses.length) event.driverPulses = pulses.splice(0);
+      beat(state, event);
+    });
+  } finally {
+    receipts.delete(g);
+  }
+}
+function resolveCycle(
+  g: Game,
+  beat?: (state: Game, event: CombatBeat) => void,
+) {
   if (g.phase !== "fight") return false;
   g.last = [];
   g.turns++;
   log(g, "Cycle " + g.cycle + " · " + node(g).name);
   if (usedSlots(g) > 3) {
+    const limiter = hasDriver(g, "limiter");
+    if (limiter && !(has(g, "coilpack") && !g.nodeFlags.includes("overload")))
+      driverFired(g, limiter, "strain");
     hurt(g, overloadCost(g), false);
     nodeOnce(g, "overload");
     g.overloads++;
@@ -1121,11 +1177,15 @@ export function execute(
           const weakest = alive(g).sort(
             (a, b) => a.hp - b.hp || a.uid - b.uid,
           )[0];
+          if (weakest) driverFired(g, d, "damage");
           hit(g, weakest, 2 + Number(d.up));
         }
 
-      if (hasDriver(g, "loopdeck") && once(g, "loopdeck"))
-        open(g, driverCount(g, "loopdeck"));
+      if (hasDriver(g, "loopdeck") && once(g, "loopdeck")) {
+        const ds = g.drivers.filter((d) => d.id === "loopdeck");
+        const count = open(g, ds.length);
+        for (const d of ds.slice(0, count)) driverFired(g, d, "locks");
+      }
     } else log(g, d.name + " had no preceding Command.");
     const changes = g.foes.flatMap((f, i) =>
       f.hp < beforeHP[i]
@@ -1217,7 +1277,18 @@ export function execute(
     if ((g.phase as Phase) === "lost") return true;
   }
   g.cycle++;
-  beginCycle(g);
+  beginCycle(
+    g,
+    beat
+      ? (d, amount) =>
+          beat(g, {
+            kind: "renew",
+            label: CARDS[d.id].name,
+            uid: d.uid,
+            renewed: amount,
+          })
+      : undefined,
+  );
   return true;
 }
 export function preview(g: Game) {
