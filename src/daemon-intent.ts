@@ -14,6 +14,7 @@ type Part =
   | "runtime"
   | "replay";
 export type DaemonPlan = {
+  alternatives?: DaemonPlan[];
   label: string;
   channels: { part: Part; text: string; effect?: Effect }[];
   effect?: Effect;
@@ -95,7 +96,8 @@ export function daemonPlan(
   };
 }
 
-export function intentMarkup(plan: DaemonPlan) {
+export function intentMarkup(plan: DaemonPlan): string {
+  if (plan.alternatives) return plan.alternatives.map(intentMarkup).join(" / ");
   if (!plan.channels.length) return plan.label;
   return plan.channels
     .map(

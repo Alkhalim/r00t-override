@@ -114,14 +114,21 @@ export const RUNNERS: Record<RunnerId, Runner> = {
   },
 };
 const catalog: CardDef[] = [];
-// Each program samples one of three consecutive values per copy and cycle.
 export const CARD_ROLLS: Partial<
-  Record<string, { min: number; patchedMin: number; unit: string }>
+  Record<
+    string,
+    {
+      min: number;
+      patchedMin: number;
+      unit: string;
+      timing: "hand" | "execute";
+    }
+  >
 > = {
-  sideband: { min: 1, patchedMin: 2, unit: "damage" },
-  counterfeit: { min: 2, patchedMin: 2, unit: "₠" },
-  lever: { min: 2, patchedMin: 3, unit: "locks" },
-  wash: { min: 2, patchedMin: 4, unit: "Trace" },
+  sideband: { min: 1, patchedMin: 2, unit: "damage", timing: "hand" },
+  counterfeit: { min: 2, patchedMin: 2, unit: "₠", timing: "execute" },
+  lever: { min: 2, patchedMin: 3, unit: "locks", timing: "execute" },
+  wash: { min: 2, patchedMin: 4, unit: "Trace", timing: "hand" },
 };
 function define(
   id: string,
@@ -228,8 +235,8 @@ define(
   2,
   "gate",
   "breach",
-  "Open 2–4 locks.",
-  "Open 3–5 locks.",
+  "Roll on execution. Open 2–4 locks.",
+  "Roll on execution. Open 3–5 locks.",
   "Underground",
 );
 define(
@@ -305,8 +312,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 1 Mask. First use per layer earns 2–4 e-cash.",
-  "Gain 3 Mask. First use per layer earns 2–4 e-cash.",
+  "Gain 1 Mask. First use per layer rolls for 2–4 e-cash on execution.",
+  "Gain 3 Mask. First use per layer rolls for 2–4 e-cash on execution.",
   "Underground",
 );
 define(

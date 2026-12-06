@@ -5,7 +5,7 @@ import {
   type DaemonPlan,
 } from "./daemon-intent.ts";
 import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
-import { queueForecast } from "./queue-forecast.ts";
+import { queueForecast, span } from "./queue-forecast.ts";
 import { mountPatchBay } from "./patch-bay.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
 import { decorateTerms, setRunnerTerms } from "./terms.ts";
@@ -63,6 +63,7 @@ import {
   node,
   card,
   cardRoll,
+  rollText,
   alive,
   validTargets,
   usedSlots,
@@ -423,9 +424,12 @@ function artCard(
 function daemonArt(id: string) {
   return sprite("daemons", id, "daemon-art");
 }
-function enemy(f: Foe, p: Game, planned?: DaemonPlan) {
+function enemy(f: Foe, possible: Game[], planned?: DaemonPlan) {
   const x = g!,
-    hp = p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp;
+    health = possible.map(
+      (p) => p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp,
+    ),
+    hp = Math.max(...health);
   const targeting =
     selected !== null &&
     validTargets(x, card(x, selected)).some((v) => v === f.uid);
@@ -444,8 +448,8 @@ function enemy(f: Foe, p: Game, planned?: DaemonPlan) {
     )
     .join("");
   const change =
-    x.queue.length && hp !== f.hp
-      ? `<span class="projected">${hp < f.hp ? "−" : "+"}${Math.abs(hp - f.hp)}</span>`
+    x.queue.length && health.some((h) => h !== f.hp)
+      ? `<span class="projected">${health.every((h) => h === hp) ? (hp < f.hp ? "−" : "+") + Math.abs(hp - f.hp) : "→ " + span(health)}</span>`
       : "";
   const plan =
     planned ?? inactivePlan(hp === 0 ? "Offline before action" : "No action");
@@ -458,32 +462,60 @@ function enemy(f: Foe, p: Game, planned?: DaemonPlan) {
     </div><span class="intent" data-intent="${plan.effect ?? "idle"}" style="--intent-ink:${plan.effect ? EFFECTS[plan.effect].color : "var(--muted)"}">${intentMarkup(plan)}</span><div class="foe-tags">${tags}</div></div>
   </button>`;
 }
-function previewLine(p: Game) {
+function previewLine(
+  possible: Game[],
+  odds: { clear: number; loss: number },
+  compact = false,
+) {
   const x = g!;
-  if (p.phase === "lost")
-    return p.pings >= 3
-      ? '<b class="danger">3/3 pings</b> · Position triangulated'
-      : `<b class="danger">${p.strain}/${runnerLimits(p.runner).strain} Strain</b> · Link severed`;
-  const dif = (n: number) => (n > 0 ? "+" + n : "" + n);
+  if (possible.every((p) => p.phase === "lost" && p.pings >= 3))
+    return '<b class="danger">3/3 pings</b> · Position triangulated';
+  if (possible.every((p) => p.phase === "lost" && p.pings < 3))
+    return `<b class="danger">${runnerLimits(x.runner).strain}/${runnerLimits(x.runner).strain} Strain</b> · Link severed`;
   const out: string[] = [];
-  if (p.phase === "clear" || p.phase === "won")
-    out.push('<b class="good">Layer clear</b>');
-  else if (p.gate !== x.gate) out.push(x.gate + " → " + p.gate + " locks");
-  const dmg = x.foes.reduce(
-    (n, f) =>
-      n + Math.max(0, f.hp - (p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp)),
-    0,
+  const clears = possible.filter(
+    (p) => p.phase === "clear" || p.phase === "won",
+  ).length;
+  if (clears === possible.length) out.push('<b class="good">Layer clear</b>');
+  else {
+    if (clears)
+      out.push(
+        '<b class="good">' + Math.round(odds.clear * 100) + "% clear</b>",
+      );
+  }
+  if (possible.some((p) => p.phase === "lost"))
+    out.push(
+      '<b class="danger">' + Math.round(odds.loss * 100) + "% link loss</b>",
+    );
+  if (compact && possible.length > 1 && out.length) return out.join(" · ");
+  if (clears !== possible.length && possible.some((p) => p.gate !== x.gate))
+    out.push(x.gate + " → " + span(possible.map((p) => p.gate)) + " locks");
+  const delta = (label: string, value: (p: Game) => number) => {
+    const values = possible.map(value);
+    if (values.some((n) => n !== 0))
+      out.push(
+        label + " " + (Math.min(...values) > 0 ? "+" : "") + span(values),
+      );
+  };
+  delta(
+    "Integrity",
+    (p) =>
+      -x.foes.reduce(
+        (n, f) =>
+          n +
+          Math.max(0, f.hp - (p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp)),
+        0,
+      ),
   );
-  if (dmg > 0) out.push("Integrity −" + dmg);
-  const gone = alive(x).length - alive(p).length;
-  if (gone > 0) out.push(gone + " offline");
-  if (p.strain !== x.strain) out.push("Strain " + dif(p.strain - x.strain));
-  if (p.pings !== x.pings)
-    out.push('<b class="warn">Ping +' + (p.pings - x.pings) + "</b>");
-  const traceDelta =
-    p.trace - x.trace + (p.pings - x.pings) * runnerLimits(x.runner).trace;
-  if (traceDelta) out.push("Trace " + dif(traceDelta));
-  if (p.cash !== x.cash) out.push("₠ " + dif(p.cash - x.cash));
+  delta("Offline", (p) => Math.max(0, alive(x).length - alive(p).length));
+  delta("Strain", (p) => p.strain - x.strain);
+  delta("Ping", (p) => p.pings - x.pings);
+  delta(
+    "Trace",
+    (p) =>
+      p.trace - x.trace + (p.pings - x.pings) * runnerLimits(x.runner).trace,
+  );
+  delta("₠", (p) => p.cash - x.cash);
   return out.join(" <i>·</i> ") || "Vitals stable";
 }
 function resident(d: Game["drivers"][number]) {
@@ -493,7 +525,7 @@ function fight() {
   const x = g!,
     n = node(x),
     active = selected !== null ? card(x, selected) : undefined,
-    { final: forecast, steps, daemons } = queueForecast(x);
+    { possible, steps, daemons, odds } = queueForecast(x);
   const gt = !!active && validTargets(x, active).some((v) => v === "gate");
   const held = Math.max(0, ...alive(x).map(interlock));
   const gates = Array.from(
@@ -584,16 +616,16 @@ function fight() {
     : x.queue.length
       ? btn(
           "planview",
-          `<span class="forecast-label">Forecast</span><span>${previewLine(forecast)}</span><i aria-hidden="true"> ↗</i>`,
+          `<span class="forecast-label">Forecast</span><span>${[...new Set(steps.flatMap((s) => (s.rollRange ? [s.rollRange] : []))), previewLine(possible, odds, true)].join(" · ")}</span><i aria-hidden="true"> ↗</i>`,
           "forecast-action",
           "",
           false,
           "Inspect the effects of each queued card",
         )
-      : `<span class="forecast-label">On pass</span><span>${previewLine(forecast)}</span>`;
+      : `<span class="forecast-label">On pass</span><span>${previewLine(possible, odds)}</span>`;
   return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}"><div class="runner-pane"><button class="status-runner" data-a="hangar" title="Runner directory" aria-label="Return to runner directory">${runnerFace()}</button></div>
     <div class="foes">${alive(x)
-      .map((f) => enemy(f, forecast, daemons[f.uid]))
+      .map((f) => enemy(f, possible, daemons[f.uid]))
       .join("")}</div>
     <button class="gate ${gt ? "targetable" : ""}" data-a="${gt ? "target" : "gateinfo"}" data-v="gate"><div class="window-title">Exit gate</div>
       <div class="locksegments" aria-hidden="true">${gates}</div>
@@ -628,7 +660,14 @@ function fight() {
        roll: range
          ? c.id === "counterfeit" && x.nodeFlags.includes("counterfeit")
            ? "Already paid"
-           : "Roll · " + cardRoll(x, c) + " " + range.unit
+           : range.timing === "execute"
+             ? "On execution · " +
+               span(
+                 [0, 2].map((n) => n + (c.up ? range.patchedMin : range.min)),
+               ) +
+               " " +
+               range.unit
+             : "Roll · " + cardRoll(x, c) + " " + range.unit
          : undefined,
        queued,
        order: plan.findIndex((q) => q.uid === uid) + 1,
@@ -638,7 +677,11 @@ function fight() {
          c.id === "proxyrevolver"
            ? queued
              ? steps.find((step) => step.uid === uid)?.shot
-             : ((forecast.revolverShots ?? 0) % 3) + 1
+             : possible.every(
+                   (p) => p.revolverShots === possible[0].revolverShots,
+                 )
+               ? ((possible[0].revolverShots ?? 0) % 3) + 1
+               : undefined
            : undefined,
        disabled: !queued && usedSlots(x) + d.cost > slotCapacity(x),
      });
@@ -880,7 +923,7 @@ function renderModal() {
   const x = g;
   if (modal === "planview" && x) {
     title = "Execution forecast";
-    const { steps, final } = queueForecast(x);
+    const { steps, possible, odds } = queueForecast(x);
     body = `<ol class="plan-list">${steps
       .map((step, i) => {
         const instance = card(x, step.uid),
@@ -889,11 +932,11 @@ function renderModal() {
           step.predecessor !== undefined
             ? CARDS[card(x, step.predecessor).id].name
             : "";
-        return `<li data-kind="${def.kind}" class="${step.reached ? "" : "unreached"}"><b class="order-badge">${pad(i + 1)}</b>${programArt(def.id, instance.up)}<div><strong>${def.name}${instance.up ? "+" : ""}</strong>${prev ? `<small>Linked to ${prev}</small>` : ""}<p>${[step.note, ...step.changes].filter(Boolean).map(escape).join(" · ")}</p></div></li>`;
+        return `<li data-kind="${def.kind}" class="${step.reached ? "" : "unreached"}"><b class="order-badge">${pad(i + 1)}</b>${programArt(def.id, instance.up)}<div><strong>${def.name}${instance.up ? "+" : ""}</strong>${prev ? `<small>Linked to ${prev}</small>` : ""}<p>${[step.rollRange, step.note, ...step.changes].filter(Boolean).map(escape).join(" · ")}</p></div></li>`;
       })
       .join(
         "",
-      )}</ol><p class="plan-total"><b>After the cycle</b> ${previewLine(final)}</p>`;
+      )}</ol><p class="plan-total"><b>After the cycle</b> ${previewLine(possible, odds)}</p>`;
   }
   if (modal === "help") {
     title = "Field manual";
@@ -1144,13 +1187,15 @@ async function playQueue() {
   app.setAttribute("aria-busy", "true");
   try {
     const start = g;
-    const result = await playBattle(app, start, resident);
+    const { game: result, rolls } = await playBattle(app, start, resident);
     clockActive();
     result.activeMs = start.activeMs;
     g = result;
     selected = null;
     flash = "";
     persist();
+    if (rolls.length)
+      flash = [...rolls.map(rollText), unlockFlash].filter(Boolean).join(" · ");
     if (result.phase !== "fight") await holdOutcome(app, result);
     await render();
     speak(

@@ -23,7 +23,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
 | Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its drum, or use Knight Fork’s Fault to prime the piercing shot immediately. |
-| Underground | 15 | 9 | 3 modules of choice | Sideband, Counterfeit and Unseal show a roll each cycle. Replay a high Sideband or Unseal. Link Sideband after an Operator for extra damage and Mask. |
+| Underground | 15 | 9 | 3 modules of choice | Replay Sideband when its visible damage roll is high. Unseal rolls when it fires and rolls again on Replay. Counterfeit pays a random 2–4 e-cash on its first use each layer. |
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
@@ -68,7 +68,7 @@ The optional browser regression tests are `node tools/patch-bay.browser.mjs`, `n
 | `src/progression.ts` | Profile unlocks, recent runs, and individual runner ranks |
 | `src/ui.ts` and `styles.css` | Card targeting, forecasts, combat board, dossiers, and responsive presentation |
 
-The forecast resolves a copy of the same state and seeded draw order as the real cycle. Tests exercise forecast parity, stack timing, loadouts, payments, legal reward pools, route variation, both loss conditions, and progression.
+The forecast tries each possible execution roll on a copy of the board. It shows the range of effects and the chance of a clear or loss when either depends on a roll. The resolver reveals the actual value at playback and writes it to the combat log. Sideband and Signal Wash show their roll in hand and keep it on Replay.
 
 The repeatable playtest compares a quick decision policy with a more deliberate one. Both use visible one-cycle outcomes. A fixed route lets you compare the same encounters across strategies. For example:
 

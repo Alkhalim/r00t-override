@@ -1,6 +1,6 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
 const definitions = {
-  Roll: "A value sampled before you plan. A card keeps its roll for this cycle, including on Replay.",
+  Roll: "A single value is fixed for this cycle. A range marked On execution rolls when the Command fires and rolls again on Replay. Each face is equally likely.",
   Hit: "A direct attack against Daemon Integrity. Buffer and Plating can absorb damage.",
   Heal: "Remove Strain from your runner, down to zero.",
   Replay: "Run the preceding Command again on its original target.",

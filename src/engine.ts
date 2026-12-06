@@ -124,8 +124,7 @@ export function random(g: Game) {
   g.rng = (Math.imul(g.rng, 1664525) + 1013904223) >>> 0;
   return g.rng / 4294967296;
 }
-// A sample is fixed for the turn. Forecasting, queue edits and replays must
-// never consume the run RNG or change the value announced on the board.
+// Hand rolls and Daemon intents stay fixed while the player plans the turn.
 function cycleSample(g: Game, source: number, turn: number, faces: number) {
   let value =
     g.seed ^
@@ -138,7 +137,7 @@ function cycleSample(g: Game, source: number, turn: number, faces: number) {
 }
 export function cardRoll(g: Game, c: Card) {
   const range = CARD_ROLLS[c.id];
-  if (!range) return undefined;
+  if (range?.timing !== "hand") return undefined;
   return (
     (c.up ? range.patchedMin : range.min) + cycleSample(g, c.uid, g.cycle, 3)
   );
@@ -1020,12 +1019,42 @@ export function reorderQueue(g: Game, from: number, to: number) {
   g.queue.splice(to, 0, step);
   return true;
 }
+export type RollReceipt = { id: string; value: number };
+export function rollText(roll: RollReceipt) {
+  return (
+    CARDS[roll.id].name +
+    " rolled " +
+    roll.value +
+    " " +
+    CARD_ROLLS[roll.id]!.unit
+  );
+}
+function resolveRoll(
+  g: Game,
+  c: Card,
+  event: CombatBeat,
+  sampleFace?: () => number,
+) {
+  const range = CARD_ROLLS[c.id]!;
+  // Every hypothetical execution also advances its cloned run stream once,
+  // keeping later draws aligned with the corresponding real execution.
+  const sample = random(g);
+  const face = sampleFace ? sampleFace() : Math.floor(sample * 3);
+  const roll = {
+    id: c.id,
+    value: (c.up ? range.patchedMin : range.min) + face,
+  };
+  (event.rolls ??= []).push(roll);
+  log(g, rollText(roll) + ".");
+  return roll.value;
+}
 function cmd(
   g: Game,
   c: Card,
   target: number | string,
   previous: Card | undefined,
-  recordTick?: (uid: number, damage: number) => void,
+  event: CombatBeat,
+  sampleFace?: () => number,
 ) {
   const f = foe(g, target),
     u = c.up ? 1 : 0;
@@ -1153,7 +1182,8 @@ function cmd(
       break;
     case "counterfeit":
       g.mask += 1 + 2 * u;
-      if (nodeOnce(g, "counterfeit")) pay(g, cardRoll(g, c)!);
+      if (nodeOnce(g, "counterfeit"))
+        pay(g, resolveRoll(g, c, event, sampleFace));
       break;
     case "slug":
       hit(g, f, 2 + u + (f && f.plate > 0 ? 2 : 0));
@@ -1192,7 +1222,7 @@ function cmd(
       g.mask += 2 + 2 * u;
       break;
     case "lever":
-      open(g, cardRoll(g, c)!);
+      open(g, resolveRoll(g, c, event, sampleFace));
       break;
     case "audit":
       if (target === "gate") open(g, 1);
@@ -1242,7 +1272,8 @@ function cmd(
         corrupt(g, f, 2 + u);
         const hp = f.hp;
         rot(g, f);
-        recordTick?.(f.uid, hp - f.hp);
+        const ticks = (event.corruptionDamage ??= {});
+        ticks[f.uid] = (ticks[f.uid] ?? 0) + hp - f.hp;
       }
       break;
     case "bloodkey":
@@ -1299,6 +1330,7 @@ function driverFired(g: Game, d: Driver, effect: Effect) {
     pulses.push({ uid: d.uid, effect });
 }
 export type CombatBeat = {
+  rolls?: RollReceipt[];
   driverPulses?: DriverPulse[];
   renewed?: number;
   kind:
@@ -1319,15 +1351,20 @@ export type CombatBeat = {
 export function execute(
   g: Game,
   beat?: (state: Game, event: CombatBeat) => void,
+  sampleFace?: () => number,
 ) {
-  if (!beat) return resolveCycle(g);
+  if (!beat) return resolveCycle(g, undefined, sampleFace);
   const pulses: DriverPulse[] = [];
   receipts.set(g, pulses);
   try {
-    return resolveCycle(g, (state, event) => {
-      if (pulses.length) event.driverPulses = pulses.splice(0);
-      beat(state, event);
-    });
+    return resolveCycle(
+      g,
+      (state, event) => {
+        if (pulses.length) event.driverPulses = pulses.splice(0);
+        beat(state, event);
+      },
+      sampleFace,
+    );
   } finally {
     receipts.delete(g);
   }
@@ -1335,6 +1372,7 @@ export function execute(
 function resolveCycle(
   g: Game,
   beat?: (state: Game, event: CombatBeat) => void,
+  sampleFace?: () => number,
 ) {
   if (g.phase !== "fight") return false;
   g.last = [];
@@ -1368,13 +1406,7 @@ function resolveCycle(
       oldCash = g.cash,
       oldStrain = g.strain;
     const event: CombatBeat = { kind: "card", uid: c.uid, label: d.name };
-    const recordTick = beat
-      ? (uid: number, n: number) => {
-          const ticks = (event.corruptionDamage ??= {});
-          ticks[uid] = (ticks[uid] ?? 0) + n;
-        }
-      : undefined;
-    if (d.kind === "Command") cmd(g, c, q.target, prev, recordTick);
+    if (d.kind === "Command") cmd(g, c, q.target, prev, event, sampleFace);
     else if (d.kind === "Driver") {
       const run = {
         ...c,
@@ -1394,7 +1426,8 @@ function resolveCycle(
             prev,
             queue[i - 1].target,
             i > 1 ? card(g, queue[i - 2].uid) : undefined,
-            recordTick,
+            event,
+            sampleFace,
           );
         if (c.up) {
           if (c.id === "repeat") g.buffer++;
@@ -1564,9 +1597,9 @@ function resolveCycle(
     });
   return true;
 }
-export function preview(g: Game) {
+export function preview(g: Game, sampleFace?: () => number) {
   const out: Game = structuredClone(g);
-  execute(out);
+  execute(out, undefined, sampleFace);
   return out;
 }
 export function takeClear(g: Game, patchUid?: number | null) {

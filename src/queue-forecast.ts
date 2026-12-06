@@ -1,7 +1,7 @@
-import { daemonPlan, type DaemonPlan } from "./daemon-intent.ts";
-import { CARDS, FOES } from "./content.ts";
+import { daemonPlan, inactivePlan, type DaemonPlan } from "./daemon-intent.ts";
+import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
 import { card, execute, runnerLimits } from "./engine.ts";
-import type { Game } from "./engine.ts";
+import type { Game, RollReceipt } from "./engine.ts";
 
 export const resources = [
   "strain",
@@ -58,7 +58,21 @@ export type CardOutcome = {
   shot?: number;
   note: string;
   changes: string[];
+  rollRange?: string;
 };
+type SlotFrame = {
+  before: BoardState;
+  after: BoardState;
+  rolls: RollReceipt[];
+};
+export function span(values: number[]) {
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  const number = (n: number) => String(n).replace("-", "−");
+  return low === high
+    ? number(low)
+    : number(low) + (low < 0 ? "…" : "–") + number(high);
+}
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 
 function changes(before: BoardState, after: BoardState, traceLimit: number) {
@@ -99,10 +113,11 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
       list.push(CARDS[d.id].name + " exhausted");
   return list;
 }
-export function queueForecast(g: Game) {
+function simulate(g: Game, sampleFace: () => number) {
   const final = structuredClone(g);
   let before = snapshot(g);
   const daemons: Record<number, DaemonPlan> = {};
+  const frames: (SlotFrame | undefined)[] = [];
   const steps = g.queue.map((q, i): CardOutcome => {
     const d = CARDS[card(g, q.uid).id];
     const previous = i > 0 ? g.queue[i - 1] : undefined;
@@ -114,53 +129,158 @@ export function queueForecast(g: Game) {
         : undefined;
     return { uid: q.uid, predecessor, reached: false, note: "", changes: [] };
   });
-  execute(final, (state, beat) => {
-    const after = snapshot(state);
-    if (beat.kind === "enemy" && beat.move) {
-      const actor = before.foes.find((f) => f.uid === beat.uid)!;
-      daemons[actor.uid] = daemonPlan(
-        actor,
-        beat.move,
-        before,
-        beat.label === "Suppressed",
-      );
-    }
-    if (beat.kind === "card") {
-      const i = steps.findIndex((s) => s.uid === beat.uid),
-        step = steps[i];
-      if (step) {
-        step.reached = true;
-        const q = g.queue[i],
-          d = CARDS[card(g, q.uid).id];
-        const target =
-          d.kind === "Operator" &&
-          (d.id === "repeat" || d.id === "imprint") &&
-          step.predecessor !== undefined
-            ? g.queue[i - 1].target
-            : q.target;
-        if (
-          d.id === "proxyrevolver" &&
-          before.revolverShots !== after.revolverShots
-        )
-          step.shot = ((after.revolverShots - 1) % 3) + 1;
-        step.changes = changes(before, after, runnerLimits(g.runner).trace);
-        if (d.kind === "Operator" && step.predecessor === undefined)
-          step.note = "Needs a preceding Command";
-        else if (
-          typeof target === "number" &&
-          before.foes.some((f) => f.uid === target && f.hp <= 0)
-        )
-          step.note = "Target already offline";
-        else if (!step.changes.length) step.note = "No change to the board";
+  execute(
+    final,
+    (state, beat) => {
+      const after = snapshot(state);
+      if (beat.kind === "enemy" && beat.move) {
+        const actor = before.foes.find((f) => f.uid === beat.uid)!;
+        daemons[actor.uid] = daemonPlan(
+          actor,
+          beat.move,
+          before,
+          beat.label === "Suppressed",
+        );
       }
-    }
-    before = after;
-  });
+      if (beat.kind === "card") {
+        const i = steps.findIndex((s) => s.uid === beat.uid),
+          step = steps[i];
+        if (step) {
+          frames[i] = { before, after, rolls: beat.rolls ?? [] };
+          step.reached = true;
+          const q = g.queue[i],
+            d = CARDS[card(g, q.uid).id];
+          const target =
+            d.kind === "Operator" &&
+            (d.id === "repeat" || d.id === "imprint") &&
+            step.predecessor !== undefined
+              ? g.queue[i - 1].target
+              : q.target;
+          if (
+            d.id === "proxyrevolver" &&
+            before.revolverShots !== after.revolverShots
+          )
+            step.shot = ((after.revolverShots - 1) % 3) + 1;
+          step.changes = changes(before, after, runnerLimits(g.runner).trace);
+          if (d.kind === "Operator" && step.predecessor === undefined)
+            step.note = "Needs a preceding Command";
+          else if (
+            typeof target === "number" &&
+            before.foes.some((f) => f.uid === target && f.hp <= 0)
+          )
+            step.note = "Target already offline";
+          else if (!step.changes.length) step.note = "No change to the board";
+        }
+      }
+      before = after;
+    },
+    sampleFace,
+  );
   for (const s of steps)
     if (!s.reached)
       s.note =
         final.phase === "lost"
           ? "Link lost before this slot"
           : "Layer cleared before this slot";
-  return { final, steps, daemons };
+  return { final, steps, daemons, frames };
+}
+
+export function queueForecast(g: Game) {
+  // Follow the real command path. A skipped slot or an already-paid
+  // Counterfeit creates no branches. Each re-executed Unseal gets its own die.
+  type Branch = ReturnType<typeof simulate>;
+  const branches: Branch[] = [];
+  const pending: number[][] = [[]];
+  const odds = { clear: 0, loss: 0 };
+  while (pending.length) {
+    const path = pending.pop()!;
+    let at = 0;
+    const branch = simulate(g, () => {
+      if (at === path.length) {
+        pending.push([...path, 1], [...path, 2]);
+        path.push(0);
+      }
+      return path[at++];
+    });
+    branches.push(branch);
+    // A branch that closes the gate early never pays the probability cost
+    // of later dice. Each actual die has three equally likely faces.
+    const probability = 3 ** -at;
+    if (branch.final.phase === "lost") odds.loss += probability;
+    if (branch.final.phase === "clear" || branch.final.phase === "won")
+      odds.clear += probability;
+  }
+  const { final, steps, daemons } = branches[0];
+  const possible = branches.map((b) => b.final);
+  if (branches.length === 1) return { final, possible, steps, daemons, odds };
+
+  for (const [i, step] of steps.entries()) {
+    const variants = branches.map((b) => b.steps[i]);
+    const frames = branches.flatMap((b) => (b.frames[i] ? [b.frames[i]!] : []));
+    if (!frames.length) continue;
+    const reached = frames.length === branches.length;
+    const rolls = frames.flatMap((f) => f.rolls);
+    if (rolls.length) {
+      const count = frames.map((f) => f.rolls.length);
+      const prefix =
+        Math.max(...count) > 1 ? span(count) + " rolls of " : "Roll ";
+      step.rollRange =
+        prefix +
+        span(rolls.map((r) => r.value)) +
+        " " +
+        CARD_ROLLS[rolls[0].id]!.unit;
+    }
+    const notes = new Set(variants.map((s) => s.note));
+    step.note = !reached
+      ? "May be skipped"
+      : notes.size === 1
+        ? step.note
+        : "Depends on the roll";
+    step.reached = true;
+    if (variants.some((s) => s.shot !== step.shot)) step.shot = undefined;
+    const common = step.changes.filter((c) =>
+      variants.every((s) => s.changes.includes(c)),
+    );
+    const varying = (label: string, delta: (f: SlotFrame) => number) => {
+      const values = frames.map(delta);
+      if (!reached) values.push(0);
+      if (Math.min(...values) !== Math.max(...values))
+        common.push(label + " " + span(values));
+    };
+    varying("Locks opened", (f) => f.before.gate - f.after.gate);
+    for (const key of resources)
+      varying(
+        names[key],
+        (f) =>
+          f.after[key] -
+          f.before[key] +
+          (key === "trace"
+            ? (f.after.pings - f.before.pings) * runnerLimits(g.runner).trace
+            : 0),
+      );
+    for (const foe of g.foes)
+      varying(
+        FOES[foe.id].name + " damage",
+        (f) =>
+          (f.before.foes.find((a) => a.uid === foe.uid)?.hp ?? 0) -
+          (f.after.foes.find((a) => a.uid === foe.uid)?.hp ?? 0),
+      );
+    step.changes = common;
+  }
+  for (const f of g.foes) {
+    const variants = branches.map(
+      (b) => b.daemons[f.uid] ?? inactivePlan("No action"),
+    );
+    const unique = [...new Map(variants.map((p) => [p.label, p])).values()];
+    if (unique.length > 1) {
+      const channels = unique.flatMap((p) => p.channels);
+      daemons[f.uid] = {
+        label: unique.map((p) => p.label).join(" / "),
+        channels,
+        effect: unique.find((p) => p.effect)?.effect,
+        alternatives: unique,
+      };
+    }
+  }
+  return { final, possible, steps, daemons, odds };
 }

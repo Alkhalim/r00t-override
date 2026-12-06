@@ -613,7 +613,8 @@ function forecastQueue(g, kind, random) {
     // effects of THIS cycle: it never reads the new hand, card order or RNG.
     g.queue = actions;
     g.over = slots > 3;
-    const next = preview(g);
+    // The pilot knows the range. Score its middle face while choosing a queue.
+    const next = preview(g, () => 1);
     const score = outcome(g, next, actions);
     if (score > bestScore) {
       bestScore = score;

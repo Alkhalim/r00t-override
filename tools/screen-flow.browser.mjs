@@ -97,7 +97,18 @@ try {
   const gate = encounter("gate"),
     expected = preview(gate);
   const p = await load(gate);
+  assert.match(
+    await p.locator(".roll-badge").innerText(),
+    /On execution · 2–4 locks/,
+  );
+  await click(p, "planview");
+  assert.match(await p.getByRole("dialog").innerText(), /Roll 2–4 locks/);
+  await click(p, "close");
   await click(p, "execute");
+  const reveal = p.locator(".roll-reveal");
+  await reveal.waitFor();
+  const rolled = await reveal.innerText();
+  assert.match(rolled, /Unseal rolled [234] locks/);
   const stamp = p.locator('[data-verdict="gate"] .board-verdict');
   await stamp.waitFor();
   const began = Date.now();
@@ -105,6 +116,7 @@ try {
   assert.equal((await state(p)).cash, expected.cash);
   await capture(p, "gate");
   await screen(p, "clear");
+  assert.ok((await state(p)).log.includes(rolled + "."));
   assert.ok(
     Date.now() - began > 1150,
     "normal speed leaves a readable board beat",
@@ -132,6 +144,29 @@ try {
   );
   assert.equal((await state(p)).eventId, next.id);
   await p.close();
+
+  const swing = encounter("gate");
+  swing.gate = 4;
+  swing.strain = runnerLimits(swing.runner).strain - 1;
+  swing.nodeFlags.push("gateJam");
+  const fast = await load(swing, { mobile: true, reducedMotion: "reduce" });
+  const forecast = fast.locator(".forecast-action");
+  assert.match(await forecast.innerText(), /33% clear/);
+  assert.match(await forecast.innerText(), /67% link loss/);
+  assert.match(
+    await fast.locator(".foe .intent").innerText(),
+    /Feedback 2.*No action/,
+  );
+  await click(fast, "execute");
+  await screen(fast, preview(swing).phase);
+  const receipt = (await state(fast)).log.find((line) =>
+    /Unseal rolled/.test(line),
+  );
+  assert.ok(receipt);
+  assert.ok(
+    (await fast.locator(".toast").innerText()).includes(receipt.slice(0, -1)),
+  );
+  await fast.close();
 
   const archive = await load(encounter("offline", true), {
     mobile: true,

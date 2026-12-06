@@ -9,7 +9,7 @@ import {
   type Effect,
 } from "./effect-art.ts";
 import { CARDS, FOES } from "./content.ts";
-import { card, execute, runnerLimits } from "./engine.ts";
+import { card, execute, runnerLimits, rollText } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue } from "./audio.ts";
 import { pace, motionScale, outcome } from "./screen-flow.ts";
@@ -169,6 +169,30 @@ export async function playBattle(
       source?.classList.add("fx-source");
       if (e.kind === "card") pulsePatch(app, e.uid!, true, pace === 1);
       await wait(e.kind === "card" ? 380 : 110);
+      for (const roll of e.rolls ?? []) {
+        if (skip) break;
+        const label = rollText(roll);
+        const receipt = document.createElement("strong");
+        receipt.className = "roll-reveal";
+        receipt.textContent = label;
+        const ink = EFFECTS[roll.id === "counterfeit" ? "cash" : "locks"].color;
+        receipt.style.setProperty("--roll-ink", ink);
+        if (e.replayOf === undefined && mini)
+          caption.replaceChildren(mini, receipt);
+        else {
+          caption.querySelector(".roll-reveal")?.remove();
+          caption.append(receipt);
+        }
+        const hand = app.querySelector<HTMLElement>(
+          '[data-hand-uid="' + (e.replayOf ?? e.uid) + '"] .roll-badge',
+        );
+        if (hand) {
+          hand.textContent = "Rolled " + roll.value;
+          hand.classList.add("revealed");
+          hand.style.setProperty("--roll-ink", ink);
+        }
+        await wait(670);
+      }
       if (skip) break;
       const affected = new Set<Element>();
       type Signal = { el: Element; label: string; apply?: () => void };
@@ -538,7 +562,7 @@ export async function playBattle(
   } finally {
     layer.remove();
   }
-  return resolved;
+  return { game: resolved, rolls: frames.flatMap(({ e }) => e.rolls ?? []) };
 }
 
 export async function holdOutcome(app: HTMLElement, g: Game) {

@@ -193,8 +193,6 @@ function queue(g, index, target = "self") {
 test("card rolls cover all faces, survive reload and pay their displayed amount", () => {
   for (const [id, min, patch] of [
     ["sideband", 1, 2],
-    ["lever", 2, 3],
-    ["counterfeit", 2, 2],
     ["wash", 2, 4],
   ]) {
     for (const up of [false, true]) {
@@ -208,33 +206,19 @@ test("card rolls cover all faces, survive reload and pay their displayed amount"
         g.foes[0].hp = g.foes[0].max = 20;
         const rolled = cardRoll(g, g.deck[0]);
         faces.add(rolled);
-        queue(
-          g,
-          0,
-          id === "sideband" ? g.foes[0].uid : id === "lever" ? "gate" : "self",
-        );
+        queue(g, 0, id === "sideband" ? g.foes[0].uid : "self");
         queue(g, 1);
         const saved = structuredClone(g);
         const prediction = queueForecast(g);
         assert.deepEqual(g, saved);
         assert.equal(cardRoll(saved, saved.deck[0]), rolled);
         const measure = (s) =>
-          ({
-            sideband: 20 - s.foes[0].hp,
-            lever: 18 - s.gate,
-            counterfeit: s.cash,
-            wash: 8 - s.trace,
-          })[id];
+          id === "sideband" ? 20 - s.foes[0].hp : 8 - s.trace;
         const values = [];
         execute(g, (s, e) => {
           if (e.kind === "card") values.push(measure(s));
         });
-        const repeated =
-          id === "counterfeit"
-            ? rolled
-            : id === "wash"
-              ? Math.min(8, rolled * 2)
-              : rolled * 2;
+        const repeated = id === "wash" ? Math.min(8, rolled * 2) : rolled * 2;
         assert.deepEqual(values, [rolled, repeated]);
         assert.deepEqual(g, prediction.final);
       }
@@ -242,6 +226,86 @@ test("card rolls cover all faces, survive reload and pay their displayed amount"
       assert.deepEqual([...faces].sort(), [low, low + 1, low + 2]);
     }
   }
+});
+
+test("execution dice stay hidden, branch over independent Replays and match the actual queue", () => {
+  for (const id of ["lever", "counterfeit"]) {
+    for (const up of [false, true]) {
+      const g = battle([id, "imprint"], "underground");
+      g.over = true;
+      g.deck[0].up = up;
+      g.gate = g.gateMax = 18;
+      queue(g, 0, id === "lever" ? "gate" : "self");
+      queue(g, 1);
+      assert.equal(cardRoll(g, g.deck[0]), undefined);
+      const saved = structuredClone(g);
+      const forecast = queueForecast(g);
+      assert.deepEqual(g, saved);
+      const low = id === "lever" && up ? 3 : 2;
+      assert.ok(forecast.steps[0].rollRange.includes(low + "–" + (low + 2)));
+      const faces = new Set();
+      for (let i = 0; i < 24; i++) {
+        const run = structuredClone(g);
+        run.rng = Math.imul(i + 1, 0x9e3779b1) >>> 0;
+        const prediction = queueForecast(run);
+        assert.deepEqual(prediction.steps, forecast.steps);
+        const receipts = [];
+        execute(run, (_, e) => receipts.push(...(e.rolls ?? [])));
+        assert.equal(receipts.length, id === "lever" ? 3 : 1);
+        receipts.forEach((r) => faces.add(r.value));
+        assert.ok(
+          prediction.possible.some(
+            (s) => JSON.stringify(s) === JSON.stringify(run),
+          ),
+        );
+        if (id === "lever")
+          assert.equal(
+            18 - run.gate,
+            receipts.reduce((n, r) => n + r.value, 0),
+          );
+        else assert.equal(run.cash, receipts[0].value);
+      }
+      assert.deepEqual([...faces].sort(), [low, low + 1, low + 2]);
+      assert.equal(forecast.possible.length, id === "lever" ? 27 : 3);
+      if (id === "counterfeit") {
+        g.nodeFlags.push("counterfeit");
+        const spent = queueForecast(g);
+        assert.equal(spent.possible.length, 1);
+        assert.equal(spent.steps[0].rollRange, undefined);
+      }
+    }
+  }
+});
+
+test("a threshold roll can skip a later card and avert a lethal Daemon action", () => {
+  const g = battle(["lever", "mask"]);
+  g.gate = 4;
+  g.strain = runnerLimits(g.runner).strain - 1;
+  g.nodeFlags.push("gateJam");
+  queue(g, 0, "gate");
+  queue(g, 1);
+  const forecast = queueForecast(g);
+  assert.deepEqual(
+    new Set(forecast.possible.map((s) => s.phase)),
+    new Set(["clear", "lost"]),
+  );
+  assert.equal(forecast.steps[1].note, "May be skipped");
+  assert.equal(forecast.odds.clear, 1 / 3);
+  assert.equal(forecast.odds.loss, 2 / 3);
+  const plans = forecast.daemons[g.foes[0].uid].alternatives;
+  assert.deepEqual(
+    new Set(plans.map((p) => p.label)),
+    new Set(["Feedback 2", "No action"]),
+  );
+
+  // Two faces finish before Counterfeit's die. The other face has three
+  // possible payouts, but together they still have only a one-third chance.
+  g.gate = 3;
+  g.deck[1].id = "counterfeit";
+  const early = queueForecast(g);
+  assert.equal(early.possible.length, 5);
+  assert.equal(early.odds.clear, 2 / 3);
+  assert.equal(early.odds.loss, 1 / 3);
 });
 
 test("Bulwark telegraphs both actions per pair and Leech executes its advertised roll", () => {
@@ -820,7 +884,7 @@ test("a patch bench offers three stable eligible choices and honors only those c
 test("a half-open gate jams once and a half-damaged interlock releases", () => {
   const g = battle(["lever"]);
   queue(g, 0, "gate");
-  execute(g);
+  execute(g, undefined, () => 1);
   assert.equal(g.gate, 3);
   assert.equal(g.strain, 0);
   assert.ok(g.nodeFlags.includes("gateJam"));
@@ -972,7 +1036,11 @@ test("execution breakdown uses the live resolver, describes dead targets and unu
   const before = structuredClone(g),
     report = queueForecast(g);
   assert.deepEqual(before, g);
-  assert.deepEqual(report.final, preview(g));
+  assert.deepEqual(
+    report.possible.map((s) => s.phase),
+    ["clear", "clear", "clear"],
+  );
+  assert.equal(report.steps[2].rollRange, "Roll 2–4 locks");
   assert.ok(report.steps[0].changes.includes("Sentry offline"));
   assert.equal(report.steps[1].note, "Target already offline");
   const h = battle(["repeat", "lever", "jab"]);
