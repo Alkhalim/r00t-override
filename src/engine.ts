@@ -779,6 +779,7 @@ function cmd(
   c: Card,
   target: number | string,
   previous: Card | undefined,
+  recordTick?: (uid: number, damage: number) => void,
 ) {
   const f = foe(g, target),
     u = c.up ? 1 : 0;
@@ -974,7 +975,9 @@ function cmd(
     case "caustic":
       if (f) {
         corrupt(g, f, 2 + u);
+        const hp = f.hp;
         rot(g, f);
+        recordTick?.(f.uid, hp - f.hp);
       }
       break;
     case "bloodkey":
@@ -1024,6 +1027,8 @@ export type CombatBeat = {
   kind: "card" | "enemy" | "corruption" | "overload" | "sweep" | "runtime";
   uid?: number;
   label: string;
+  replayOf?: number;
+  corruptionDamage?: Record<number, number>;
 };
 export function execute(
   g: Game,
@@ -1057,7 +1062,14 @@ export function execute(
       oldGate = g.gate,
       oldCash = g.cash,
       oldStrain = g.strain;
-    if (d.kind === "Command") cmd(g, c, q.target, prev);
+    const event: CombatBeat = { kind: "card", uid: c.uid, label: d.name };
+    const recordTick = beat
+      ? (uid: number, n: number) => {
+          const ticks = (event.corruptionDamage ??= {});
+          ticks[uid] = (ticks[uid] ?? 0) + n;
+        }
+      : undefined;
+    if (d.kind === "Command") cmd(g, c, q.target, prev, recordTick);
     else if (d.kind === "Driver") {
       const run = {
         ...c,
@@ -1069,6 +1081,7 @@ export function execute(
       log(g, d.name + " installed.");
     } else if (prev && CARDS[prev.id].kind === "Command") {
       if (c.id === "repeat" || c.id === "imprint") {
+        event.replayOf = prev.uid;
         const times = c.id === "imprint" ? 2 : 1;
         for (let j = 0; j < times && !cleared(g) && g.phase === "fight"; j++)
           cmd(
@@ -1076,6 +1089,7 @@ export function execute(
             prev,
             queue[i - 1].target,
             i > 1 ? card(g, queue[i - 2].uid) : undefined,
+            recordTick,
           );
         if (c.up) {
           if (c.id === "repeat") g.buffer++;
@@ -1128,7 +1142,7 @@ export function execute(
     if (g.cash > oldCash) changes.push("₠ +" + (g.cash - oldCash));
     if (g.strain < oldStrain) changes.push("Strain −" + (oldStrain - g.strain));
     if (changes.length) log(g, d.name + " · " + changes.join(", ") + ".");
-    beat?.(g, { kind: "card", uid: c.uid, label: d.name });
+    beat?.(g, event);
   }
   if (g.phase === "fight" && !cleared(g)) {
     const original = alive(g).map((f) => ({ f, m: intent(g, f) }));

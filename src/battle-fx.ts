@@ -1,6 +1,7 @@
 import { pulsePatch } from "./patch-bay.ts";
+import { EFFECTS, lightArt, programArt, type Effect } from "./effect-art.ts";
 import { FOES } from "./content.ts";
-import { execute, runnerLimits } from "./engine.ts";
+import { card, execute, runnerLimits } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue } from "./audio.ts";
 
@@ -37,30 +38,36 @@ function wait(ms: number) {
 }
 function connect(
   layer: Element,
-  source: Element,
+  origin: { x: number; y: number },
   dest: Element,
-  enemy: boolean,
+  effect?: Effect,
 ) {
-  if (source === dest) return;
-  const a = source.getBoundingClientRect(),
-    b = dest.getBoundingClientRect();
-  const x = a.left + a.width / 2,
-    y = a.top + a.height / 2,
-    dx = b.left + b.width / 2,
+  const b = dest.getBoundingClientRect();
+  const { x, y } = origin;
+  const dx = b.left + b.width / 2,
     dy = b.top + b.height / 2;
   const ns = "http://www.w3.org/2000/svg";
   const path = document.createElementNS(ns, "path");
   const mid = Math.round((y + dy) / 2);
   const route = `M${x} ${y} V${mid} H${dx} V${dy}`;
   path.setAttribute("d", route);
-  path.setAttribute("class", enemy ? "hostile-wire" : "friendly-wire");
+  const pigment = effect ? EFFECTS[effect].color : "#b5b6c0";
+  path.style.stroke = pigment;
+  if (effect) path.dataset.effect = effect;
   layer.append(path);
+  const pin = document.createElementNS(ns, "circle");
+  pin.setAttribute("cx", String(x));
+  pin.setAttribute("cy", String(y));
+  pin.setAttribute("r", "3.5");
+  pin.setAttribute("fill", pigment);
+  pin.setAttribute("stroke", "#111528");
+  layer.append(pin);
   const packet = document.createElementNS(ns, "rect");
   packet.setAttribute("width", "10");
   packet.setAttribute("height", "10");
   packet.setAttribute("x", "-5");
   packet.setAttribute("y", "-5");
-  packet.setAttribute("fill", enemy ? "#ff8061" : "#ffce43");
+  packet.setAttribute("fill", pigment);
   packet.setAttribute("stroke", "#111528");
   packet.setAttribute("stroke-width", "2");
   const motion = document.createElementNS(ns, "animateMotion");
@@ -72,7 +79,7 @@ function connect(
   layer.append(packet);
   motion.beginElement();
 }
-function callout(el: Element, label: string, tone: string) {
+function callout(el: Element, label: string, effect?: Effect) {
   let stack = el.querySelector<HTMLElement>(":scope > .fx-stack");
   if (!stack) {
     stack = document.createElement("div");
@@ -81,7 +88,11 @@ function callout(el: Element, label: string, tone: string) {
     el.append(stack);
   }
   const tag = document.createElement("span");
-  tag.className = "fx-float " + tone;
+  tag.className = "fx-float";
+  if (effect) {
+    tag.dataset.effect = effect;
+    tag.style.setProperty("--pigment", EFFECTS[effect].color);
+  }
   tag.textContent = label;
   stack.append(tag);
 }
@@ -119,7 +130,7 @@ export async function playBattle(
     for (const frame of frames) {
       if (skip || pace === 2 || reduced || document.hidden) break;
       const { e, state, target } = frame;
-      const hostile = e.kind === "enemy" || e.kind === "sweep";
+      const current = e.kind === "card" ? card(g, e.uid!) : undefined;
       const runtime = e.kind === "runtime";
       if (state.drivers.length && !hud.children.length)
         hud.innerHTML = state.drivers.map(resident).join("");
@@ -129,38 +140,68 @@ export async function playBattle(
           ? get('[data-queue-uid="' + e.uid + '"]')
           : e.uid !== undefined
             ? foeEl(e.uid)
-            : get(".overload");
+            : e.kind === "sweep"
+              ? resEl("trace")
+              : get(".overload");
       const sourceName =
         e.kind === "enemy"
           ? FOES[before.foes.find((f) => f.uid === e.uid)!.id].name
           : "";
       caption.textContent = sourceName ? sourceName + " · " + e.label : e.label;
+      const handArt = (uid: number | undefined) =>
+        uid === undefined
+          ? null
+          : app.querySelector<SVGSVGElement>(
+              '[data-hand-uid="' + uid + '"] .program-art',
+            );
+      const art = handArt(current?.uid),
+        previousArt = handArt(e.replayOf);
+      // The resolver stays next to the board even when the hand is below the fold.
+      if (current)
+        caption.insertAdjacentHTML(
+          "afterbegin",
+          programArt(current.id, current.up),
+        );
+      const mini = caption.querySelector<SVGSVGElement>(".program-art");
       source?.classList.add("fx-source");
       if (e.kind === "card") pulsePatch(app, e.uid!, true, pace === 1);
       await wait(e.kind === "card" ? 380 : 110);
       if (skip) break;
       const affected = new Set<Element>();
-      const updates: (() => void)[] = [];
-      const signal = (el: Element | null, label: string, tone = "gain") => {
-        if (el) {
-          affected.add(el);
-          updates.push(() => callout(el, label, tone));
-        }
+      type Signal = { el: Element; label: string; apply?: () => void };
+      const groups = new Map<Effect | undefined, Signal[]>();
+      const signal = (
+        el: Element | null,
+        label: string,
+        effect?: Effect,
+        apply?: () => void,
+      ) => {
+        if (!el) return;
+        affected.add(el);
+        const batch = groups.get(effect) ?? [];
+        batch.push({ el, label, apply });
+        groups.set(effect, batch);
       };
+      if (e.replayOf !== undefined)
+        signal(
+          get('[data-queue-uid="' + e.replayOf + '"]'),
+          "Replay",
+          "replay",
+        );
       if (state.gate !== before.gate) {
         const n = state.gate - before.gate;
         signal(
           gate,
           signed(n) + " lock" + (Math.abs(n) === 1 ? "" : "s"),
-          n < 0 ? "gain" : "harm",
+          "locks",
+          () => {
+            const gateNum = gate.querySelector(".live-gate");
+            if (gateNum) gateNum.textContent = String(state.gate);
+            gate
+              .querySelectorAll(".locksegments i")
+              .forEach((el, i) => el.classList.toggle("on", i < state.gate));
+          },
         );
-        updates.push(() => {
-          const gateNum = gate.querySelector(".live-gate");
-          if (gateNum) gateNum.textContent = String(state.gate);
-          gate
-            .querySelectorAll(".locksegments i")
-            .forEach((el, i) => el.classList.toggle("on", i < state.gate));
-        });
       }
       for (const k of resources) {
         const n =
@@ -174,20 +215,22 @@ export async function playBattle(
         signal(
           el,
           signed(n) + " " + names[k],
-          (["strain", "trace", "pings", "tags"].includes(k) ? n > 0 : n < 0)
-            ? "harm"
-            : "gain",
+          k === "pings" || k === "tags"
+            ? "trace"
+            : k === "strain" && n < 0
+              ? "recovery"
+              : k,
+          () => {
+            const value = resEl(k)?.querySelector(".live-value");
+            if (value) value.textContent = String(state[k]);
+            const bar = el.querySelector("progress");
+            if (bar) bar.value = state[k];
+            if (k === "pings")
+              el.querySelectorAll(".pips i").forEach((v, i) =>
+                v.classList.toggle("lit", i < state.pings),
+              );
+          },
         );
-        updates.push(() => {
-          const value = resEl(k)?.querySelector(".live-value");
-          if (value) value.textContent = String(state[k]);
-          const bar = el.querySelector("progress");
-          if (bar) bar.value = state[k];
-          if (k === "pings")
-            el.querySelectorAll(".pips i").forEach((v, i) =>
-              v.classList.toggle("lit", i < state.pings),
-            );
-        });
       }
       for (const f of state.foes) {
         const old = before.foes.find((x) => x.uid === f.uid),
@@ -200,22 +243,61 @@ export async function playBattle(
         for (const k of foeStats) {
           const n = f[k] - old[k];
           if (!n) continue;
-          signal(
-            el,
-            k === "hp" && !f.hp
-              ? "Offline · " + signed(n)
-              : signed(k === "mute" ? -n : n) + " " + names[k],
-            k === "hp" && n < 0 ? "impact" : "status",
-          );
+          if (k === "hp") {
+            const tick =
+              e.kind === "corruption" ? -n : e.corruptionDamage?.[f.uid] ?? 0;
+            const changeHP = (delta: number, effect: Effect) => {
+              signal(
+                el,
+                signed(delta) + (!f.hp ? " · Offline" : " Integrity"),
+                effect,
+                () => {
+                  const hp = el.querySelector(".live-hp")!;
+                  const value = Number(hp.textContent) + delta;
+                  hp.textContent = String(value);
+                  const bar = el.querySelector<HTMLElement>(".hpbar i")!;
+                  bar.style.width = (100 * value) / f.max + "%";
+                  if (value === 0) el.classList.add("fx-offline");
+                },
+              );
+            };
+            if (tick > 0) changeHP(-tick, "corruption");
+            if (n + tick) changeHP(n + tick, n > 0 ? "recovery" : "damage");
+          } else {
+            const effects = {
+              buffer: "buffer",
+              rot: "corruption",
+              fault: "fault",
+              plate: "buffer",
+              amp: "damage",
+              mute: "trace",
+            } as const;
+            signal(
+              el,
+              signed(k === "mute" ? -n : n) + " " + names[k],
+              effects[k],
+              () => {
+                const chip = el.querySelector<HTMLElement>(
+                  '[data-foe-stat="' + k + '"]',
+                );
+                if (chip) {
+                  chip.hidden = !f[k];
+                  chip.querySelector("b")!.textContent = String(f[k]);
+                }
+              },
+            );
+          }
         }
-        updates.push(() => {
-          const hp = el.querySelector(".live-hp");
-          if (hp) hp.textContent = String(f.hp);
-          const bar = el.querySelector<HTMLElement>(".hpbar i");
-          if (bar) bar.style.width = (100 * f.hp) / f.max + "%";
-          if (f.hp === 0) el.classList.add("fx-offline");
-        });
-        if (f.skip && !old.skip) signal(el, "Jammed", "status");
+        if (
+          current &&
+          f.hp === old.hp &&
+          (f.buffer < old.buffer || f.plate < old.plate) &&
+          (art?.dataset.effects?.split(" ").includes("damage") ||
+            previousArt?.dataset.effects?.split(" ").includes("damage"))
+        ) {
+          signal(el, "Hit blocked", "damage");
+        }
+        if (f.skip && !old.skip) signal(el, "Jammed", "jam");
       }
       for (const uid of new Set(
         [...before.drivers, ...state.drivers].map((d) => d.uid),
@@ -231,7 +313,11 @@ export async function playBattle(
         signal(
           el || hud,
           b ? (a ? signed(b.time - a.time) : b.time) + " Runtime" : "Spent",
-          "status",
+          "runtime",
+          () => {
+            const time = el?.querySelector("span");
+            if (time) time.textContent = b ? b.time + " Runtime" : "Spent";
+          },
         );
       }
       if (!affected.size && target !== undefined) {
@@ -242,20 +328,72 @@ export async function playBattle(
               ? gate
               : source,
           e.label === "Suppressed" ? "Suppressed" : "No change",
-          "status",
+          e.label === "Suppressed" ? "jam" : undefined,
         );
-      } else if (!affected.size && source) signal(source, e.label, "status");
-      const origin =
-        e.kind === "card" ? get('[data-input="' + e.uid + '"] .jack') : source;
-      for (const el of affected) {
-        if (origin && !source?.contains(el))
-          connect(layer, origin, el, hostile);
+      } else if (!affected.size && source)
+        signal(source, e.label, e.label === "Suppressed" ? "jam" : undefined);
+      const jack = current
+        ? get('[data-input="' + current.uid + '"] .jack')
+        : source;
+      for (const [effect, signals] of groups) {
+        if (skip) break;
+        layer.replaceChildren();
+        const pigment = effect ? EFFECTS[effect].color : "#b5b6c0";
+        caption.style.color = pigment;
+        source?.style.setProperty("--signal-ink", pigment);
+        // Only the active instance is lit. Other copies of the same art share SVG defs.
+        app.querySelectorAll(".lit-detail").forEach((el) => el.remove());
+        app
+          .querySelectorAll(".resolving-word")
+          .forEach((el) => el.classList.remove("resolving-word"));
+        const lit = new Map<SVGSVGElement, DOMPoint>();
+        if (effect) {
+          const activeArt = art?.dataset.effects?.split(" ").includes(effect)
+            ? art
+            : previousArt;
+          const images = [activeArt, mini];
+          if (runtime && effect === "recovery")
+            images.push(hud.querySelector('.program-art[data-card="respire"]'));
+          for (const image of images) {
+            if (!image) continue;
+            const point = lightArt(image, effect);
+            if (point) {
+              lit.set(image, point);
+              image
+                .closest(".pcard")
+                ?.querySelectorAll('.card-copy [data-effect="' + effect + '"]')
+                .forEach((el) => el.classList.add("resolving-word"));
+            }
+          }
+        }
+        const rect = jack?.getBoundingClientRect();
+        const point =
+          [...lit.values()].find(
+            (p) =>
+              p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight,
+          ) ??
+          (rect
+            ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+            : undefined);
+        for (const { el } of signals) {
+          if (point && (lit.size || (jack !== el && !source?.contains(el))))
+            connect(layer, point, el, effect);
+        }
+        await wait(245);
+        if (skip) break;
+        layer.querySelectorAll("rect").forEach((packet) => packet.remove());
+        for (const { el, label, apply } of signals) {
+          (el as HTMLElement).style.setProperty(
+            "--impact-color",
+            effect ? EFFECTS[effect].color : "#b5b6c0",
+          );
+          el.classList.add("fx-target");
+          callout(el, label, effect);
+          apply?.();
+        }
+        if (groups.size > 1) await wait(110);
       }
-      await wait(250);
       if (skip) break;
-      for (const el of affected) el.classList.add("fx-target");
-      for (const update of updates) update();
-      layer.replaceChildren();
       const tookHit = state.foes.some(
         (f) => f.hp < (before.foes.find((x) => x.uid === f.uid)?.hp ?? f.hp),
       );
@@ -287,11 +425,20 @@ export async function playBattle(
         );
       await wait(quiet && !consequential ? 185 : consequential ? 620 : 465);
       source?.classList.remove("fx-source");
+      source?.style.removeProperty("--signal-ink");
+      caption.style.removeProperty("color");
       if (e.kind === "card") {
         source?.classList.add("ran");
         pulsePatch(app, e.uid!, false, pace === 1);
       }
-      for (const el of affected) el.classList.remove("fx-target");
+      for (const el of affected) {
+        el.classList.remove("fx-target");
+        (el as HTMLElement).style.removeProperty("--impact-color");
+      }
+      app.querySelectorAll(".lit-detail").forEach((el) => el.remove());
+      app
+        .querySelectorAll(".resolving-word")
+        .forEach((el) => el.classList.remove("resolving-word"));
       app.querySelectorAll(".fx-stack").forEach((el) => el.remove());
       layer.replaceChildren();
       hud.innerHTML = state.drivers.map(resident).join("");

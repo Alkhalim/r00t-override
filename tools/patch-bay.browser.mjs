@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { createGame, enqueue, selectRoute, preview } from "../src/engine.ts";
 import { CARDS } from "../src/content.ts";
+import { EFFECTS } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
   process.env.PLAYWRIGHT_MODULE || "playwright",
 );
@@ -192,6 +193,157 @@ async function drag(
     await p.mouse.up();
   }
   if (!(await p.locator(".awaiting-target").count())) await wired(p);
+}
+async function effectSignals(p) {
+  const g = board(["crack", "splice", "graft", "retainer", "loopdeck"]);
+  enqueue(g, 101, "gate");
+  enqueue(g, 102, "self");
+  await seed(p, g);
+  const cssColor = (key) =>
+    "rgb(" +
+    EFFECTS[key].color
+      .slice(1)
+      .match(/../g)
+      .map((s) => parseInt(s, 16))
+      .join(", ") +
+    ")";
+  for (const [id, term, key] of [
+    [101, "Hit", "damage"],
+    [101, "Lock", "locks"],
+    [102, "Buffer", "buffer"],
+    [102, "Mask", "mask"],
+    [103, "Strain", "recovery"],
+    [103, "Trace", "trace"],
+  ]) {
+    const keyword = p
+      .locator(
+        '[data-hand-uid="' + id + '"] .card-copy [data-term="' + term + '"]',
+      )
+      .first();
+    assert.equal(
+      await keyword.evaluate((el) => getComputedStyle(el).color),
+      cssColor(key),
+    );
+  }
+  for (const width of [320, 1280]) {
+    await p.setViewportSize({ width, height: 820 });
+    assert.ok(
+      await p.locator(".hand .pcard").evaluateAll((cards) =>
+        cards.every((card) => {
+          const title = card
+            .querySelector(".window-title")
+            .getBoundingClientRect();
+          const icon = card
+            .querySelector(".window-title .art-trace")
+            .getBoundingClientRect();
+          const name = card
+            .querySelector(".window-title strong")
+            .getBoundingClientRect();
+          return (
+            icon.right <= title.right &&
+            title.right - icon.right < 12 &&
+            icon.left >= name.right &&
+            icon.top >= title.top &&
+            icon.bottom <= title.bottom
+          );
+        }),
+      ),
+    );
+  }
+  async function observe() {
+    await p.evaluate(() => {
+      window.pigments = [];
+      const observer = new MutationObserver(() => {
+        const uid =
+          document.querySelector(".qslot.fx-source")?.dataset.queueUid;
+        if (!uid) return;
+        for (const tag of document.querySelectorAll(".fx-float[data-effect]")) {
+          const key = tag.dataset.effect;
+          const path = document.querySelector(
+            '.fx-wires path[data-effect="' + key + '"]',
+          );
+          if (!path) continue;
+          const art = document.querySelector(
+            '.hand .program-art:has(>[data-lit="' + key + '"])',
+          );
+          const paint = getComputedStyle(tag).backgroundColor;
+          const word = art?.closest(".pcard").querySelector(".resolving-word");
+          if (!window.pigments.some((r) => r.uid === uid && r.key === key))
+            window.pigments.push({
+              uid,
+              key,
+              card: art?.dataset.card,
+              paint,
+              wire: getComputedStyle(path).stroke,
+              readable:
+                !word ||
+                getComputedStyle(word).color !==
+                  getComputedStyle(word).backgroundColor,
+            });
+        }
+      });
+      observer.observe(document.querySelector("#app"), {
+        subtree: true,
+        childList: true,
+      });
+    });
+  }
+  await observe();
+  await hit(p, "execute");
+  if (process.env.SIGNAL_PREVIEW) {
+    await p.locator('.fx-float[data-effect="mask"]').first().waitFor();
+    await p.screenshot({ path: process.env.SIGNAL_PREVIEW });
+  }
+  await p
+    .locator("#app.running")
+    .waitFor({ state: "detached", timeout: 14000 });
+  const first = await p.evaluate(() => window.pigments);
+  const matched = (rows, uid, key, id) =>
+    rows.some(
+      (v) =>
+        v.uid === String(uid) &&
+        v.key === key &&
+        v.card === id &&
+        v.paint === cssColor(key) &&
+        v.wire === v.paint,
+    );
+  assert.ok(first.every((row) => row.readable));
+  assert.ok(matched(first, 101, "locks", "crack"));
+  assert.ok(!first.some((v) => v.uid === "101" && v.key === "damage"));
+  assert.ok(matched(first, 102, "mask", "splice"));
+  assert.ok(matched(first, 102, "buffer", "splice"));
+  const next = board(["caustic", "repeat", "jab", "brace", "mask"]);
+  next.foes[0].hp = next.foes[0].max = 30;
+  enqueue(next, 101, next.foes[0].uid);
+  enqueue(next, 102, "self");
+  await seed(p, next);
+  await observe();
+  await hit(p, "execute");
+  await p
+    .locator("#app.running")
+    .waitFor({ state: "detached", timeout: 14000 });
+  const replay = await p.evaluate(() => window.pigments);
+  assert.ok(matched(replay, 101, "corruption", "caustic"));
+  assert.ok(matched(replay, 102, "replay", "repeat"));
+  assert.ok(matched(replay, 102, "corruption", "caustic"));
+  assert.ok(!replay.some((row) => row.key === "damage"));
+  const blocked = board(["crack", "graft", "retainer", "bloodkey", "splice"]);
+  blocked.foes[0].buffer = 3;
+  blocked.strain = 0;
+  enqueue(blocked, 101, blocked.foes[0].uid);
+  enqueue(blocked, 102, "self");
+  await seed(p, blocked);
+  await observe();
+  await hit(p, "execute");
+  await p
+    .locator("#app.running")
+    .waitFor({ state: "detached", timeout: 14000 });
+  const spent = await p.evaluate(() => window.pigments);
+  assert.ok(matched(spent, 101, "damage", "crack"));
+  assert.ok(spent.some((r) => r.uid === "101" && r.key === "buffer"));
+  assert.ok(!spent.some((r) => r.uid === "101" && r.key === "locks"));
+  assert.ok(matched(spent, 102, "trace", "graft"));
+  assert.ok(!spent.some((r) => r.uid === "102" && r.key === "recovery"));
 }
 const errors = [],
   b = await launch();
@@ -442,7 +594,8 @@ try {
   assert.match(await t.locator(".plan-list").textContent(), /Linked to Crack/);
   assert.match(await t.locator(".plan-list").textContent(), /Buffer \+1/);
   await hit(t, "close");
-  assert.equal(await t.locator(".hand .card-art .art-trace").count(), 5);
+  assert.equal(await t.locator(".hand .window-title > .art-trace").count(), 5);
+  await effectSignals(p);
   assert.deepEqual(errors, []);
   console.log(
     "Passed socket and plug geometry, 0–4 cables, duplicate programs, two-slot programs, colors, live drag, keyboard, touch, cancellation, resume, animation order, skip and reduced motion.",

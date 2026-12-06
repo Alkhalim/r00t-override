@@ -224,6 +224,7 @@ function defineDrawing(id: string, patched: boolean) {
       `<image id="${source}" href="./art/cards/${id}.webp" width="100" height="100" preserveAspectRatio="none"/>`,
     );
   }
+  const scale = `scale(${w / 100} ${h / 100})`;
   let layers = `<use href="#${source}" filter="url(#ink-material)"/>`;
   for (const key of effectsOf(id, patched)) {
     const mask = ref + "-" + key;
@@ -242,11 +243,15 @@ function defineDrawing(id: string, patched: boolean) {
       filter = `ink-${key}${lit ? "-lit" : ""}`;
     if (lit && !document.getElementById(filter))
       defs.insertAdjacentHTML("beforeend", paletteFilter(key, true));
-    layers += `<use href="#${source}" filter="url(#${filter})" mask="url(#${mask})"/>`;
+    defs.insertAdjacentHTML(
+      "beforeend",
+      `<g id="${mask}-detail"><use href="#${source}" filter="url(#${filter})" mask="url(#${mask})"/></g>`,
+    );
+    layers += `<use href="#${mask}-detail"/>`;
   }
   defs.insertAdjacentHTML(
     "beforeend",
-    `<g id="${ref}" transform="scale(${w / 100} ${h / 100})">${layers}</g>`,
+    `<g id="${ref}" transform="${scale}">${layers}</g>`,
   );
   sprites.add(ref);
   return ref;
@@ -258,4 +263,25 @@ export function programArt(id: string, patched = false) {
   const [w, h] = LIGHTING[id].size,
     ref = defineDrawing(id, patched);
   return `<svg class="sprite program-art" viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><use href="#${ref}"/></svg>`;
+}
+
+/** Illuminate the original painted layer and return its position on screen. */
+export function lightArt(svg: SVGSVGElement, key: Effect) {
+  const id = svg.dataset.card!;
+  if (!svg.dataset.effects?.split(" ").includes(key)) return;
+  const area = LIGHTING[id].areas.find(([k]) => k === key || k === "?" + key)!;
+  const [w, h] = LIGHTING[id].size;
+  const ref = svg.querySelector("use")!.getAttribute("href");
+  if (!svg.querySelector('[data-lit="' + key + '"]')) {
+    svg.insertAdjacentHTML(
+      "beforeend",
+      `<use class="lit-detail" data-lit="${key}" href="${ref}-${key}-detail" transform="scale(${w / 100} ${h / 100})" style="--pigment:${EFFECTS[key].color}"/>`,
+    );
+  }
+  const screen = svg.getScreenCTM();
+  if (screen)
+    return new DOMPoint(
+      (w * area[1]) / 100,
+      (h * area[2]) / 100,
+    ).matrixTransform(screen);
 }

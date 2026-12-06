@@ -1,4 +1,8 @@
+import { EFFECTS, type Effect } from "./effect-art.ts";
 const definitions = {
+  Hit: "A direct attack against Daemon Integrity. Buffer and Plating can absorb damage.",
+  Heal: "Remove Strain from your runner, down to zero.",
+  Replay: "Run the preceding Command again on its original target.",
   Jam: "Skip one Daemon action. The first time you open half the gate, the first available Daemon is jammed for this cycle.",
   Archive:
     "Clear this layer by the end of cycle 3 to choose a free patch from up to three cards.",
@@ -65,6 +69,16 @@ for (const name of Object.keys(definitions) as Term[])
   aliases[name.toLowerCase()] = name;
 Object.assign(aliases, {
   jammed: "Jam",
+  cancel: "Jam",
+  cancels: "Jam",
+  int: "Integrity",
+  damage: "Hit",
+  hits: "Hit",
+  healing: "Heal",
+  heals: "Heal",
+  recovery: "Heal",
+  replays: "Replay",
+  masked: "Mask",
   daemons: "Daemon",
   drivers: "Driver",
   commands: "Command",
@@ -80,6 +94,34 @@ Object.assign(aliases, {
   subroutines: "Subroutine",
   corrupted: "Corruption",
 });
+// The text and the animation read the pigments from the same palette as the illustrations.
+const pigments: Partial<Record<Term, Effect>> = {
+  Hit: "damage",
+  Integrity: "damage",
+  Feedback: "damage",
+  Reflect: "damage",
+  Amplify: "damage",
+  Lock: "locks",
+  Interlock: "locks",
+  Relock: "locks",
+  Report: "trace",
+  Trace: "trace",
+  Ping: "trace",
+  Tag: "trace",
+  Scan: "trace",
+  Buffer: "buffer",
+  Plating: "buffer",
+  Mask: "mask",
+  Fault: "fault",
+  Corruption: "corruption",
+  Heal: "recovery",
+  Mend: "recovery",
+  Strain: "strain",
+  "e-cash": "cash",
+  Runtime: "runtime",
+  Replay: "replay",
+  Jam: "jam",
+};
 const pattern = new RegExp(
   "\\b(?:" +
     Object.keys(aliases)
@@ -127,10 +169,29 @@ export function decorateTerms(root: HTMLElement) {
       fragment = document.createDocumentFragment();
     let end = 0;
     for (const match of value.matchAll(pattern)) {
+      if (
+        /^cancels?$/i.test(match[0]) &&
+        !n.parentElement?.closest(".card-copy,.listcard,.comparison")
+      )
+        continue;
       fragment.append(value.slice(end, match.index));
       const mark = document.createElement("span");
       mark.className = "term";
-      mark.dataset.term = aliases[match[0].toLowerCase()];
+      const term = aliases[match[0].toLowerCase()];
+      mark.dataset.term = term;
+      let effect = pigments[term];
+      if (
+        term === "Strain" &&
+        (/\bheal(?:s)?\s+(?:(?:\d+|that much)\s+)?$/i.test(
+          value.slice(0, match.index),
+        ) ||
+          /^\s*[−-]\d/.test(value.slice(match.index! + match[0].length)))
+      )
+        effect = "recovery";
+      if (effect) {
+        mark.dataset.effect = effect;
+        mark.style.setProperty("--pigment", EFFECTS[effect].color);
+      }
       mark.textContent = match[0];
       if (!n.parentElement?.closest("button")) mark.tabIndex = 0;
       fragment.append(mark);
@@ -151,6 +212,7 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
       body = document.createElement("p");
     name.textContent = k;
     name.dataset.kind = k;
+    if (pigments[k]) name.style.color = EFFECTS[pigments[k]!].color;
     body.textContent = definitions[k];
     row.append(name, body);
     return row;
