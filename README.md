@@ -118,6 +118,28 @@ node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --policy deliberate --f
 
 Use `--tactic balanced` on both commands to isolate drafting and patch choices from combat priorities. Add `--json` for exchanges, damage-free exits and Daemon actions. The browser runner also accepts `--build` and `--tactic`. Set `RUNNER` and `RUN_SEED` to play a particular class and contract.
 
+### Random play and random drafts
+
+Perimeter controls used the 48 release seeds starting at 91357 and a second set of 64 starting at 48629, for 112 routes per runner and 448 runs per comparison. Each policy faced the same route at each seed. The random draft policy chooses among offered cards, patch targets and replacements without scoring them. Starting decks, class-specific offers and the gear and event policies are the same in each comparison.
+
+| Combat decisions | Deck decisions | Six-layer wins |
+| --- | --- | ---: |
+| Random fitting cards, order and legal targets | Random | 0 / 448 (0%) |
+| Favor lock effects, link Operators and focus a gate holder when present | Random | 20 / 448 (4.5%) |
+| Quick forecast search | Random | 257 / 448 (57%) |
+| Deliberate forecast search | Random | 339 / 448 (76%) |
+| Deliberate forecast search | Evaluated offers and patch targets | 405 / 448 (90%) |
+
+The two single-queue policies fill up to three slots and never overload. Quick and deliberate search try eight or 36 candidate orderings per turn, score their prefixes and can overload. On the original 192 runs, limiting deliberate play with random drafts to three slots still produced 118 wins (61%). These automated results describe play on fresh equipment. First-time human win rates have yet to be measured.
+
+```sh
+node tools/playtest.mjs --seed 48629 --seeds 64 --rank 0 --fixed-route --policy random --build random
+node tools/playtest.mjs --seed 48629 --seeds 64 --rank 0 --fixed-route --policy gate-first --build random
+node tools/playtest.mjs --seed 48629 --seeds 64 --rank 0 --fixed-route --policy both --build random
+```
+
+Add `--no-overload` to cap a forecast planner at three slots.
+
 ## Design and pacing findings
 
 Mega Crit reported more than 1.5 million sales by its 2019 GDC presentation. Its founders describe how exposing enemy intent made blocking a deliberate choice. Their published game description ties drafting to changing routes, enemy lineups and relic interactions. Steam's English reviews show strong player approval. These observations support a design interpretation: revealing the immediate problem gives the player a reason to value a particular card now. Casey Yano traced the early sales breakthrough to a Chinese streamer who introduced the game to a wider audience. [Yano on the early sales breakthrough](https://www.gamedeveloper.com/business/after-a-worrisome-start-i-slay-the-spire-i-has-sold-more-than-1-5-million-copies), [Mega Crit's GDC presentation](https://media.gdcvault.com/gdc2019/presentations/Giovannetti_Anthony_SlayTheSpire.pdf), [the founders' interview on enemy intent](https://arstechnica.com/video/watch/war-stories-slay-the-spire-war-stories/), [game features and reviews on Steam](https://store.steampowered.com/app/646570/Slay_theSpire/).

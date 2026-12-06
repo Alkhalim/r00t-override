@@ -23,11 +23,13 @@ import {
   equipRig,
   eventReason,
   execute,
+  interlock,
   intent,
   overloadCost,
   patchOffer,
   serviceKind,
   preview,
+  protectedLocks,
   removable,
   selectRoute,
   prepareRig,
@@ -52,14 +54,16 @@ const poolOption = option("--pool", "fresh");
 const shopOption = option("--shop", "mixed");
 const preferredGear = option("--prefer-gear", "");
 const tactic = option("--tactic", "balanced");
+const forecastSlotLimit = args.includes("--no-overload") ? 3 : 4;
 if (
   !Number.isInteger(seeds) ||
   seeds < 1 ||
   !Number.isInteger(initialSeed) ||
-  !["both", "quick", "deliberate"].includes(policy) ||
+  !["both", "quick", "deliberate", "random", "gate-first"].includes(policy) ||
   !(runnerOption === "all" || runnerOption in RUNNERS) ||
   ![
     "mixed",
+    "random",
     "draft",
     "signature",
     "patch",
@@ -74,7 +78,7 @@ if (
   !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate --runner all|corpo|underground|specops|biohacker --build mixed|draft|signature|patch|none|breach|pressure --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|draft|signature|patch|none|breach|pressure --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--no-overload] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -148,6 +152,7 @@ function deckFit(g, c) {
   );
 }
 function cardValue(g, c) {
+  if (buildPolicy === "random") return 0;
   const def = CARDS[c.id];
   const base =
     {
@@ -195,7 +200,10 @@ function weakCard(g, random) {
   const cards = removable(g);
   return noiseSort(
     cards,
-    (c) => (g.spent.includes(c.uid) ? 4 : -cardValue(g, c)),
+    (c) =>
+      buildPolicy !== "random" && g.spent.includes(c.uid)
+        ? 4
+        : -cardValue(g, c),
     random,
     0.5,
   )[0];
@@ -250,7 +258,10 @@ function shop(g, random, stats) {
     patchOffer(g),
     (c) =>
       cardValue(g, c) +
-      (["crack", "ram", "burst", "spore"].includes(c.id) ? 0.8 : 0),
+      (buildPolicy !== "random" &&
+      ["crack", "ram", "burst", "spore"].includes(c.id)
+        ? 0.8
+        : 0),
     random,
     1.5,
   )[0];
@@ -274,7 +285,8 @@ export function chooseEdit(g, random) {
     serviceKind(g.depth) === "patch" && g.freePatches ? patchOffer(g) : [],
     (c) =>
       cardValue(g, c) +
-      (["crack", "ram", "burst", "spore", "forkshot", "afterimage"].includes(
+      (buildPolicy !== "random" &&
+      ["crack", "ram", "burst", "spore", "forkshot", "afterimage"].includes(
         c.id,
       )
         ? 1
@@ -481,7 +493,53 @@ function targetsFor(g, c, mode, preferred, random) {
   const foes = allowed.filter((key) => typeof key === "number");
   return foes[Math.floor(random() * foes.length)] ?? allowed[0];
 }
-export function plan(g, kind, random, stats) {
+// These baselines commit one queue without simulating any candidate.
+function unforecastQueue(g, kind, random) {
+  const gateFirst = kind === "gate-first";
+  const openGate = gateFirst && g.gate > protectedLocks(g);
+  const foes = alive(g);
+  const targetFoe =
+    gateFirst &&
+    [...foes].sort((a, b) => interlock(b) - interlock(a) || a.hp - b.hp)[0];
+  const remaining = noiseSort(
+    g.hand.map((uid) => card(g, uid)),
+    () => 0,
+    random,
+    1,
+  );
+  const actions = [];
+  let slots = 3;
+  let previous;
+  while (slots > 0) {
+    const legal = remaining.filter(
+      (c) =>
+        CARDS[c.id].cost <= slots &&
+        (!gateFirst ||
+          CARDS[c.id].kind !== "Operator" ||
+          previous === "Command"),
+    );
+    if (!legal.length) break;
+    const c =
+      (gateFirst &&
+        legal.find((c) =>
+          effectsOf(c.id, c.up).includes(openGate ? "locks" : "damage"),
+        )) ||
+      legal[0];
+    const targets = validTargets(g, c);
+    const target =
+      openGate && targets.includes("gate")
+        ? "gate"
+        : targetFoe && targets.includes(targetFoe.uid)
+          ? targetFoe.uid
+          : targets[Math.floor(random() * targets.length)];
+    actions.push({ uid: c.uid, target });
+    remaining.splice(remaining.indexOf(c), 1);
+    slots -= CARDS[c.id].cost;
+    previous = CARDS[c.id].kind;
+  }
+  return actions;
+}
+function forecastQueue(g, kind, random) {
   const roster = alive(g);
   const hand = g.hand.map((uid) => card(g, uid));
   const priority = noiseSort(
@@ -559,7 +617,7 @@ export function plan(g, kind, random, stats) {
         continue;
       }
       if (
-        slots + def.cost > 4 ||
+        slots + def.cost > forecastSlotLimit ||
         (slots + def.cost > 3 &&
           g.strain + overloadCost(g) >= runnerLimits(g.runner).strain)
       )
@@ -572,6 +630,13 @@ export function plan(g, kind, random, stats) {
       consider(actions, slots);
     }
   }
+  return best;
+}
+export function plan(g, kind, random, stats) {
+  const best =
+    kind === "random" || kind === "gate-first"
+      ? unforecastQueue(g, kind, random)
+      : forecastQueue(g, kind, random);
   g.queue = [];
   g.over = true;
   for (const a of best)
@@ -761,6 +826,7 @@ if (
           poolOption,
           shopOption,
           tactic,
+          noOverload: args.includes("--no-overload"),
           rows,
         },
         null,
