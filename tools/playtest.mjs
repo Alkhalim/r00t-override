@@ -29,7 +29,10 @@ import {
   intent,
   overloadCost,
   patchOffer,
-  serviceKind,
+  editKind,
+  requiredPick,
+  replacementChoices,
+  deckGrowth,
   preview,
   protectedLocks,
   removable,
@@ -233,8 +236,7 @@ function cardValue(g, c) {
     (g.deck.filter((other) => other.id === c.id).length > 1 ? 0.5 : 0)
   );
 }
-function weakCard(g, random) {
-  const cards = removable(g);
+function weakCard(g, random, cards = removable(g)) {
   return noiseSort(
     cards,
     (c) =>
@@ -317,9 +319,11 @@ function shop(g, random, stats) {
   }
 }
 export function chooseEdit(g, random) {
-  const weak = weakCard(g, random);
+  const weak = weakCard(g, random, replacementChoices(g));
   const patch = noiseSort(
-    serviceKind(g.depth) === "patch" && g.freePatches ? patchOffer(g) : [],
+    editKind(g) === "patch" && (g.freePatches || requiredPick(g))
+      ? patchOffer(g)
+      : [],
     (c) =>
       cardValue(g, c) +
       (buildPolicy !== "random" &&
@@ -370,6 +374,10 @@ export function chooseEdit(g, random) {
   } else {
     op = "pass";
   }
+  if (op === "pass" && requiredPick(g)) {
+    if (editKind(g) === "patch") return { op: "patch", uid: patch.uid };
+    return { op: "install", id: offered ?? g.offers[0] };
+  }
   return { op, uid, id };
 }
 export function wantsExchange(g) {
@@ -390,6 +398,11 @@ function compareFinalOffers(g, kind, stats) {
     if (!applyEdit(fork, "install", undefined, id))
       throw Error("Final library rejected offered card");
     const decisions = die((g.seed ^ 0x7d1b32a9) >>> 0);
+    while (fork.phase === "edit") {
+      const { op, uid, id: pick } = chooseEdit(fork, decisions);
+      if (!applyEdit(fork, op, uid, pick))
+        throw Error("Invalid follow-up edit");
+    }
     const usage = { cards: emptyCounts(), uses: emptyCounts() };
     while (fork.phase === "fight") {
       plan(fork, kind, decisions, usage);
@@ -422,7 +435,11 @@ function edit(g, random, stats, kind) {
     stats.spend += EXCHANGE_PRICE;
   }
   shop(g, random, stats);
-  if (args.includes("--compare-final") && g.depth === NODES.length - 1)
+  if (
+    args.includes("--compare-final") &&
+    g.depth === NODES.length - 1 &&
+    g.offers.length
+  )
     compareFinalOffers(g, kind, stats);
   const { op, uid, id } = chooseEdit(g, random);
   if (!applyEdit(g, op, uid, id)) throw Error("Rejected edit " + op);
@@ -809,6 +826,13 @@ function runBatch(runner, kind, rank) {
     draftClass: emptyCounts(),
     spend: 0,
     earned: 0,
+    rootBuilds: {
+      count: 0,
+      newTotal: 0,
+      patchTotal: 0,
+      minNew: null,
+      minPatched: null,
+    },
   };
   const wins = [],
     turns = [],
@@ -885,6 +909,15 @@ function runBatch(runner, kind, rank) {
       else if (g.phase === "event") encounter(g, random, stats);
       else if (g.phase === "clear") takeClear(g);
       else if (g.phase === "fight") {
+        if (g.depth === NODES.length - 1 && g.cycle === 1) {
+          const b = stats.rootBuilds,
+            c = deckGrowth(g);
+          b.count++;
+          b.newTotal += c.acquired;
+          b.patchTotal += c.upgraded;
+          b.minNew = Math.min(b.minNew ?? Infinity, c.acquired);
+          b.minPatched = Math.min(b.minPatched ?? Infinity, c.upgraded);
+        }
         const lethalPass =
           args.includes("--audit") && preview(g).phase === "lost";
         plan(g, kind, random, stats);

@@ -56,7 +56,108 @@ import {
   reorderQueue,
   protectedLocks,
   serviceKind,
+  deckGrowth,
+  editKind,
+  requiredPick,
+  replacementChoices,
+  resumeRefit,
 } from "../src/engine.ts";
+
+test("each runner can reach Root with five new copies and three free upgrades in a ten-card deck", () => {
+  for (const runner of Object.keys(RUNNERS)) {
+    let g = createGame(runner, 8071);
+    selectRoute(g, routeOptions(g)[0].id);
+    for (let depth = 1; depth <= 5; depth++) {
+      // Exercise the real clearance and service transitions in isolation from combat and bonus events.
+      g.phase = "clear";
+      g.lastArchive = false;
+      assert.equal(takeClear(g, null), true);
+      assert.equal(g.phase, "event");
+      g.phase = "route";
+      assert.equal(selectRoute(g, routeOptions(g)[0].id), true);
+      assert.equal(editKind(g), "draft");
+      assert.equal(requiredPick(g), true);
+      assert.equal(applyEdit(g, "pass"), false);
+      const offered = g.offers.find((id) => !EXCLUSIVE[id]);
+      const choices = replacementChoices(g);
+      assert.ok(choices.length && choices.every((c) => c.uid <= 10));
+      const oldPick = g.deck.find((c) => c.uid > 10);
+      if (oldPick)
+        assert.equal(applyEdit(g, "replace", oldPick.uid, offered), false);
+      assert.equal(
+        applyEdit(g, "replace", choices.find((c) => !c.up).uid, offered),
+        true,
+      );
+      const added = g.nextId - 1;
+      if ([2, 4, 5].includes(depth)) {
+        assert.equal(editKind(g), "patch");
+        assert.equal(requiredPick(g), true);
+        assert.equal(applyEdit(g, "pass"), false);
+        const offers = patchOffer(g).map((c) => c.uid);
+        assert.equal(offers.length, 3);
+        g = JSON.parse(JSON.stringify(g));
+        resumeRefit(g);
+        assert.deepEqual(
+          patchOffer(g).map((c) => c.uid),
+          offers,
+        );
+        assert.equal(applyEdit(g, "patch", offers[0]), true);
+      }
+      assert.equal(g.phase, "fight");
+      assert.equal(g.deck.length, 10);
+      const grown = deckGrowth(g);
+      assert.equal(grown.acquired, depth);
+      assert.equal(grown.upgraded, [0, 0, 1, 1, 2, 3][depth]);
+      if (depth === 5) assert.ok(g.hand.includes(added));
+    }
+    assert.equal(g.freePatches, 0);
+    assert.equal(g.cash, 0);
+  }
+});
+
+test("a missing acquired copy earns a catch-up pick and an extra event card allows a skipped library", () => {
+  const g = createGame("corpo", 91357);
+  g.depth = 2;
+  g.refit = { step: "draft" };
+  selectRoute(g, routeOptions(g)[0].id);
+  // Neither of the two expected acquisitions is in this deck.
+  const install = () =>
+    applyEdit(
+      g,
+      "install",
+      undefined,
+      g.offers.find((id) => !EXCLUSIVE[id]),
+    );
+  assert.equal(install(), true);
+  assert.equal(g.phase, "edit");
+  assert.equal(requiredPick(g), true);
+  assert.equal(install(), true);
+  assert.equal(editKind(g), "patch");
+  assert.equal(applyEdit(g, "patch", patchOffer(g)[0].uid), true);
+  g.phase = "route";
+  g.refit = { step: "draft" };
+  selectRoute(g, routeOptions(g)[0].id);
+  assert.equal(requiredPick(g), false);
+  assert.equal(applyEdit(g, "pass"), true);
+});
+
+test("resuming a compiler with only spent Drivers gives a fresh draft to patch", () => {
+  const g = createGame("corpo", 91357);
+  g.depth = 2;
+  g.phase = "edit";
+  g.deck.forEach((c) => {
+    c.id = "plate";
+    g.spent.push(c.uid);
+  });
+  resumeRefit(g);
+  assert.equal(editKind(g), "draft");
+  assert.equal(g.offers.length, 3);
+  assert.ok(requiredPick(g));
+  assert.equal(applyEdit(g, "install", undefined, g.offers[1]), true);
+  assert.equal(applyEdit(g, "install", undefined, g.offers[1]), true);
+  assert.equal(editKind(g), "patch");
+  assert.ok(patchOffer(g).length);
+});
 
 test("board markers separate definite and variable locks, including relocks", () => {
   const marks = (current, values) => {
@@ -230,6 +331,130 @@ function battle(ids, runner = "corpo", nodeId = "bell-buoy") {
 function queue(g, index, target = "self") {
   assert.ok(enqueue(g, 100 + index, target));
 }
+
+test("the queue links only real contributions, with distinct copies, targets and slot order", () => {
+  const g = battle(["crack", "splice"]);
+  Object.assign(g.foes[0], { id: "warden", hp: 40, max: 40 });
+  g.gear = ["breachrig", "lens", "reserve"];
+  g.nodeFlags.push("lens");
+  g.gate = 3;
+  g.drivers = ["rangefinder", "rangefinder", "loopdeck"].map((id, i) => ({
+    id,
+    uid: 700 + i,
+    time: 2,
+    up: false,
+  }));
+  queue(g, 0, g.foes[0].uid);
+  queue(g, 1);
+  const saved = structuredClone(g);
+  const f = queueForecast(g).triggers;
+  assert.deepEqual(g, saved);
+  assert.deepEqual(f["g-breachrig"].slots, [100]);
+  assert.deepEqual(f["g-breachrig"].moments[0].amounts, [
+    "−2 locks",
+    "+1 Mask",
+  ]);
+  assert.equal(f["g-lens"], undefined);
+  assert.equal(f["g-reserve"], undefined);
+  assert.ok(f["d-700"].certain && f["d-701"].certain);
+  assert.equal(
+    f["d-702"],
+    undefined,
+    "held final lock yields no Loop Deck trigger",
+  );
+  g.gate = 6;
+  assert.deepEqual(queueForecast(g).triggers["d-702"].slots, [101]);
+  assert.ok(reorderQueue(g, 1, 0));
+  assert.equal(queueForecast(g).triggers["d-702"], undefined);
+  g.queue[1].target = "gate";
+  assert.deepEqual(queueForecast(g).triggers, {});
+});
+
+test("conditional rerolls use weighted paths and a newly queued Driver never appears installed", () => {
+  const g = battle(["loadedcache", "badsector", "repeat"], "underground");
+  Object.assign(g.foes[0], { hp: 40, max: 40 });
+  g.gear = ["socket"];
+  queue(g, 0);
+  queue(g, 1, g.foes[0].uid);
+  queue(g, 2);
+  const saved = structuredClone(g);
+  const plan = queueForecast(g).triggers;
+  assert.deepEqual(g, saved);
+  const cache = plan["d-100"];
+  assert.equal(plan["g-socket"].certain, true);
+  assert.equal(cache.certain, false);
+  assert.ok(Math.abs(cache.chance - 5 / 9) < 1e-10);
+  assert.deepEqual(cache.slots, [100, 101, 102]);
+  assert.deepEqual(
+    cache.moments.map((m) => m.amounts),
+    [["+1 reroll"], ["+1 reroll"]],
+  );
+  assert.ok(Math.abs(cache.moments[0].chance - 1 / 3) < 1e-10);
+  assert.ok(Math.abs(cache.moments[1].chance - 2 / 9) < 1e-10);
+  g.rng = 12345;
+  assert.deepEqual(queueForecast(g).triggers, plan);
+  assert.ok(reorderQueue(g, 0, 2));
+  assert.equal(queueForecast(g).triggers["d-100"], undefined);
+});
+
+test("a certain Driver can contribute to different resources depending on the roll", () => {
+  const g = battle(["badsector"], "underground");
+  g.drivers = [{ uid: 700, id: "rangefinder", time: 2, up: false }];
+  Object.assign(g.foes[0], { hp: 15, max: 15, plate: 0, buffer: 2 });
+  queue(g, 0, g.foes[0].uid);
+  const p = queueForecast(g).triggers["d-700"];
+  assert.ok(p.certain && p.moments[0].certain);
+  assert.deepEqual(
+    new Set(p.moments[0].amounts),
+    new Set(["−1…0 enemy Buffer", "0…+1 damage"]),
+  );
+});
+
+test("the forecast separates clear, refill, masked reports, and passing with no cards", () => {
+  const g = battle(["lever", "mask"]);
+  g.gate = g.gateMax = 4;
+  g.gear = ["credit", "diplomatic", "filter"];
+  g.foes[0].id = "uplink";
+  g.trace = 1;
+  g.drivers = [
+    { uid: 700, id: "deadair", time: 2, up: false },
+    { uid: 701, id: "plate", time: 2, up: false },
+  ];
+  assert.deepEqual(queueForecast(g).triggers, {});
+  queue(g, 0, "gate");
+  queue(g, 1);
+  g.nodeFlags.push("gateJam");
+  const t = queueForecast(g).triggers;
+  for (const [key, at, chance] of [
+    ["g-credit", "clear", 1 / 3],
+    ["g-diplomatic", "refresh", 2 / 3],
+    ["d-701", "refresh", 2 / 3],
+    ["d-700", "ice-" + g.foes[0].uid, 2 / 3],
+  ]) {
+    assert.equal(t[key].certain, false);
+    assert.equal(t[key].moments[0].at, at);
+    assert.ok(Math.abs(t[key].chance - chance) < 1e-10);
+  }
+  assert.equal(t["g-filter"], undefined);
+});
+
+test("only the applied Overload discount links to the slot that exceeded capacity", () => {
+  const g = battle(["brace", "brace", "ram"]);
+  g.drivers = [{ uid: 700, id: "limiter", time: 3, up: false }];
+  g.over = true;
+  g.gear = ["coilpack"];
+  queue(g, 0);
+  queue(g, 1);
+  assert.equal(queueForecast(g).triggers["g-coilpack"], undefined);
+  queue(g, 2, g.foes[0].uid);
+  let t = queueForecast(g).triggers;
+  assert.deepEqual(t["g-coilpack"].slots, [102]);
+  assert.equal(t["d-700"], undefined);
+  g.nodeFlags.push("overload");
+  t = queueForecast(g).triggers;
+  assert.equal(t["g-coilpack"], undefined);
+  assert.deepEqual(t["d-700"].moments[0].amounts, ["−1 Strain cost"]);
+});
 
 test("Driver receipts distinguish entry, installation, renewal and the final heal", () => {
   const g = createGame("corpo", 713);

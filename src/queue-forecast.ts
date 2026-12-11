@@ -2,6 +2,12 @@ import { daemonPlan, inactivePlan, type DaemonPlan } from "./daemon-intent.ts";
 import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
 import { card, execute, runnerLimits } from "./engine.ts";
 import type { Game, RollReceipt } from "./engine.ts";
+import {
+  collectTriggers,
+  finishTriggers,
+  triggerPlans,
+  type TriggerEvent,
+} from "./trigger-forecast.ts";
 
 export const resources = [
   "strain",
@@ -126,6 +132,7 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
 }
 function simulate(g: Game, sampleFace: () => number) {
   const final = structuredClone(g);
+  const events: TriggerEvent[] = [];
   let before = snapshot(g);
   const daemons: Record<number, DaemonPlan> = {};
   const frames: (SlotFrame | undefined)[] = [];
@@ -150,6 +157,7 @@ function simulate(g: Game, sampleFace: () => number) {
   execute(
     final,
     (state, beat) => {
+      if (g.queue.length) collectTriggers(events, beat);
       const after = snapshot(state);
       if (beat.kind === "enemy" && beat.move) {
         const actor = before.foes.find((f) => f.uid === beat.uid)!;
@@ -203,7 +211,8 @@ function simulate(g: Game, sampleFace: () => number) {
         final.phase === "lost"
           ? "Link lost before this slot"
           : "Layer cleared before this slot";
-  return { final, steps, daemons, frames };
+  if (g.queue.length) finishTriggers(events, final);
+  return { final, steps, daemons, frames, events };
 }
 
 // Used by both the player's forecast and the playtester. Only dice that
@@ -240,7 +249,9 @@ export function queueForecast(g: Game) {
   }
   const { final, steps, daemons } = branches[0];
   const possible = branches.map((b) => b.final);
-  if (branches.length === 1) return { final, possible, steps, daemons, odds };
+  const triggers = triggerPlans(g, branches);
+  if (branches.length === 1)
+    return { final, possible, steps, daemons, odds, triggers };
 
   for (const [i, step] of steps.entries()) {
     const variants = branches.map((b) => b.steps[i]);
@@ -331,5 +342,5 @@ export function queueForecast(g: Game) {
       };
     }
   }
-  return { final, possible, steps, daemons, odds };
+  return { final, possible, steps, daemons, odds, triggers };
 }

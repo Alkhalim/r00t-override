@@ -2,6 +2,8 @@ import { CARDS } from "./content.ts";
 import { EFFECTS, lightArt, programArt } from "./effect-art.ts";
 import type { Driver, DriverPulse, Game } from "./engine.ts";
 import { motionScale } from "./screen-flow.ts";
+import type { TriggerPlan } from "./trigger-forecast.ts";
+import { planAttrs, planBadge, planValue } from "./trigger-ui.ts";
 
 const names: Partial<Record<DriverPulse["effect"], string>> = {
   damage: "damage",
@@ -93,13 +95,18 @@ export function setRuntime(slot: HTMLElement, time: number) {
       { duration: 370 * speed },
     );
 }
-export function resident(d: Driver, effects: DriverPulse[] = []) {
+export function resident(
+  d: Driver,
+  effects: DriverPulse[] = [],
+  plan?: TriggerPlan,
+  installing = false,
+) {
   const pulses = effects.filter((p) => p.uid === d.uid);
   const name = CARDS[d.id].name + (d.up ? "&nbsp;+" : "");
-  return `<button type="button" class="resident" data-kind="Driver" data-a="driverview" data-v="${d.uid}" data-resident="${d.uid}" data-driver="${d.id}" data-time="${d.time}" data-last="${driverNote(pulses)}">
+  return `<button type="button" class="resident" data-kind="Driver" ${installing ? 'data-install-plan data-a="planview"' : `data-a="driverview" data-v="${d.uid}" data-resident="${d.uid}"`} data-driver="${d.id}" data-time="${d.time}" data-last="${driverNote(pulses)}"${planAttrs(plan)}>
     ${programArt(d.id, d.up)}
-    <span class="driver-copy"><strong>${name}</strong><span class="driver-value">${ink(latest(pulses)) || hint[d.id]}</span></span>
-    <span class="driver-time">${timer(d.time)}</span></button>`;
+    <span class="driver-copy"><strong>${name}</strong><span class="driver-value">${plan ? planValue(plan) : ink(latest(pulses)) || hint[d.id]}</span></span>
+    <span class="driver-time">${installing ? "Queued" : timer(d.time)}</span>${planBadge(plan)}</button>`;
 }
 
 export function driverSummary(g: Game) {

@@ -245,13 +245,23 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
         driver.name +
         (up ? " +" : "") +
         " · " +
-        (time ? time + " Runtime" : "Spent");
+        (el.hasAttribute("data-install-plan")
+          ? "Queued for install"
+          : time
+            ? time + " Runtime"
+            : "Spent");
       body.textContent = up ? driver.patch : driver.text;
     } else {
       name.textContent = gear.name;
       body.textContent = gear.desc;
     }
     tip.append(name, body);
+    if (el.dataset.planNote && !el.closest(".running")) {
+      const plan = document.createElement("small");
+      plan.className = "trigger-note";
+      plan.textContent = el.dataset.planNote;
+      tip.append(plan);
+    }
     const detail = [
       el.dataset.last,
       el.dataset.spent === "true" ? "Inactive until next layer" : "",
@@ -292,7 +302,7 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
 const find = (e: Event) => (e.target as Element).closest<HTMLElement>(".term");
 document.addEventListener("pointerover", (e) => {
   const slot = (e.target as Element).closest<HTMLElement>(
-    "[data-hardware],[data-resident]",
+    "[data-hardware],[data-resident],[data-install-plan]",
   );
   if (slot && e.pointerType !== "touch") return show(slot, [], "hover");
   const el = find(e);
@@ -303,7 +313,9 @@ document.addEventListener("pointerout", (e) => {
   if (
     openedBy === "hover" &&
     (find(e) ||
-      (e.target as Element).closest("[data-hardware],[data-resident]"))
+      (e.target as Element).closest(
+        "[data-hardware],[data-resident],[data-install-plan]",
+      ))
   )
     timer = setTimeout(hide, 180);
 });

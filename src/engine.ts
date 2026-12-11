@@ -104,6 +104,8 @@ export interface Game {
   started: number;
   activeMs: number;
   freePatches: number;
+  // Earned by clearing a layer. Persist the workbench step and opening pick.
+  refit?: { step: "draft" | "patch"; staged?: number };
   rank: number;
   cash: number;
   earned: number;
@@ -348,7 +350,7 @@ export const PATCH_PRICE = 6;
 export function buyPatch(g: Game, uid: number) {
   if (
     g.phase !== "edit" ||
-    serviceKind(g.depth) !== "patch" ||
+    editKind(g) !== "patch" ||
     g.paidPatch ||
     g.cash < PATCH_PRICE ||
     !patchOffer(g).some((c) => c.uid === uid)
@@ -358,6 +360,7 @@ export function buyPatch(g: Game, uid: number) {
   g.cash -= PATCH_PRICE;
   g.paidPatch = true;
   g.history.push("Paid patch · " + CARDS[card(g, uid).id].name);
+  if (g.refit) resumeRefit(g);
   return true;
 }
 export function routeOptions(g: Game): NodeDef[] {
@@ -377,13 +380,54 @@ export function routeOptions(g: Game): NodeDef[] {
 export function serviceKind(depth: number) {
   return depth === 2 || depth === 4 ? "patch" : "draft";
 }
+export const editKind = (g: Game) => g.refit?.step ?? serviceKind(g.depth);
+export function resumeRefit(g: Game) {
+  if (!g.refit && g.depth > 0 && ["event", "route", "edit"].includes(g.phase)) {
+    g.refit = { step: g.phase === "edit" ? serviceKind(g.depth) : "draft" };
+  }
+  if (
+    g.phase === "edit" &&
+    g.refit?.step === "patch" &&
+    deckGrowth(g).upgraded < patchTarget(g.depth) &&
+    !patchable(g).length
+  ) {
+    g.refit.step = "draft";
+    g.offers = rewardPool(g);
+  }
+}
+export function deckGrowth(g: Game) {
+  // Starter UIDs are minted first and never reused, even if a copy is cut.
+  const starterEnd = RUNNERS[g.runner].deck.length;
+  return {
+    acquired: g.deck.filter((c) => c.uid > starterEnd).length,
+    upgraded: g.deck.filter((c) => c.up).length,
+  };
+}
+const patchTarget = (depth: number) =>
+  Number(depth >= 2) + Number(depth >= 4) + Number(depth >= 5);
+export function requiredPick(g: Game) {
+  if (!g.refit) return false;
+  const counts = deckGrowth(g);
+  return editKind(g) === "draft"
+    ? counts.acquired < g.depth ||
+        (counts.upgraded < patchTarget(g.depth) && !patchable(g).length)
+    : counts.upgraded < patchTarget(g.depth);
+}
+export function replacementChoices(g: Game) {
+  const needNew = g.refit && deckGrowth(g).acquired < g.depth;
+  return g.deck.filter(
+    (c) =>
+      !g.drivers.some((d) => d.uid === c.uid) &&
+      (!needNew || c.uid <= RUNNERS[g.runner].deck.length),
+  );
+}
 export function selectRoute(g: Game, id: string) {
   if (g.phase !== "route" || !routeOptions(g).some((n) => n.id === id))
     return false;
   g.nodeId = id;
   if (g.depth === 0) enterNode(g);
   else {
-    g.offers = serviceKind(g.depth) === "draft" ? rewardPool(g) : [];
+    g.offers = editKind(g) === "draft" ? rewardPool(g) : [];
     g.shop = shuffled(
       g,
       g.fieldPool.filter((id) => !has(g, id)),
@@ -490,11 +534,7 @@ export function restoreLibrary(g: Game) {
 }
 export const EXCHANGE_PRICE = 3;
 export function alternateSignature(g: Game) {
-  if (
-    g.phase !== "edit" ||
-    serviceKind(g.depth) !== "draft" ||
-    g.signatureExchanged
-  )
+  if (g.phase !== "edit" || editKind(g) !== "draft" || g.signatureExchanged)
     return;
   const current = g.offers.find((id) => EXCLUSIVE[id] === g.runner);
   if (!current) return;
@@ -1784,6 +1824,8 @@ export function takeClear(g: Game, patchUid?: number | null) {
   }
   g.eventId = g.events[g.depth];
   g.depth++;
+  g.refit = { step: "draft" };
+  if (g.depth === NODES.length - 1) g.freePatches++;
   g.phase = "event";
   return true;
 }
@@ -1987,16 +2029,14 @@ export function applyEvent(g: Game, op: string, uid?: number) {
 }
 export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
   if (g.phase !== "edit") return false;
-  let staged = op === "preload" ? uid : undefined;
+  const kind = editKind(g);
+  if ((op === "preload" || op === "pass") && requiredPick(g)) return false;
+  let staged = op === "preload" ? uid : g.refit?.staged;
   if (op === "install" || op === "replace") {
-    if (serviceKind(g.depth) !== "draft") return false;
+    if (kind !== "draft") return false;
     if (!id || !g.offers.includes(id)) return false;
     if (op === "replace") {
-      if (
-        !g.deck.some((c) => c.uid === uid) ||
-        g.drivers.some((d) => d.uid === uid)
-      )
-        return false;
+      if (!replacementChoices(g).some((c) => c.uid === uid)) return false;
       removeCard(g, uid!);
     }
     const c = newCard(g, id);
@@ -2010,25 +2050,48 @@ export function applyEdit(g: Game, op: string, uid?: number, id?: string) {
     );
   } else if (op === "patch") {
     if (
-      serviceKind(g.depth) !== "patch" ||
-      !g.freePatches ||
+      kind !== "patch" ||
+      (!g.freePatches && !requiredPick(g)) ||
       !patchOffer(g).some((c) => c.uid === uid)
     )
       return false;
-    g.freePatches--;
+    g.freePatches = Math.max(0, g.freePatches - 1);
     const c = card(g, uid!);
     c.up = true;
     g.history.push("Patched " + CARDS[c.id].name);
   } else if (op === "preload") {
-    if (
-      serviceKind(g.depth) !== "draft" ||
-      !preloadable(g).some((c) => c.uid === uid)
-    )
+    if (kind !== "draft" || !preloadable(g).some((c) => c.uid === uid))
       return false;
     g.history.push("Preloaded " + CARDS[card(g, uid!).id].name);
   } else if (op !== "pass") return false;
-  if (serviceKind(g.depth) === "draft" && op !== "install" && op !== "replace")
+  if (kind === "draft" && op !== "install" && op !== "replace")
     delete g.lastDraft;
+  if (g.refit) {
+    g.refit.staged = staged;
+    const counts = deckGrowth(g);
+    if (counts.acquired < g.depth) {
+      g.refit.step = "draft";
+      g.offers = rewardPool(g);
+      return true;
+    }
+    const scheduled =
+      kind === "draft" && [2, 4, 5].includes(g.depth) && g.freePatches > 0;
+    if (counts.upgraded < patchTarget(g.depth) || scheduled) {
+      // If every unpatched copy is spent or installed, a fresh pick makes a
+      // patch possible without removing or modifying a resident Driver.
+      if (patchable(g).length) {
+        g.refit.step = "patch";
+        g.offers = [];
+        return true;
+      }
+      if (counts.upgraded < patchTarget(g.depth)) {
+        g.refit.step = "draft";
+        g.offers = rewardPool(g);
+        return true;
+      }
+    }
+    delete g.refit;
+  }
   enterNode(g, staged);
   return true;
 }

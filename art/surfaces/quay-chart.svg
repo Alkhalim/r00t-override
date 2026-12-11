@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="236" viewBox="0 0 680 236" fill="none">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M1 0v3M0 1h3" stroke="#8ab7bc" opacity=".29"/></pattern>
+    <pattern id="cut" width="7" height="7" patternUnits="userSpaceOnUse"><path d="m-2 2 4-4M0 7l7-7m-2 9 4-4" stroke="#d3c3a0" opacity=".24"/></pattern>
+    <path id="quay" d="M-25 204 62 175h52l35-27h50l44-59h55l24-23h66l43-42h67l24-27h130"/>
+  </defs>
+  <rect width="680" height="236" fill="url(#grid)"/>
+  <g stroke="#7ab5c2" stroke-width="1.25" opacity=".53">
+    <use href="#quay"/><use href="#quay" transform="translate(-10 -7)" opacity=".58"/>
+    <path d="M9 233c41-42 75-24 109-40s48-21 73-25 32-48 54-57 43 2 69-22 60-10 91-25 32-34 60-34 49 9 78-22"/>
+    <path d="M46 239c24-22 58-19 86-35s48-19 70-26 35-45 60-54 44-1 67-21 52-13 87-24 35-38 66-37 47 7 72-13"/>
+    <path d="M115 237c42-34 74-23 103-44s39-44 66-49 57-16 78-28 37-6 69-21 40-32 75-32 71-9 99-43" stroke-dasharray="31 4 3 6"/>
+  </g>
+  <path d="m92 122 39-35h33l21-18h47l-22 22h-16l-37 31zm169-66 37-34h47l-18 17h-11l-20 17zM433 4l29-30h51l-32 30z" fill="url(#cut)" stroke="#ae947a" stroke-opacity=".52"/>
+  <g stroke="#7c959f" opacity=".6"><path d="m6 118 46-16 52-47h67l49-44h51m-261 92 39-15 58-50h54l42-38M562 232l25-26h43l50-56m-139 86 41-41h46l43-48"/><path d="M47 125V77m-23 24h48m393-71v-17m-9 8h17m52 109v16m-8-8h16" stroke-dasharray="4 2"/></g>
+  <path d="M67 225h31l42-29h63l33-24h52l113-102h68l33-31h73l23-18h50" stroke="#d3a769" opacity=".67" stroke-dasharray="5 6"/>
+  <g fill="#e1af67" stroke="#1b222a" stroke-width="2"><path d="m203 189 5 7-5 7-5-7zm197-126 5 7-5 7-5-7zm98-31 5 7-5 7-5-7z"/></g>
+  <g stroke="#839395" opacity=".35"><path d="M13 18h44m-44 4h26m-26 4h35M593 192h59m-59 4h23m-23 4h43"/><circle cx="605" cy="72" r="13"/><path d="M605 55v8m0 18v8m-17-17h8m18 0h8"/></g>
+</svg>

@@ -287,6 +287,11 @@ try {
     );
     await hit(p, "route");
     assert.equal(await panel.getAttribute("data-root-profile"), profileId);
+    // A runner at the last library normally carries four earlier acquisitions
+    // and two patched copies. The fifth pick must survive the final compiler.
+    for (const id of ["crack", "repeat", "splice", "plate"])
+      g.deck.push({ id, uid: g.nextId++, up: false });
+    g.deck[0].up = g.deck[1].up = true;
     g.depth = 5;
     await resume(g);
     assert.equal(await panel.getAttribute("data-root-profile"), profileId);
@@ -310,6 +315,8 @@ try {
       await p.screenshot({ path: process.env.ROOT_PREVIEW });
     }
     await hit(p, "install");
+    assert.ok((await p.locator('[data-a="choosepatch"]').count()) > 0);
+    await hit(p, "choosepatch");
     const fight = await p.evaluate(
       (k) => JSON.parse(localStorage.getItem(k)),
       save,

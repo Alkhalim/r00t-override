@@ -3,6 +3,8 @@ import type { Game, GearEffect } from "./engine.ts";
 import { GEAR } from "./gear.ts";
 import { GEAR_ART } from "./mesh-art.ts";
 import { motionScale } from "./screen-flow.ts";
+import { gearKey, type TriggerPlans } from "./trigger-forecast.ts";
+import { planAttrs, planBadge } from "./trigger-ui.ts";
 
 const labels = {
   locks: "lock",
@@ -45,7 +47,7 @@ export function gearNote(g: Game, id: string) {
     .join(" · ");
 }
 
-export function gearRack(g: Game) {
+export function gearRack(g: Game, plans: TriggerPlans = {}) {
   if (!g.gear.length) return "";
   return `<section class="gear-rack" aria-label="Equipped hardware">${g.gear
     .map((id) => {
@@ -54,7 +56,8 @@ export function gearRack(g: Game) {
         (id === "coilpack" && g.nodeFlags.includes("overload")) ||
         (id === "lens" && g.nodeFlags.includes("lens")) ||
         (id === "archivekey" && g.cycle > 2);
-      return `<button class="gear-slot" type="button" data-hardware="${id}" data-a="rigview" data-v="${id}" aria-label="${GEAR[id].name}" data-last="${gearNote(g, id)}" data-spent="${spent}">${icon(id)}</button>`;
+      const plan = plans[gearKey(id)];
+      return `<button class="gear-slot" type="button" data-hardware="${id}" data-a="rigview" data-v="${id}" aria-label="${GEAR[id].name}" data-last="${gearNote(g, id)}" data-spent="${spent}"${planAttrs(plan)}>${icon(id)}${planBadge(plan)}</button>`;
     })
     .join("")}</section>`;
 }

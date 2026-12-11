@@ -183,6 +183,21 @@ try {
     const view = await load(board, options);
     const lens = view.locator('[data-hardware="lens"]');
     const residue = view.locator('.rig-readout [data-resident="703"]');
+    assert.equal(await lens.getAttribute("data-plan"), "will");
+    assert.equal(await residue.getAttribute("data-plan"), "will");
+    assert.equal(
+      await view.locator('[data-hardware="socket"]').getAttribute("data-plan"),
+      null,
+    );
+    await view.locator(".qgrip").first().hover();
+    assert.ok(
+      await residue.evaluate((el) => el.classList.contains("link-lit")),
+    );
+    assert.ok(await lens.evaluate((el) => el.classList.contains("link-lit")));
+    assert.equal(
+      await view.locator('[data-resident="705"].link-lit').count(),
+      0,
+    );
     assert.equal(
       await view
         .locator(".gear-rack .resident,.rig-readout .gear-slot,.driver-fired")
@@ -200,6 +215,16 @@ try {
     assert.equal(await view.locator(".triggered").count(), 0);
     await lens.hover();
     assert.match(await view.locator("#rule-tip").innerText(), /Survey Lens/);
+    assert.match(
+      await view.locator("#rule-tip .trigger-note").innerText(),
+      /Will trigger.*01 · Impulse.*\+2 Fault/s,
+    );
+    await lens.click();
+    assert.match(
+      await view.locator(".gear-box.chosen .trigger-note").innerText(),
+      /01 · Impulse/,
+    );
+    await click(view, "close");
     await view.mouse.move(1, 1);
     await click(view, "execute");
     await view
@@ -224,6 +249,7 @@ try {
       await click(view, "skipfx");
     }
     await view.locator("#app:not(.running)").waitFor();
+    assert.equal(await view.locator("[data-plan-key]").count(), 0);
     assert.equal(await residue.getAttribute("data-time"), "1");
     assert.equal(
       await residue.locator(".driver-value").textContent(),
@@ -304,6 +330,25 @@ try {
   assert.ok(enqueue(gamble, sector.uid, gamble.foes[0].uid));
   gamble.rng = 5; // First face is the minimum, second face is the maximum.
   const combo = await load(gamble);
+  const pendingCache = combo.locator("[data-install-plan]");
+  assert.equal(await pendingCache.getAttribute("data-plan"), "may");
+  assert.equal(
+    await combo.locator(`[data-resident="${cache.uid}"]`).count(),
+    0,
+  );
+  assert.match(await pendingCache.innerText(), /33%.*\+1 reroll/s);
+  await pendingCache.hover();
+  assert.match(
+    await combo.locator("#rule-tip").innerText(),
+    /Queued for install.*May trigger · 33%.*02 · Bad Sector/s,
+  );
+  await combo.locator(".qgrip").first().focus();
+  await combo.keyboard.press("ArrowDown");
+  assert.equal(await combo.locator("[data-install-plan]").count(), 0);
+  await combo.locator(`[data-queue-uid="${cache.uid}"] .qgrip`).focus();
+  await combo.keyboard.press("ArrowUp");
+  assert.equal(await pendingCache.getAttribute("data-plan"), "may");
+  assert.equal((await state(combo)).rng, gamble.rng);
   assert.match(
     await combo.locator(".forecast-action").innerText(),
     /11% clear/,
@@ -311,6 +356,10 @@ try {
   await click(combo, "planview");
   const plan = await combo.getByRole("dialog").innerText();
   assert.match(plan, /33% cache reroll/);
+  assert.match(
+    await combo.locator(".plan-list .trigger-line").innerText(),
+    /Loaded Cache.*33%.*\+1 reroll/s,
+  );
   assert.match(plan, /33% low-roll bonus/);
   assert.match(plan, /33% to hit each other Daemon/);
   await click(combo, "close");

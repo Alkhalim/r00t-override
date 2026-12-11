@@ -8,7 +8,9 @@ Open **index.html** in a modern desktop or mobile browser. Keep it alongside **g
 
 Choose a runner and fit the offered equipment. John Runner briefs you on the ferry job as you choose your first partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. Select the forecast to inspect individual instructions in execution order. It shows linked Commands, resource changes, offline targets and unused slots. Clear the gate or disable every Daemon to resolve a layer.
 
-Routine libraries offer one class signature and two shared cards across at least two types. Install a card, replace one, or skip the draft to preload an eligible card from your program into the next opening hand. A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. At patch compilers before layers 3 and 5, choose an upgrade from three eligible cards with a before-and-after comparison. Each compiler also sells an extra patch for 6 e-cash. Hardware is available from both services. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
+Each of the five stops before Root has a routine library. Choose among one class signature and two shared cards. Install your pick or trade in a starter to keep your program lean. If an event has put you ahead of the acquisition target, you can skip and preload an eligible card into the next hand. Before layers 3, 5 and 6, the patch compiler also offers a free upgrade with a before-and-after comparison for up to three eligible cards. It sells one extra patch for 6 e-cash. The library keeps track of the copies actually in your program and offers catch-up picks if you cut one. Entering Root requires at least five acquired copies and three upgraded copies. A card can count toward both totals. Hardware is available throughout.
+
+A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
 
 The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies a double-height strip with one execution number, a thicker cable and larger plugs. Overload can connect four one-slot programs simultaneously.
 
@@ -80,6 +82,10 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
+On the previous three-library rules (commit `4453e7b`), a deliberate mixed-draft pilot replaced 443 cards in 192 Perimeter runs, or 2.31 per run. With a library at every stop and a third free compiler, it replaced 770 cards on the same seeds, or 4.01 per run. It added another 194 library cards without a swap. Of 192 runs, 185 reached Root. Their decks held 5.22 acquired copies and 6.85 upgraded copies on average at the first Root cycle, with minimums of five and three respectively. Wins increased from 155 to 167. These are automated playtests of a pilot that usually prefers replacement. An early loss can end a run before the last rewards. To repeat the current sample, use `node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --pool fresh --policy deliberate --build mixed --json`.
+
+Across the same 192 class-and-seed combinations with deliberate combat, random drafting won 112 runs under the old rules and 131 with the new rewards (58.3% to 68.2%). Evaluated drafting led random drafting by 18.8 percentage points on the revised rules. Both benefited from the extra rewards. The pilot chooses its route, so the two sets can diverge after a choice.
+
 An earlier balance check covered 1,920 runs with 80 seeds, four classes, two policies and three security ranks. Perimeter used the fresh hardware pool. Higher ranks used the unlocked pool. Both policies use the visible one-cycle forecast.
 
 | Security | Quick-policy wins | Deliberate-policy wins |
@@ -94,7 +100,7 @@ For a strategy comparison, pass `--tactic purge-only` to exclude direct gate tar
 
 ## Scouting the Black Pylon
 
-The layer-five route and patch compiler reveal the final Daemon lineup and its defense. The last library keeps that scouting panel beside your choices and offers at least one shared card suited to the encounter. Adding or replacing a card there puts the new copy in your opening hand at the usual hand size. You can still skip the draft and preload an existing card.
+The layer-five route and patch compiler reveal the final Daemon lineup and its defense. The last library keeps that scouting panel beside your choices and offers at least one shared card suited to the encounter. Adding or replacing a card there puts the new copy in your opening hand at the usual hand size. If your deck already meets the acquisition target, you can skip the draft and preload an existing card instead. The last free upgrade preserves the staged pick.
 
 | Root defense | What to plan for |
 | --- | --- |
@@ -217,6 +223,8 @@ The [hardware set](art/gear/mesh) covers all 13 modules plus the program folder,
 Equipped hardware stays in the battle header. When a module fires, its icon lights up and shows the actual bonus in the effect color. A dimmed icon means the module has spent its charge or missed its activation window for this layer. Hover or focus an icon to read its rules, or tap it to inspect the module in Rig. The result screen lists any hardware bonuses earned on clear.
 
 Installed Drivers occupy a violet strip above the queue. Each copy has its own Runtime counter, which turns amber on the last cycle. When a Driver fires, its artwork lights up and its trigger condition gives way to the actual result. Multiple hits add up for the queue. Hover, focus or tap a Driver to see its rules and distinguish the last queue from the next cycle's refill. A Driver that contributes before expiring keeps its final result marked **Spent** until the next queue. The layer result also shows contributions from the closing queue.
+
+While planning, **◆** and a solid border mark Drivers and hardware that will trigger. **◇** and a dashed border mark a chance to trigger. A number on the badge matches the queue position. Hover or focus a slot to highlight its equipment, or open **Forecast** to see each source, its timing, contribution and odds. A Driver that you queue for installation can appear with a **Queued** label if it will or might contribute this cycle. Reordering the queue updates these predictions without rolling dice or spending Runtime.
 
 The Night Shift print treatment in `index.html` adds indigo shadows, diagonal hatching and a narrow warm edge to illustrations and patch bay plugs. The live effect layers carry the same ink texture while preserving their signal colors. The console, route map and battle backdrop share the hatching. The original runner portraits and their five Strain stages stay intact. E-cash uses a separate silver layer so it stays distinct from the ivory surfaces.
 
