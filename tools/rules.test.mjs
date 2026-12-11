@@ -1,4 +1,5 @@
 import { queueForecast } from "../src/queue-forecast.ts";
+import { projection } from "../src/board-preview.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 import test from "node:test";
 import { daemonPlan } from "../src/daemon-intent.ts";
@@ -56,6 +57,44 @@ import {
   protectedLocks,
   serviceKind,
 } from "../src/engine.ts";
+
+test("board markers separate definite and variable locks, including relocks", () => {
+  const marks = (current, values) => {
+    const forecast = projection(current, values);
+    return Array.from({ length: 6 }, (_, i) => forecast.marker(i));
+  };
+  assert.deepEqual(marks(5, [3, 1, 2]), [
+    "",
+    "possible",
+    "possible",
+    "certain",
+    "certain",
+    "",
+  ]);
+  assert.deepEqual(marks(1, [3, 4]), [
+    "",
+    "certain",
+    "certain",
+    "possible",
+    "",
+    "",
+  ]);
+  assert.deepEqual(marks(2, [2, 2]), Array(6).fill(""));
+  assert.equal(projection(1, [1, 2]).marker(1), "possible");
+});
+
+test("forecast bars cover a partial hit, mixed healing and Trace rollover", () => {
+  const hit = projection(10, [7, 8, 9]);
+  assert.equal(hit.range, "7–9");
+  assert.match(hit.bands(10), /certain decrease" style="left:90%;width:10%/);
+  assert.match(hit.bands(10), /possible decrease" style="left:70%;width:20%/);
+  const mixed = projection(7, [6, 8]).bands(10);
+  assert.match(mixed, /possible decrease/);
+  assert.match(mixed, /possible increase/);
+  assert.doesNotMatch(mixed, /certain/);
+  assert.match(projection(9, [12, 13]).bands(10), /left:90%;width:10%/);
+  assert.equal(projection(5, [5]).bands(10), "");
+});
 
 test("art colors cover every program and change when a patch adds an effect", () => {
   const palette = new Set(Object.keys(EFFECTS));
@@ -463,6 +502,21 @@ test("forecast weights the conditional reroll and original-low payoff without co
   assert.equal(rollRange, "Roll 1–3 damage");
   for (const line of ["33% cache reroll", "33% low-roll bonus", "Buffer 0–3"])
     assert.ok(changes.includes(line), JSON.stringify(changes));
+});
+
+test("queue highlighting follows linked, splash and roll-dependent effects", () => {
+  const g = battle(["loadedcache", "badsector", "ghostbeat"], "underground");
+  g.foes.push({ ...g.foes[0], uid: g.nextId++ });
+  queue(g, 0);
+  queue(g, 1, g.foes[0].uid);
+  queue(g, 2);
+  const ids = g.foes.map((f) => String(f.uid));
+  const { steps } = queueForecast(g);
+  assert.deepEqual(steps[0].destinations, ["self"]);
+  assert.deepEqual(new Set(steps[1].destinations), new Set(["self", ...ids]));
+  assert.deepEqual(new Set(steps[2].destinations), new Set(ids));
+  assert.ok(reorderQueue(g, 2, 1));
+  assert.deepEqual(queueForecast(g).steps[1].destinations, []);
 });
 
 test("putting Bad Sector after a fresh cash die raises its shield chance from one third to five ninths", () => {

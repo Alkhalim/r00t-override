@@ -7,6 +7,7 @@ import {
 } from "./daemon-intent.ts";
 import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
 import { queueForecast, span } from "./queue-forecast.ts";
+import { projection } from "./board-preview.ts";
 import { mountPatchBay } from "./patch-bay.ts";
 import { runnerPortrait } from "./runner-portrait.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
@@ -235,11 +236,11 @@ function titleContext() {
   };
   return labels[g.phase];
 }
-function header() {
+function header(possible?: Game[]) {
   const live = g && !hangar;
   const identity =
     live && g!.phase === "fight"
-      ? battleStats()
+      ? battleStats(possible!)
       : btn("hangar", logo(), "brand", "", false, "Runner directory") +
         '<span class="location">' +
         titleContext() +
@@ -286,29 +287,46 @@ function intro() {
 function resource(key: "buffer" | "mask" | "tags" | "cash", name: string) {
   return `<span class="rig-stat" data-res="${key}" ${key === "tags" && !g!.tags ? "hidden" : ""}>${name} <b class="live-value">${g![key]}</b></span>`;
 }
-function meter(id: "strain" | "trace", name: string) {
+function meter(id: "strain" | "trace", name: string, possible?: Game[]) {
   const x = g!;
-  return `<div class="meter ${id}" data-res="${id}"><span class="window-title">${name}</span><div class="meter-body"><b><span class="live-value">${x[id]}</span><small>/${runnerLimits(x.runner)[id]}</small></b><progress style="--n:${runnerLimits(x.runner)[id]}" aria-label="${name}" max="${runnerLimits(x.runner)[id]}" value="${x[id]}"></progress></div></div>`;
+  const max = runnerLimits(x.runner)[id];
+  const bar = `<progress aria-label="${name}" max="${max}" value="${x[id]}"></progress>`;
+  // Fill the current Trace bar through a rollover. The new ping is marked
+  // separately, and the label reports the actual remainder.
+  const track = possible
+    ? `<span class="meter-track" title="${name} after cycle · ${span(possible.map((p) => p[id]))}/${max}">${bar}${projection(
+        x[id],
+        possible.map(
+          (p) => p[id] + (id === "trace" ? (p.pings - x.pings) * max : 0),
+        ),
+      ).bands(max)}</span>`
+    : bar;
+  return `<div class="meter ${id}" data-res="${id}"><span class="window-title">${name}</span><div class="meter-body"><b><span class="live-value">${x[id]}</span><small>/${max}</small></b>${track}</div></div>`;
 }
-function pingMeter() {
+function pingMeter(possible?: Game[]) {
   const x = g!;
+  const next = projection(
+    x.pings,
+    (possible ?? [x]).map((p) => p.pings),
+  );
   const pips = Array.from(
     { length: 3 },
-    (_, i) => `<i class="${i < x.pings ? "lit" : ""}"></i>`,
+    (_, i) =>
+      `<i class="${i < x.pings ? "lit" : ""}" data-preview="${next.marker(i)}"></i>`,
   ).join("");
-  return `<div class="ping-count" data-res="pings">Pings <span class="pips" aria-label="${x.pings} of 3 pings">${pips}</span></div>`;
+  return `<div class="ping-count" data-res="pings">Pings <span class="pips" aria-label="${x.pings} of 3 pings${next.changed ? ", projected " + next.range : ""}">${pips}</span></div>`;
 }
 function runnerFace() {
   const { state, src, alt } = runnerPortrait(g!.runner, g!.strain);
   return `<img class="sprite" data-portrait="${state}" src="${src}" alt="${alt}"><b>${RUNNERS[g!.runner].name}</b>`;
 }
-function battleStats() {
+function battleStats(possible: Game[]) {
   return (
     '<section class="battle-stats" aria-label="Runner status"><div class="vital-meters">' +
-    meter("strain", "Strain") +
-    meter("trace", "Trace") +
+    meter("strain", "Strain", possible) +
+    meter("trace", "Trace", possible) +
     '</div><div class="ward-row">' +
-    pingMeter() +
+    pingMeter(possible) +
     resource("buffer", "Buffer") +
     resource("mask", "Mask") +
     resource("cash", "E-cash") +
@@ -396,6 +414,15 @@ function artCard(
   const text = cardInfo(c, upgraded);
   const shot = opt.shot === undefined ? "" : "Shot " + opt.shot + "/3";
   const cost = c.cost + " slot" + (c.cost > 1 ? "s" : "");
+  const roll = CARD_ROLLS[c.id];
+  const rollPrefix =
+    roll && opt.roll && opt.roll !== "Already paid"
+      ? (roll.timing === "execute" ? "On execution" : "Roll") + " · "
+      : "";
+  const rollBadge =
+    rollPrefix && roll
+      ? `<small class="card-flag roll-badge" style="--die:${EFFECTS[roll.effect].color}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="5" cy="5" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg><span class="roll-prefix">${rollPrefix}</span>${opt.roll}</small>`
+      : "";
   const state = opt.queued
     ? "Position " + pad(opt.order!)
     : opt.selected
@@ -405,16 +432,18 @@ function artCard(
         : opt.act === "offer" && EXCLUSIVE[c.id]
           ? RUNNERS[EXCLUSIVE[c.id]].name
           : "";
-  const badge = opt.roll
-    ? `<small class="card-flag roll-badge">${opt.roll}</small>`
-    : shot
-      ? `<small class="card-flag chamber" data-charged="${opt.shot === 3}">${shot}</small>`
-      : c.time
-        ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>`
-        : opt.act === "offer" && EXCLUSIVE[c.id]
-          ? `<small class="card-flag">${state}</small>`
-          : "";
-  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state + " " + (opt.roll || shot))}">
+  const badge =
+    rollBadge ||
+    (opt.roll
+      ? `<small class="card-flag roll-badge">${opt.roll}</small>`
+      : shot
+        ? `<small class="card-flag chamber" data-charged="${opt.shot === 3}">${shot}</small>`
+        : c.time
+          ? `<small class="card-flag">${runtimeOf(c, upgraded)} Runtime</small>`
+          : opt.act === "offer" && EXCLUSIVE[c.id]
+            ? `<small class="card-flag">${state}</small>`
+            : "");
+  return `<button type="button" data-cost="${c.cost}" data-kind="${c.kind}" ${opt.uid !== undefined ? `data-hand-uid="${opt.uid}"` : ""} ${opt.order ? `data-order="${opt.order}"` : ""} class="pcard ${c.mark} ${opt.queued ? "queued" : ""} ${opt.selected ? "selected" : ""}" aria-disabled="${!!opt.disabled}" aria-pressed="${!!opt.selected || !!opt.queued}" data-a="${opt.act || "info"}" data-v="${v}" aria-label="${escape(c.name + (upgraded ? " patched" : "") + ", " + c.kind + ", " + cost + ". " + text + " " + state + " " + rollPrefix + (opt.roll || shot))}">
     <div class="window-title" data-kind="${c.kind}"><strong>${c.name}${upgraded ? "+" : ""}</strong>${typeIcon}${opt.order ? `<b class="order-badge" title="Drag to reorder">${pad(opt.order)}</b>` : ""}</div>
     ${artField(c, upgraded, badge, opt.shot)}
     <div class="card-copy"><p>${text}</p></div>
@@ -429,7 +458,7 @@ function enemy(f: Foe, possible: Game[], planned?: DaemonPlan) {
     health = possible.map(
       (p) => p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp,
     ),
-    hp = Math.max(...health);
+    projected = projection(f.hp, health);
   const targeting =
     selected !== null &&
     validTargets(x, card(x, selected)).some((v) => v === f.uid);
@@ -447,18 +476,18 @@ function enemy(f: Foe, possible: Game[], planned?: DaemonPlan) {
         `<span class="chip" data-foe-stat="${k}" ${f[k] ? "" : "hidden"}>${stats[k]} <b>${f[k]}</b></span>`,
     )
     .join("");
-  const change =
-    x.queue.length && health.some((h) => h !== f.hp)
-      ? `<span class="projected">${health.every((h) => h === hp) ? (hp < f.hp ? "−" : "+") + Math.abs(hp - f.hp) : "→ " + span(health)}</span>`
-      : "";
+  const change = projected.changed
+    ? `<span class="projected">→ ${projected.range}</span>`
+    : "";
   const plan =
-    planned ?? inactivePlan(hp === 0 ? "Offline before action" : "No action");
+    planned ??
+    inactivePlan(projected.high === 0 ? "Offline before action" : "No action");
   const move = plan.label;
-  return `<button class="foe ${targeting ? "targetable" : ""}" data-foe="${f.uid}" data-integrity="${integrityBand(f.hp, f.max)}" data-a="${targeting ? "target" : "enemyinfo"}" data-v="${f.uid}" aria-label="${targeting ? "Target" : "Inspect"} ${FOES[f.id].name}, ${f.hp} Integrity. ${move}.">
+  return `<button class="foe ${targeting ? "targetable" : ""}" data-foe="${f.uid}" data-integrity="${integrityBand(f.hp, f.max)}" data-a="${targeting ? "target" : "enemyinfo"}" data-v="${f.uid}" aria-label="${targeting ? "Target" : "Inspect"} ${FOES[f.id].name}, ${f.hp} Integrity. ${projected.changed ? "Projected " + projected.range + ". " : ""}${move}.">
     <div class="daemon-stage" data-program="${f.id}">${daemonFigure(f.id, plan)}</div>
     <div class="enemy-metrics"><div class="enemy-card"><h3 class="window-title">${FOES[f.id].name}</h3>
       <div class="integrity"><strong><b class="live-hp">${f.hp}</b>/${f.max}</strong>${change}<small>Integrity</small></div>
-      <div class="hpbar" style="--n:${f.max}" aria-hidden="true"><i style="width:${(100 * f.hp) / f.max}%"></i>${x.queue.length && hp < f.hp ? `<b style="left:${(100 * hp) / f.max}%;width:${(100 * (f.hp - hp)) / f.max}%"></b>` : ""}</div>
+      <div class="hpbar" aria-hidden="true"><i style="width:${(100 * f.hp) / f.max}%"></i>${projected.bands(f.max)}</div>
     </div><span class="intent" data-intent="${plan.effect ?? "idle"}" style="--intent-ink:${plan.effect ? EFFECTS[plan.effect].color : "var(--muted)"}">${intentMarkup(plan)}</span><div class="foe-tags">${tags}</div></div>
   </button>`;
 }
@@ -487,51 +516,69 @@ function previewLine(
     out.push(
       '<b class="danger">' + Math.round(odds.loss * 100) + "% link loss</b>",
     );
-  if (compact && possible.length > 1 && out.length) return out.join(" · ");
+  if (compact && possible.length > 1 && out.length) return out.join(" ");
   if (clears !== possible.length && possible.some((p) => p.gate !== x.gate))
-    out.push(x.gate + " → " + span(possible.map((p) => p.gate)) + " locks");
-  const delta = (label: string, value: (p: Game) => number) => {
+    out.push(
+      x.gate +
+        " → " +
+        span(possible.map((p) => p.gate)) +
+        (possible.every((p) => p.gate === 1) ? " lock" : " locks"),
+    );
+  const delta = (label: string, value: (p: Game) => number, count = false) => {
     const values = possible.map(value);
-    if (values.some((n) => n !== 0))
-      out.push(
-        label + " " + (Math.min(...values) > 0 ? "+" : "") + span(values),
-      );
+    if (values.every((n) => n === 0)) return;
+    if (count) {
+      out.push(span(values) + " " + label);
+      return;
+    }
+    out.push(label + " " + (Math.min(...values) > 0 ? "+" : "") + span(values));
   };
   delta(
-    "Integrity",
+    "damage",
     (p) =>
-      -x.foes.reduce(
+      x.foes.reduce(
         (n, f) =>
           n +
           Math.max(0, f.hp - (p.foes.find((v) => v.uid === f.uid)?.hp ?? f.hp)),
         0,
       ),
+    true,
   );
-  delta("Offline", (p) => Math.max(0, alive(x).length - alive(p).length));
+  delta("offline", (p) => Math.max(0, alive(x).length - alive(p).length), true);
   delta("Strain", (p) => p.strain - x.strain);
   delta("Ping", (p) => p.pings - x.pings);
-  delta(
-    "Trace",
-    (p) =>
-      p.trace - x.trace + (p.pings - x.pings) * runnerLimits(x.runner).trace,
-  );
+  if (possible.some((p) => p.pings !== x.pings))
+    out.push(
+      "Trace → " +
+        span(possible.map((p) => p.trace)) +
+        "/" +
+        runnerLimits(x.runner).trace,
+    );
+  else delta("Trace", (p) => p.trace - x.trace);
   delta("₠", (p) => p.cash - x.cash);
-  return out.join(" <i>·</i> ") || "Vitals stable";
+  if (!out.length) return "Vitals stable";
+  return compact
+    ? out.map((item) => `<span class="forecast-item">${item}</span>`).join(" ")
+    : out.join(" <i>·</i> ");
 }
 function resident(d: Game["drivers"][number]) {
   return `<button class="resident" data-kind="Driver" data-resident="${d.uid}" data-a="rigview">${programArt(d.id, d.up)}<b>${CARDS[d.id].name}</b><span>${d.time} Runtime</span></button>`;
 }
-function fight() {
+function fight(forecast: ReturnType<typeof queueForecast>) {
   const x = g!,
     n = node(x),
     active = selected !== null ? card(x, selected) : undefined,
-    { possible, steps, daemons, odds } = queueForecast(x);
+    { possible, steps, daemons, odds } = forecast;
   const gt = !!active && validTargets(x, active).some((v) => v === "gate");
   const held = Math.max(0, ...alive(x).map(interlock));
+  const remaining = projection(
+    x.gate,
+    possible.map((p) => p.gate),
+  );
   const gates = Array.from(
     { length: x.gateMax },
     (_, i) =>
-      `<i class="${i < x.gate ? "on" : ""} ${i < held ? "held" : ""}">${sprite("gear", "lock")}</i>`,
+      `<i class="${i < x.gate ? "on" : ""} ${i < held ? "held" : ""}" data-preview="${remaining.marker(i)}"></i>`,
   ).join("");
   const pending = active && insertion !== undefined;
   const plan = [...x.queue];
@@ -570,7 +617,8 @@ function fight() {
                     : isOperator
                       ? chainLabel
                       : "Rig";
-      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""} ${outcome && !outcome.reached ? "unreached" : ""}" ${isOperator && valid ? `data-linked-to="${prev.uid}"` : ""} data-kind="${d.kind}" data-cost="${d.cost}" data-index="${original}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}.${isOperator && valid ? " Linked to " + CARDS[card(x, prev.uid).id].name + " at position " + i + "." : ""} Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${chainLabel && dest !== chainLabel && outcome?.reached ? chainLabel + " · " : ""}${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", original, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
+      const destination = outcome?.destinations.join(" ") ?? "";
+      return `<div class="qslot filled ${isOperator && !valid ? "broken" : ""} ${outcome && !outcome.reached ? "unreached" : ""}" ${isOperator && valid ? `data-linked-to="${prev.uid}"` : ""} data-kind="${d.kind}" data-cost="${d.cost}" data-destination="${destination}" data-index="${original}" data-queue-uid="${c.uid}"><button type="button" class="qgrip" aria-label="Move ${d.name}, ${d.kind}, position ${i + 1}, ${dest}.${isOperator && valid ? " Linked to " + CARDS[card(x, prev.uid).id].name + " at position " + i + "." : ""} Drag or use arrow keys." title="Drag to reorder · ↑ ↓"><b class="order-badge">${pad(i + 1)}</b><strong>${d.name}${c.up ? "+" : ""}</strong>${d.cost > 1 ? `<em>×${d.cost}</em>` : ""}<small>${chainLabel && dest !== chainLabel && outcome?.reached ? chainLabel + " · " : ""}${dest}</small></button><div class="qcon">${btn("pop", "×", "tiny", original, false, "Remove " + d.name)}</div><i class="jack" aria-hidden="true"></i></div>`;
     })
     .join("");
   const capacity = slotCapacity(x),
@@ -616,20 +664,20 @@ function fight() {
     : x.queue.length
       ? btn(
           "planview",
-          `<span class="forecast-label">Forecast</span><span>${[...new Set(steps.flatMap((s) => (s.rollRange ? [s.rollRange] : []))), previewLine(possible, odds, true)].join(" · ")}</span><i aria-hidden="true"> ↗</i>`,
+          `<span class="forecast-label">Forecast <i aria-hidden="true">↗</i></span><span class="forecast-items">${previewLine(possible, odds, true)}</span>`,
           "forecast-action",
           "",
           false,
           "Inspect the effects of each queued card",
         )
-      : `<span class="forecast-label">On pass</span><span>${previewLine(possible, odds)}</span>`;
+      : `<span class="forecast-label">On pass</span><span class="forecast-items">${previewLine(possible, odds, true)}</span>`;
   return `<section class="opponents" style="--stage:url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg)" data-count="${alive(x).length}"><div class="runner-pane"><button class="status-runner" data-a="hangar" title="Runner directory" aria-label="Return to runner directory">${runnerFace()}</button></div>
     <div class="foes">${alive(x)
       .map((f) => enemy(f, possible, daemons[f.uid]))
       .join("")}</div>
     <button class="gate ${gt ? "targetable" : ""}" data-a="${gt ? "target" : "gateinfo"}" data-v="gate"><div class="window-title">Exit gate</div>
       <div class="locksegments" aria-hidden="true">${gates}</div>
-      <strong class="gate-count"><b class="live-gate">${x.gate}</b> ${x.gate === 1 ? "lock" : "locks"}</strong>
+      <strong class="gate-count"><b class="live-gate">${x.gate}</b>${remaining.changed ? `<span class="projected"> → ${remaining.range}</span>` : ""} <small>${x.gate === 1 ? "lock" : "locks"}</small></strong>
       <small class="gate-rule">${gateHint}</small>${alert}
     </button>
   </section>
@@ -661,13 +709,12 @@ function fight() {
          ? c.id === "counterfeit" && x.nodeFlags.includes("counterfeit")
            ? "Already paid"
            : range.timing === "execute"
-             ? "On execution · " +
-               span(
+             ? span(
                  [0, 2].map((n) => n + (c.up ? range.patchedMin : range.min)),
                ) +
                " " +
                range.unit
-             : "Roll · " + cardRoll(x, c) + " " + range.unit
+             : cardRoll(x, c) + " " + range.unit
          : undefined,
        queued,
        order: plan.findIndex((q) => q.uid === uid) + 1,
@@ -936,7 +983,8 @@ function renderModal() {
       })
       .join(
         "",
-      )}</ol><p class="plan-total"><b>After the cycle</b> ${previewLine(possible, odds)}</p>`;
+      )}</ol><p class="plan-total"><b>After the cycle</b> ${previewLine(possible, odds)}</p>
+      <div class="preview-key"><span><i class="preview-band certain"></i>Guaranteed change</span><span><i class="preview-band possible"></i>Depends on the roll</span></div>`;
   }
   if (modal === "help") {
     title = "Field manual";
@@ -1109,13 +1157,14 @@ function paint() {
   document.documentElement.style.setProperty("--class", color(currentRunner));
   document.documentElement.dataset.skin = profile.skin;
   app.dataset.screen = hangar ? "lobby" : g!.phase;
+  const forecast =
+    !hangar && g?.phase === "fight" ? queueForecast(g) : undefined;
   let body = "";
   if (hangar || !g) body = intro();
   else {
     const screens: Record<string, () => string> = {
       loadout,
       route,
-      fight,
       clear: clearScreen,
       event: eventScreen,
       edit,
@@ -1124,11 +1173,11 @@ function paint() {
     };
     body =
       g.phase === "fight"
-        ? `<div class="combat">${fight()}</div>`
+        ? `<div class="combat">${fight(forecast!)}</div>`
         : `<div class="wrap mission">${status()}${(screens[g.phase] || route)()}</div>`;
   }
   app.innerHTML =
-    header() +
+    header(forecast?.possible) +
     body +
     `<footer><span class="os-id"><i></i>Night Shift</span>${hangar ? '<span class="region">Meridian / Neural Mesh</span>' : pathbar()}<span class="saved">${storageOK ? "Local save" : "Saving unavailable"}</span>${btn("help", "Help", "textbtn", "", false, "Game help")}</footer>` +
     (flash || unlockFlash
@@ -1182,6 +1231,7 @@ function pickHand(uid: number, position?: number) {
 async function playQueue() {
   if (playing || !g || g.phase !== "fight") return;
   playing = true;
+  clearRoute();
   closeModal();
   app.classList.add("running");
   app.setAttribute("aria-busy", "true");
@@ -1247,40 +1297,54 @@ bindQueueDrag(app, moveQueued, (uid, index) => {
     return;
   action("hand", String(uid), index);
 });
+function clearRoute() {
+  app
+    .querySelectorAll(".link-lit")
+    .forEach((n) => n.classList.remove("link-lit"));
+}
 function highlightLink(event: Event) {
-  const el = event.target;
-  const row =
-    el instanceof Element
-      ? el.closest<HTMLElement>(".qslot[data-queue-uid]")
-      : null;
-  const linked = new Set<string>();
-  if (row) {
-    const uid = row.dataset.queueUid!;
-    const child = Array.from(
-      app.querySelectorAll<HTMLElement>(".qslot[data-linked-to]"),
-    ).find((n) => n.dataset.linkedTo === uid);
-    if (row.dataset.linkedTo) {
-      linked.add(row.dataset.linkedTo);
-      linked.add(uid);
-    }
-    if (child) {
-      linked.add(child.dataset.queueUid!);
-      linked.add(uid);
+  if (
+    playing ||
+    modal ||
+    hangar ||
+    !g?.queue.length ||
+    !(event.target instanceof Element)
+  )
+    return;
+  const origin = event.target.closest<HTMLElement>(
+    ".qslot.filled,.hand .queued,.foe,.gate",
+  );
+  clearRoute();
+  if (!origin) return;
+  const { queueUid, handUid, v } = origin.dataset;
+  const uid = queueUid ?? handUid;
+  const rows = Array.from(
+    app.querySelectorAll<HTMLElement>(".qslot[data-queue-uid]"),
+  );
+  const parent = rows.find((n) => n.dataset.queueUid === uid)?.dataset.linkedTo;
+  for (const row of rows) {
+    const { queueUid: id, linkedTo, destination } = row.dataset;
+    const destinations = destination ? destination.split(" ") : [];
+    const matches = uid
+      ? id === uid || linkedTo === uid || id === parent
+      : destinations.includes(v!);
+    if (!matches) continue;
+    row.classList.add("link-lit");
+    app.querySelector(`[data-hand-uid="${id}"]`)?.classList.add("link-lit");
+    app.querySelector(`[data-wire="${id}"]`)?.classList.add("link-lit");
+    for (const targetId of destinations) {
+      const target =
+        targetId === "self"
+          ? ".runner-pane"
+          : `.opponents [data-v="${targetId}"]`;
+      app.querySelector(target)?.classList.add("link-lit");
     }
   }
-  app
-    .querySelectorAll<HTMLElement>(".qslot[data-queue-uid]")
-    .forEach((n) =>
-      n.classList.toggle("link-lit", linked.has(n.dataset.queueUid!)),
-    );
 }
 app.addEventListener("pointerover", highlightLink);
 app.addEventListener("focusin", highlightLink);
-app.addEventListener("pointerleave", () =>
-  app
-    .querySelectorAll(".link-lit")
-    .forEach((n) => n.classList.remove("link-lit")),
-);
+app.addEventListener("pointerleave", clearRoute);
+app.addEventListener("focusout", clearRoute);
 function action(a: string, v: string, position?: number) {
   if (a === "showcolor" && modal === "help" && Object.hasOwn(EFFECTS, v)) {
     guideEffect = v as Effect;
@@ -1521,8 +1585,7 @@ function action(a: string, v: string, position?: number) {
   if (a === "hand" && selected !== null) {
     const t = app.querySelector<HTMLElement>('[data-a="target"]');
     if (keyboardMode) t?.focus();
-    else if (t && t.getBoundingClientRect().bottom < 0)
-      t.scrollIntoView({ block: "center" });
+    else t?.closest(".opponents")?.scrollIntoView({ block: "nearest" });
   } else if (keyboardMode && !modal) {
     const candidates = Array.from(
       app.querySelectorAll<HTMLElement>("[data-a]"),

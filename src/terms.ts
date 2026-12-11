@@ -229,6 +229,18 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
     return row;
   });
   tip.replaceChildren(...rows);
+  if (by === "tap") {
+    const card = el.closest(".hand .pcard");
+    if (card && card.getAttribute("aria-disabled") !== "true") {
+      const hint = document.createElement("small");
+      hint.textContent = card.classList.contains("queued")
+        ? "Tap the artwork to unqueue this card."
+        : card.classList.contains("selected")
+          ? "Choose a highlighted target."
+          : "Tap the artwork to play this card.";
+      tip.append(hint);
+    }
+  }
   tip.hidden = false;
   el.setAttribute("aria-describedby", tip.id);
   const r = el.getBoundingClientRect(),

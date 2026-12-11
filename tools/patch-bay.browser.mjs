@@ -501,6 +501,18 @@ try {
   assert.equal(await qty(p), 4);
   const initial = await read(p),
     list = initial.queue;
+  await p.mouse.move(0, 0);
+  await p.locator(row(0)).focus();
+  assert.equal(await p.locator(".foe.link-lit").count(), 1);
+  assert.equal(await p.locator(".hand .link-lit").count(), 2);
+  assert.equal(await p.locator("[data-wire].link-lit").count(), 2);
+  await p.locator(".gate").hover();
+  assert.equal(await p.locator("[data-wire].link-lit").count(), 1);
+  assert.equal(await p.locator(".foe.link-lit").count(), 0);
+  assert.equal(await p.locator('[data-hand-uid="101"].link-lit').count(), 1);
+  await p.mouse.move(0, 0);
+  assert.equal(await p.locator(".link-lit").count(), 0);
+  assert.deepEqual(await queue(p), list);
   for (const width of [320, 390, 560, 720, 748, 940, 1280, 1630]) {
     await p.setViewportSize({ width, height: 820 });
     await wired(p);
@@ -554,6 +566,68 @@ try {
   assert.equal(await qty(p), 2);
   assert.equal(await p.locator(".queue-label b").innerText(), "4/4");
   await drag(p, row(0), row(1));
+  const gamble = board([
+    "badsector",
+    "lever",
+    "repeat",
+    "splice",
+    "loadedcache",
+  ]);
+  gamble.trace = 8;
+  gamble.nodeFlags.push("gateJam");
+  enqueue(gamble, 101, gamble.foes[0].uid);
+  enqueue(gamble, 102, "gate");
+  await seed(p, gamble);
+  assert.equal(await p.locator(".hpbar .possible").count(), 1);
+  assert.equal(await p.locator(".hpbar .certain").count(), 1);
+  assert.equal(
+    await p.locator('.locksegments [data-preview="possible"]').count(),
+    2,
+  );
+  assert.equal(
+    await p.locator('.locksegments [data-preview="certain"]').count(),
+    2,
+  );
+  assert.equal(await p.locator('.pips [data-preview="certain"]').count(), 1);
+  assert.equal(await p.locator(".trace .preview-band.decrease").count(), 0);
+  for (const [width, height] of [
+    [320, 680],
+    [390, 844],
+    [930, 690],
+    [1280, 720],
+    [1440, 900],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await wired(p);
+    const overlap = await p.evaluate(() => {
+      function intersects(a, b) {
+        const x = a.getBoundingClientRect(),
+          y = b.getBoundingClientRect();
+        return (
+          x.left < y.right &&
+          y.left < x.right &&
+          x.top < y.bottom &&
+          y.top < x.bottom
+        );
+      }
+      return (
+        intersects(
+          document.querySelector(".gate"),
+          document.querySelector(".enemy-metrics"),
+        ) ||
+        [...document.querySelectorAll(".hand .queued")].some((el) =>
+          intersects(
+            el.querySelector(".order-badge"),
+            el.querySelector(".roll-badge"),
+          ),
+        ) ||
+        [...document.querySelectorAll(".hand .card-foot")].some(
+          (el) => el.scrollWidth > el.clientWidth + 1,
+        )
+      );
+    });
+    assert.ok(!overlap, "Visible forecast, slot numbers and costs at " + width);
+  }
   // Observe every program transmitting in queue order, then verify forecast parity.
   await seed(p, initial);
   await hit(p, "pace");
@@ -717,6 +791,7 @@ try {
   assert.deepEqual(await queue(t), list);
   await t.locator(".card-copy [data-term=Command]").first().tap();
   await t.locator("#rule-tip strong[data-kind=Command]").waitFor();
+  assert.match(await t.locator("#rule-tip small").innerText(), /artwork/);
   await hit(t, "execute");
   assert.equal(await qty(t), 0);
   assert.equal((await read(t)).strain, expected.strain);

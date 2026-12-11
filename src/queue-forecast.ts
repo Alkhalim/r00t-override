@@ -58,6 +58,7 @@ export type CardOutcome = {
   shot?: number;
   note: string;
   changes: string[];
+  destinations: string[];
   rollRange?: string;
 };
 type SlotFrame = {
@@ -77,19 +78,26 @@ const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 
 function changes(before: BoardState, after: BoardState, traceLimit: number) {
   const list: string[] = [];
+  const destinations = new Set<string>();
   const locks = before.gate - after.gate;
-  if (locks)
+  if (locks) {
+    destinations.add("gate");
     list.push(locks + " " + (locks === 1 ? "lock opened" : "locks opened"));
+  }
   for (const key of resources) {
     const n =
       after[key] -
       before[key] +
       (key === "trace" ? (after.pings - before.pings) * traceLimit : 0);
-    if (n) list.push(names[key] + " " + signed(n));
+    if (n) {
+      destinations.add("self");
+      list.push(names[key] + " " + signed(n));
+    }
   }
   for (const f of after.foes) {
     const was = before.foes.find((v) => v.uid === f.uid);
     if (!was) continue;
+    const start = list.length;
     const label = FOES[f.id].name;
     for (const k of foeStats) {
       const diff = f[k] - was[k];
@@ -100,7 +108,9 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
     }
     if (f.hp === 0 && was.hp > 0) list.push(label + " offline");
     if (f.skip && !was.skip) list.push(label + " jammed");
+    if (list.length !== start) destinations.add(String(f.uid));
   }
+  const beforeDrivers = list.length;
   for (const d of after.drivers) {
     const old = before.drivers.find((v) => v.uid === d.uid);
     if (!old)
@@ -111,7 +121,8 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
   for (const d of before.drivers)
     if (!after.drivers.some((v) => v.uid === d.uid))
       list.push(CARDS[d.id].name + " exhausted");
-  return list;
+  if (list.length !== beforeDrivers) destinations.add("self");
+  return { changes: list, destinations: Array.from(destinations) };
 }
 function simulate(g: Game, sampleFace: () => number) {
   const final = structuredClone(g);
@@ -127,7 +138,14 @@ function simulate(g: Game, sampleFace: () => number) {
       CARDS[card(g, previous.uid).id].kind === "Command"
         ? previous.uid
         : undefined;
-    return { uid: q.uid, predecessor, reached: false, note: "", changes: [] };
+    return {
+      uid: q.uid,
+      predecessor,
+      reached: false,
+      note: "",
+      changes: [],
+      destinations: [],
+    };
   });
   execute(
     final,
@@ -161,7 +179,10 @@ function simulate(g: Game, sampleFace: () => number) {
             before.revolverShots !== after.revolverShots
           )
             step.shot = ((after.revolverShots - 1) % 3) + 1;
-          step.changes = changes(before, after, runnerLimits(g.runner).trace);
+          Object.assign(
+            step,
+            changes(before, after, runnerLimits(g.runner).trace),
+          );
           if (d.kind === "Operator" && step.predecessor === undefined)
             step.note = "Needs a preceding Command";
           else if (
@@ -223,6 +244,8 @@ export function queueForecast(g: Game) {
 
   for (const [i, step] of steps.entries()) {
     const variants = branches.map((b) => b.steps[i]);
+    // Include secondary effects even when only a subset of rolls produces them.
+    step.destinations = [...new Set(variants.flatMap((s) => s.destinations))];
     const frames = branches.flatMap((b) => (b.frames[i] ? [b.frames[i]!] : []));
     if (!frames.length) continue;
     const reached = frames.length === branches.length;

@@ -14,6 +14,8 @@ The patch panel plugs each queued program into the execution block. Amber identi
 
 To move a program, drag its strip up or down, or drag the numbered header in your hand onto another queued card or strip. Use any arrow key on a focused grip to move a program one place. Escape cancels a drag. Targets stay with their programs, and the forecast recalculates after you drop. A pulse follows each cable as its program executes. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the speaker in the toolbar to mute or unmute.
 
+Hover or focus a queued card or strip to light its cable, linked programs and possible targets. Hover a Daemon or the gate to see which programs affect it. Stripes mark guaranteed changes, while dots mark changes that depend on a roll. Open **Forecast** for the breakdown by slot. On touchscreens, tap the artwork to queue a card and tap a keyword for its explanation.
+
 Each layer clear shows the outcome and contract pay. Continue when you’re ready for the named service, or pick an archive patch when offered. Open **Help** in the footer for timing, statuses, and controls. **Unlocks** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
 
 ## Runner choices

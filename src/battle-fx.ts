@@ -272,6 +272,8 @@ export async function playBattle(
           () => {
             const gateNum = gate.querySelector(".live-gate");
             if (gateNum) gateNum.textContent = String(state.gate);
+            const unit = gate.querySelector(".gate-count .term");
+            if (unit) unit.textContent = state.gate === 1 ? "lock" : "locks";
             gate
               .querySelectorAll(".locksegments i")
               .forEach((el, i) => el.classList.toggle("on", i < state.gate));

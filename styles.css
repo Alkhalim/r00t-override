@@ -534,10 +534,13 @@ progress::-moz-progress-bar {
   color: var(--muted);
   font-size: 0.77em;
 }
-.battle-stats progress {
-  height: 3px;
+.meter-track {
+  position: relative;
+  display: flex;
+  height: 5px;
   grid-column: 1/-1;
 }
+.meter-track progress { height: 100%; }
 .ward-row {
   gap: clamp(7px, 1.3vw, 16px);
   flex-wrap: wrap;
@@ -693,24 +696,16 @@ progress::-moz-progress-bar {
 .integrity small {
   font-size: 0.7rem;
 }
-.projected {
-  color: var(--red);
-  font-size: 0.86rem;
-  font-weight: 700;
-}
 .hpbar {
   position: relative;
-  height: 4px;
+  height: 6px;
+  --val: var(--effect-damage);
 }
-.hpbar i,
-.hpbar b {
+.hpbar i {
   display: block;
   position: absolute;
   height: 100%;
-  background: var(--gold);
-}
-.hpbar b {
-  background: repeating-linear-gradient(125deg, #cc6b63 0 4px, #502b42 4px 6px);
+  background: var(--val);
 }
 .intent {
   display: block;
@@ -740,7 +735,8 @@ progress::-moz-progress-bar {
   align-self: stretch;
 }
 .foe:only-child .enemy-metrics {
-  width: clamp(91px, 10vw, 135px);
+  width: clamp(116px, 12vw, 154px);
+  flex-shrink: 0;
 }
 .gate {
   align-self: center;
@@ -1242,7 +1238,7 @@ progress::-moz-progress-bar {
   filter: saturate(0.45);
 }
 .pcard[aria-disabled="true"] .window-title {
-  background: #bdb9b8;
+  background: color-mix(in srgb, var(--wire) 27%, #b6b6bc);
 }
 .pcard
   .term:not([data-term="Command"]):not([data-term="Operator"]):not(
@@ -1784,12 +1780,17 @@ progress::-moz-progress-bar {
 #rule-tip > div + div {
   margin-top: 5px;
 }
+#rule-tip > small {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent);
+}
 
 .skipfx,
 .fx-caption,
 .running .execute,
 .running .commit,
-.running .hpbar b,
+.running .preview-band,
 .running .projected {
   display: none;
 }
@@ -2378,27 +2379,8 @@ progress::-moz-progress-bar {
   .combat {
     --scene-height: clamp(202px, 28vh, 290px);
   }
-  .opponents[data-count="1"]:not(
-      :has(.foe-tags .chip:not([hidden]), .interlock)
-    ) {
-    position: relative;
-    grid-template-columns: 44% minmax(0, 1fr);
-  }
-  .opponents[data-count="1"]:not(
-      :has(.foe-tags .chip:not([hidden]), .interlock)
-    )
-    .enemy-metrics {
-    align-self: flex-start;
-    width: 130px;
-  }
-  .opponents[data-count="1"]:not(
-      :has(.foe-tags .chip:not([hidden]), .interlock)
-    )
-    .gate {
-    position: absolute;
-    width: 130px;
-    right: 12px;
-    bottom: 10px;
+  .opponents[data-count="1"] {
+    grid-template-columns: 35% minmax(0, 1fr) clamp(112px, 10vw, 148px);
   }
 }
 @media (min-width: 721px) {
@@ -2940,10 +2922,6 @@ progress::-moz-progress-bar {
 .forecast-action > i {
   color: var(--gold);
 }
-.forecast-action:hover > span:nth-child(2) {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 .plan-list {
   margin: 0;
   padding: 0;
@@ -3150,9 +3128,6 @@ progress::-moz-progress-bar {
 .foe-tags .chip {
   background: #202333;
   color: var(--cream);
-}
-.hpbar i {
-  background: var(--effect-damage);
 }
 .hpbar .lost-integrity {
   position: absolute;
@@ -3372,4 +3347,240 @@ progress::-moz-progress-bar {
   .connection-note { order: 1; width: 100%; }
   .result-banner { gap: 10px; }
   .result-banner img { width: 54px; height: 54px; }
+}
+
+/* The solid portion is live. Separate the known and variable parts of a change. */
+.preview-band {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  background-color: #171724;
+  color: var(--val);
+}
+.preview-band.certain {
+  background-image: repeating-linear-gradient(-55deg, currentColor 0 2px, transparent 2px 4px);
+}
+.preview-band.possible {
+  background-image: radial-gradient(currentColor 1px, transparent 1.25px);
+  background-size: 4px 3px;
+}
+.meter-track .decrease, .hpbar .increase { color: var(--effect-recovery); }
+.preview-key, .preview-key > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.preview-key {
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: .8rem;
+  margin-top: 12px;
+}
+.preview-key .preview-band {
+  position: relative;
+  --val: var(--cream);
+  width: 24px;
+  height: 8px;
+}
+#app:not(.running) .pips [data-preview="certain"] {
+  border-color: var(--effect-trace);
+  background: linear-gradient(90deg, var(--effect-trace) 50%, transparent 50%);
+  box-shadow: 0 0 5px #fa52ac80;
+}
+#app:not(.running) .pips [data-preview="possible"] {
+  border-color: var(--effect-trace);
+  border-style: dashed;
+}
+#app:not(.running) .locksegments [data-preview="certain"] {
+  background: repeating-linear-gradient(-55deg, currentColor 0 1px, transparent 1px 3px);
+  outline: 1px solid currentColor;
+}
+#app:not(.running) .locksegments .on[data-preview="certain"]::before {
+  transform: translate(3px, -1px) rotate(24deg);
+  border-bottom: none;
+}
+#app:not(.running) .locksegments [data-preview="possible"] {
+  background: #272433;
+  outline: 1px dotted currentColor;
+}
+#app:not(.running) .locksegments :not(.on)[data-preview]:not([data-preview=""]) {
+  color: var(--effect-locks);
+}
+.gate-count small { font-size: inherit; }
+.projected {
+  white-space: nowrap;
+  font: 700 .88rem/1 var(--mono);
+  color: var(--effect-damage);
+}
+.gate-count .projected { color: var(--effect-locks); }
+.enemy-card:has(.increase):not(:has(.decrease)) .projected { color: var(--effect-recovery); }
+.gate-count, .enemy-metrics { container-type: inline-size; }
+@container (max-width: 154px) {
+  #app:not(.running) .integrity .projected + small,
+  #app:not(.running) .gate-count .projected + small { display: none; }
+  .integrity { align-items: center; justify-content: space-between; }
+  .projected { font-size: clamp(.68rem, 11cqi, .88rem); }
+}
+@container (max-width: 105px) {
+  .integrity { padding-inline: 3px; gap: 2px; flex-wrap: wrap; }
+  .integrity strong { font-size: 1rem; }
+}
+.forecast-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.24;
+}
+.forecast-item { white-space: nowrap; }
+.forecast-action .forecast-label i { color: inherit; font-size: 1.1em; }
+.forecast-action:hover .forecast-label { color: var(--cream); }
+.forecast-item + .forecast-item {
+  border-inline-start: 1px solid #504d5f;
+  padding-inline-start: 7px;
+}
+.combat .term:not(:hover, :focus-visible), .battle-stats .term:not(:hover, :focus-visible) {
+  text-decoration-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+/* Trace a connected command from its illustration to the receiving program. */
+.hand .pcard.link-lit {
+  box-shadow: 0 0 0 1px var(--cream), 0 0 14px color-mix(in srgb, var(--wire) 42%, transparent);
+}
+.patch-cables .link-lit { filter: brightness(1.35) drop-shadow(0 0 3px currentColor); }
+.foe.link-lit .enemy-metrics, .gate.link-lit {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px #ffbd3d36;
+}
+.foe.targetable {
+  outline: none;
+  background: linear-gradient(90deg, transparent, #ffbd3d0c, transparent);
+}
+.foe.targetable .enemy-metrics, .gate.targetable {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.gate.targetable { outline: none; }
+.targetable:is(:hover, :focus-visible) {
+  outline: 2px solid var(--cream);
+  background-color: #ffbd3d12;
+}
+.opponents .link-lit:is(.runner-pane,.gate)::after,
+.foe:is(.link-lit, .targetable) .daemon-stage::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 1px;
+  --mark: linear-gradient(var(--gold) 0 0);
+  background:
+    var(--mark) top left, var(--mark) top right,
+    var(--mark) bottom left, var(--mark) bottom right,
+    var(--mark) top left, var(--mark) top right,
+    var(--mark) bottom left, var(--mark) bottom right;
+  background-size: 12px 2px, 12px 2px, 12px 2px, 12px 2px,
+    2px 12px, 2px 12px, 2px 12px, 2px 12px;
+  background-repeat: no-repeat;
+}
+.foe:is(.link-lit, .targetable) .daemon-stage::after {
+  width: min(100%, 30vh);
+  height: 87%;
+  margin: auto;
+  background-color: #ffbd3d08;
+}
+.daemon-scan { color: var(--scan); opacity: .45; }
+.daemon-display {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--scan) 13%, transparent), transparent);
+}
+.foe:is(.link-lit, :hover, :focus-visible, .fx-source) .daemon-scan {
+  opacity: .95;
+  filter: drop-shadow(0 0 1px var(--scan));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daemon-scan {
+    transform-origin: 50% 50%;
+    transition: transform 240ms ease-out, opacity 160ms;
+  }
+  .foe:is(.link-lit, :hover, :focus-visible) .daemon-scan {
+    transform: scale(.90) rotate(15deg);
+  }
+  .foe.fx-source .daemon-scan {
+    transform: scale(1.04) rotate(-24deg);
+  }
+}
+.hand .roll-badge svg {
+  display: inline-block;
+  width: 1.07em;
+  height: 1.07em;
+  margin-right: .35em;
+  vertical-align: -.17em;
+  color: var(--die);
+  fill: currentColor;
+}
+.hand .roll-badge:not(.revealed) {
+  border-color: color-mix(in srgb, var(--die, var(--class)) 64%, #242337);
+}
+.hand .pcard { container-type: inline-size; }
+@container (max-width: 204px) {
+  .roll-badge .roll-prefix { display: none; }
+  .hand .card-flag { font-size: .65rem; padding: 2px 4px; }
+}
+@container (max-width: 140px) {
+  .hand .card-flag { top: auto; bottom: 2px; right: 2px; padding: 1px 3px; }
+  .hand .card-art:has(.card-flag) { padding-bottom: 12px; }
+  .hand .card-foot { padding: 4px; }
+  .hand .card-copy { font-size: .76rem; line-height: 1.28; }
+  .hand .type-label { font-size: .58rem; }
+}
+@container (max-width: 116px) {
+  .hand .card-foot { flex-wrap: wrap; gap: 3px; padding: 3px; }
+  .hand .card-foot small { margin-left: auto; font-size: .6rem; }
+}
+@media (min-width: 721px) and (max-height: 800px) {
+  .opponents .runner-pane, .combat:has(.qslot:nth-child(4)) .runner-pane {
+    min-height: clamp(145px, 25vh, 200px);
+  }
+  .combat .card-art { height: clamp(90px, 16vh, 128px); }
+  .combat .card-copy { padding: 7px 8px; }
+  .combat .console { margin-block: 6px; }
+  body:has(.combat) { padding-block: 5px; }
+}
+@media (min-width: 721px) {
+  .opponents[data-count="2"] .foe {
+    flex-direction: row;
+    align-items: center;
+    gap: 3px;
+  }
+  .opponents[data-count="2"] .daemon-stage { align-self: stretch; }
+  .opponents[data-count="2"] .enemy-metrics { width: clamp(104px, 12vw, 158px); }
+  .opponents[data-count="2"] { grid-template-columns: 28% minmax(0, 1fr) clamp(94px, 9.5vw, 145px); }
+  .opponents[data-count="1"] .enemy-metrics { border-left: 2px solid var(--effect-damage); }
+  .gate { border-left: 2px solid var(--effect-locks); }
+  .opponents .gate .window-title { font-size: 1rem; padding-inline: 3px; }
+}
+@media (max-width: 720px) {
+  .forecast-items { display: inline-flex; gap: 2px 7px; }
+  .forecast-action { display: flex; align-items: center; gap: 5px; }
+  .forecast-action .forecast-label { margin: 0; }
+  .forecast-action::after { content: "↗"; color: var(--gold); }
+  .forecast-label i { display: none; }
+  .forecast-item { white-space: normal; }
+  .opponents:not([data-count="1"]) .foe { flex-direction: row; gap: 2px; }
+  .opponents:not([data-count="1"]) .daemon-stage { align-self: stretch; }
+  .opponents:not([data-count="1"]) .enemy-metrics { width: 62%; }
+  .opponents[data-count="3"] .foe { flex-direction: column; }
+  .opponents[data-count="3"] .enemy-metrics { width: 100%; }
+  .foes .daemon-stage { min-height: 64px; }
+  .hand:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hand:has(> :nth-child(5):last-child) > .pcard { grid-column: span 2; }
+  .hand:has(> :nth-child(5):last-child) > .pcard:nth-child(n+4) { grid-column: span 3; }
+  .hand:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .forecast-item + .forecast-item { border: none; padding: 0; }
+}
+@media (max-width: 359px) {
+  .combat .hand:has(> .pcard) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .combat .hand:has(> .pcard) > .pcard:nth-child(n) { grid-column: auto; }
+  .combat .hand:has(> .pcard) > .pcard:last-child:nth-child(odd) { grid-column: 1/-1; }
+  .opponents[data-count="3"] .window-title { padding-inline: 3px; overflow-wrap: anywhere; }
 }

@@ -119,7 +119,15 @@ export function daemonFigure(id: string, plan: DaemonPlan) {
       return `<image href="./art/daemons/emitters/${id}-${part}.webp" width="100" height="100" class="daemon-emitter${ready ? " ready" : ""}" data-part="${part}" style="--emission:${EFFECTS[paint(part as Part)].color}"/>`;
     })
     .join("");
-  return `<svg class="daemon-display" data-daemon="${id}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><image class="daemon-shell" href="./art/daemons/${id}.webp" width="100" height="100"/>${layers}</svg>`;
+  const ink = plan.effect ? EFFECTS[plan.effect].color : "#8cbacf";
+  return `<svg class="daemon-display" data-daemon="${id}" viewBox="0 0 100 100" aria-hidden="true" focusable="false" style="--scan:${ink}">
+    <g class="daemon-scan" fill="none" stroke="currentColor">
+      <circle cx="50" cy="50" r="42" stroke-width=".45" stroke-dasharray="55 11" transform="rotate(8 50 50)"/>
+      <circle cx="50" cy="50" r="39" stroke-width="1.4" stroke-dasharray=".45 3.38"/>
+      <path d="M50 4v6m0 80v6M4 50h6m80 0h6M17 17l5 5m56 56 5 5m0-66-5 5M22 78l-5 5" stroke-width=".8"/>
+      <path d="M36 10a42 42 0 0 1 28 0M36 90a42 42 0 0 0 28 0" stroke-width="1.5"/>
+    </g>
+    <image class="daemon-shell" href="./art/daemons/${id}.webp" width="100" height="100"/>${layers}</svg>`;
 }
 
 // Light the actual painted component. The outcome color can differ when a
