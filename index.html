@@ -11,6 +11,37 @@
   <script defer src="./game.js"></script>
 </head>
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
+    <defs>
+      <!-- One diagonal cut per tile. Only the midtones take a second impression. -->
+      <path id="press-cut" d="M0 0h2L0 2zM0 6 6 0h2L0 8zM6 8l2-2v2z" fill="#100d25"/>
+      <filter id="night-shift" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+        <feComponentTransfer in="SourceGraphic" result="plate">
+          <feFuncR type="table" tableValues=".034 .049 .076 .13 .20 .20 .34 .35 .46 .58 .68 .78 .87 .93 .97 1 1"/>
+          <feFuncG type="table" tableValues=".032 .045 .063 .10 .18 .18 .31 .32 .43 .52 .65 .72 .80 .86 .90 .94 .98"/>
+          <feFuncB type="table" tableValues=".085 .102 .155 .21 .30 .30 .44 .45 .55 .61 .68 .69 .72 .75 .79 .83 .92"/>
+        </feComponentTransfer>
+        <!-- Protect saturated effect accents and skin tones from the indigo ink. -->
+        <feColorMatrix in="SourceGraphic" type="saturate" values="0"/>
+        <feBlend in2="SourceGraphic" mode="difference"/>
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.7 1.7 1.7 0 -.18"/>
+        <feComposite in="SourceGraphic" operator="in"/>
+        <feComposite in2="plate" operator="atop" result="print"/>
+        <feImage href="#press-cut" x="0" y="0" width=".043" height=".043" result="cut"/>
+        <feTile in="cut" result="lines"/>
+        <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .28 .55 .17 0 0"/>
+        <feComponentTransfer result="midtones">
+          <feFuncA type="table" tableValues="0 .06 .18 .28 .15 .05 0 0 0"/>
+        </feComponentTransfer>
+        <feComposite in="lines" in2="midtones" operator="in"/>
+        <feComposite in2="print" operator="atop" result="ink"/>
+        <feOffset in="SourceAlpha" dx="-.004" dy="-.005" result="edge"/>
+        <feFlood flood-color="#ffd18b" flood-opacity=".8"/>
+        <feComposite in2="edge" operator="in"/>
+        <feComposite in="ink" operator="over"/>
+      </filter>
+    </defs>
+  </svg>
   <main id="app"><p class="boot">Connecting to the Neural Mesh…</p></main>
   <div id="overlay"></div>
   <div id="announcer" class="sr" role="status" aria-live="polite"></div>

@@ -128,13 +128,18 @@ function register(id: string) {
 
 export function programArt(id: string, patched = false, chamber?: number) {
   register(id);
-  const [w, h] = CARD_EMITTERS[id].size,
-    extra = patched && PATCH_PART[id];
+  const [w, h] = CARD_EMITTERS[id].size;
+  const effects = effectsOf(id, patched);
+  // Silver currency would otherwise take the same warm ink as the ivory casing.
+  const accents = effects
+    .filter((key) => key === "cash" || key === PATCH_PART[id])
+    .map((key) => `<use class="program-accent" href="#card-ink-${id}-${key}"/>`)
+    .join("");
   const registers =
     id === "proxyrevolver"
       ? '<use class="register-dim" href="#card-ink-proxyrevolver-damage"/><use class="register-active" href="#card-ink-proxyrevolver-damage"/>'
       : "";
-  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/${CARD_ART}/${id}.webp" width="${w}" height="${h}"/>${registers}${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
+  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effects.join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/${CARD_ART}/${id}.webp" width="${w}" height="${h}"/>${registers}${accents}</svg>`;
 }
 
 /** Play only the ink from the component that supplied this effect. */

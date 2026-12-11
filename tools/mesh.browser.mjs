@@ -14,6 +14,8 @@ import {
   rootProfile,
 } from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
+import { GEAR } from "../src/gear.ts";
+import { EVENT_ART, GEAR_ART } from "../src/mesh-art.ts";
 import { CARD_ART, CARD_EMITTERS } from "../src/card-emitters.ts";
 import { DAEMON_ART, EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
@@ -92,11 +94,12 @@ try {
         (key) => DAEMON_ART + "/emitters/" + id + "-" + key,
       ),
     ),
-    ...EVENTS.map((e) => "events/" + e.id),
-    "events/layer",
-    "events/ferry",
-    "events/alert",
-    "gear/lock",
+    ...[...EVENTS.map((e) => e.id), "layer", "ferry", "alert"].map(
+      (id) => EVENT_ART + "/" + id,
+    ),
+    ...[...Object.keys(GEAR), "folder", "floppy", "gateopen", "lock"].map(
+      (id) => GEAR_ART + "/" + id,
+    ),
   ];
   assert.deepEqual(
     await p.evaluate(
@@ -133,6 +136,12 @@ try {
       await p.locator(`.effect-demo [data-lit="${effect}"]`).count(),
       examples.length,
     );
+    if (effect === "cash") {
+      assert.equal(
+        await p.locator('.effect-demo .program-accent[href$="-cash"]').count(),
+        examples.length,
+      );
+    }
     assert.ok(
       examples.length > 0 &&
         examples.every((id) => effectsOf(id).includes(effect)),
@@ -211,6 +220,27 @@ try {
     selectRoute(g, routeOptions(g)[0].id);
     if (i) applyEdit(g, "pass");
     await resume(g);
+    if (!i) {
+      for (const selector of [
+        ".program-shell",
+        ".daemon-shell",
+        ".runner-pane img",
+      ]) {
+        assert.match(
+          await p
+            .locator(selector)
+            .first()
+            .evaluate((el) => getComputedStyle(el).filter),
+          /#night-shift/,
+        );
+      }
+      await hit(p, "gateinfo");
+      assert.equal(
+        await p.locator(".gate-help img").getAttribute("src"),
+        `./art/${GEAR_ART}/lock.webp`,
+      );
+      await hit(p, "close");
+    }
     assert.match(
       await p.locator(".pathbar").textContent(),
       new RegExp(LAYERS[i]),
@@ -302,6 +332,20 @@ try {
     g.eventId = e.id;
     g.depth = 1;
     await resume(g);
+    const artwork = p.locator(".interrupt-art img");
+    assert.equal(
+      await artwork.getAttribute("src"),
+      `./art/${EVENT_ART}/${e.id}.webp`,
+    );
+    assert.ok(
+      await artwork.evaluate(async (img) => {
+        await img.decode();
+        return (
+          img.height >= 100 &&
+          document.documentElement.scrollWidth === innerWidth
+        );
+      }),
+    );
     assert.equal(
       await p
         .locator(".contact-window h1")

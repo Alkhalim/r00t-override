@@ -54,6 +54,7 @@ import {
   rootProfile,
 } from "./missions.ts";
 import { GEAR, LOADOUTS, MILESTONES, SKINS, DIFFICULTIES } from "./gear.ts";
+import { EVENT_ART, GEAR_ART } from "./mesh-art.ts";
 import {
   restoreLibrary,
   runnerLimits,
@@ -289,7 +290,7 @@ function intro() {
   return `<div class="wrap lobby">
  ${g ? `<div class="resume"><div><b>${finished ? (g.phase === "won" ? "Registry restored" : "Connection lost") : "Run in progress"}</b><span>${RUNNERS[g.runner].name} · Layer ${g.depth + 1}/6 · ${DIFFICULTIES[g.rank].name}</span></div>${btn("resume", finished ? "View run result" : "Resume run", finished ? "btn" : "primary")}</div>` : ""}
  <div class="dossier-grid" aria-label="Select your runner">${portraits}</div>
- <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite("gear", LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><small class="base-stats">Strain limit <b>${r.limits.strain}</b> · Trace per ping <b>${r.limits.trace}</b></small><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
+ <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite(GEAR_ART, LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><small class="base-stats">Strain limit <b>${r.limits.strain}</b> · Trace per ping <b>${r.limits.trace}</b></small><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
 }
 function resource(key: "buffer" | "mask" | "tags" | "cash", name: string) {
   return `<span class="rig-stat" data-res="${key}" ${key === "tags" && !g!.tags ? "hidden" : ""}>${name} <b class="live-value">${g![key]}</b></span>`;
@@ -358,7 +359,7 @@ function screenIntro(_eye: string, title: string, body: string) {
 function gearBox(id: string, action: string, chosen = false, suffix = "") {
   const h = GEAR[id];
   const tag = action ? "button" : "div";
-  return `<${tag} class="gear-box ${chosen ? "chosen" : ""}" ${action ? `data-a="${action}" data-v="${id}" aria-pressed="${chosen}"` : ""}>${sprite("gear", id)}<div><strong>${h.name}</strong><small>${h.desc}</small>${suffix ? `<em>${suffix}</em>` : ""}</div></${tag}>`;
+  return `<${tag} class="gear-box ${chosen ? "chosen" : ""}" ${action ? `data-a="${action}" data-v="${id}" aria-pressed="${chosen}"` : ""}>${sprite(GEAR_ART, id)}<div><strong>${h.name}</strong><small>${h.desc}</small>${suffix ? `<em>${suffix}</em>` : ""}</div></${tag}>`;
 }
 function loadout() {
   const x = g!,
@@ -772,7 +773,7 @@ function resultBanner(title: string, description: string, art: string) {
     signal = outcome(x);
   const cleared = x.depth + Number(x.phase !== "lost");
   return `<div class="result-banner" style="--verdict-color:${signal.color}">
-    ${sprite("events", art)}<div class="result-copy">
+    ${art === "layer" && signal.kind === "gate" ? sprite(GEAR_ART, "gateopen") : sprite(EVENT_ART, art)}<div class="result-copy">
     <div class="result-path"><span class="result-track" aria-hidden="true">${LAYERS.map((_, i) => `<i class="${i < cleared ? "done" : ""} ${i === x.depth ? "latest" : ""}"></i>`).join("")}</span><span>Layer ${pad(x.depth + 1)} / ${LAYERS[x.depth]}</span></div>
     <h1>${escape(title)}</h1><p>${escape(description)}</p></div></div>`;
 }
@@ -788,7 +789,7 @@ function clearScreen() {
 function eventScreen() {
   const x = g!,
     e = EVENTS.find((e) => e.id === x.eventId)!;
-  return `<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body">${sprite("events", e.id)}<div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
+  return `<div class="contact-window"><h2 class="window-title">${e.place}</h2><div class="contact-body"><div class="interrupt-art">${sprite(EVENT_ART, e.id)}</div><div>${screenIntro("", e.name, e.body)}<div class="event-options">${e.choices
     .map((c) => {
       const why = eventReason(x, c.op);
       return `<button class="event-choice ${c.op === "leave" ? "leave" : ""}" data-a="event" data-v="${c.op}" ${why ? "disabled" : ""}><span class="choice-symbol">${c.op === "leave" ? "↳" : c.op === "rarePing" ? "◇" : c.op === "clearPing" ? "⌁" : "+"}</span><div><strong>${c.title}</strong><p>${c.detail}</p>${c.op === "rarePing" ? `<p class="rare-offer">${typeLabel(rareOffer(x))} <b>${rareOffer(x).name}</b> · ${rareOffer(x).text}</p>` : ""}${c.op === "recoverCard" ? `<p class="rare-offer">${typeLabel(recoveredCard(x))} <b>${recoveredCard(x).name}</b> · ${recoveredCard(x).text}</p>` : ""}${why ? `<small>${why}</small>` : ""}</div></button>`;
@@ -823,11 +824,11 @@ function shopScreen() {
     .map((id) => {
       const h = GEAR[id],
         owned = x.gear.includes(id);
-      return `<div class="shoprow">${sprite("gear", id)}<div><b>${h.name}</b><small>${h.desc}</small></div>${btn("buygear", owned ? "Fitted" : "₠ " + h.price, "price", id, owned || x.cash < h.price, "Buy " + h.name)}</div>`;
+      return `<div class="shoprow">${sprite(GEAR_ART, id)}<div><b>${h.name}</b><small>${h.desc}</small></div>${btn("buygear", owned ? "Fitted" : "₠ " + h.price, "price", id, owned || x.cash < h.price, "Buy " + h.name)}</div>`;
     })
     .join(
       "",
-    )}${serviceKind(x.depth) === "patch" ? `<div class="shoprow">${sprite("gear", "floppy")}<div><b>Extra patch</b><small>One per build.</small></div>${btn("paidpatch", x.paidPatch ? "Used" : "₠ " + PATCH_PRICE, "price", "", x.cash < PATCH_PRICE || x.paidPatch || !patchOffer(x).length)}</div>` : ""}</aside>`;
+    )}${serviceKind(x.depth) === "patch" ? `<div class="shoprow">${sprite(GEAR_ART, "floppy")}<div><b>Extra patch</b><small>One per build.</small></div>${btn("paidpatch", x.paidPatch ? "Used" : "₠ " + PATCH_PRICE, "price", "", x.cash < PATCH_PRICE || x.paidPatch || !patchOffer(x).length)}</div>` : ""}</aside>`;
 }
 function edit() {
   const x = g!,
@@ -1087,8 +1088,7 @@ function renderModal() {
   }
   if (modal === "gateinfo") {
     title = "Exit gate";
-    body =
-      "<p>Play a lock-opening card on the gate, or disable every Daemon. A Warden protects one lock and a Black Pylon protects two until it reaches half Integrity. Opening half the gate jams the first acting Daemon once per layer.</p>";
+    body = `<div class="gate-help">${sprite(GEAR_ART, "lock")}<p>Play a lock-opening card on the gate, or disable every Daemon. A Warden protects one lock and a Black Pylon protects two until it reaches half Integrity. Opening half the gate jams the first acting Daemon once per layer.</p></div>`;
     if (x?.activeRoot) {
       const profile = ROOT_PROFILES[x.activeRoot];
       body += `<p><b>${profile.name}</b> · ${profile.rule} ${profile.response}</p>`;

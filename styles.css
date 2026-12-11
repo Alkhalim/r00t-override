@@ -139,6 +139,13 @@ img.sprite,
   user-select: none;
   pointer-events: none;
 }
+/* Keep the print pass beneath the independently lit program and Daemon parts. */
+img.sprite,
+.brief-feed img,
+.program-shell,
+.daemon-shell {
+  filter: url(#night-shift);
+}
 .sr {
   position: absolute;
   width: 1px;
@@ -1378,8 +1385,9 @@ progress::-moz-progress-bar {
 }
 .launch-icon img,
 .result-banner img {
-  width: 78px;
-  height: 78px;
+  width: clamp(78px, 8vw, 110px);
+  height: clamp(78px, 8vw, 110px);
+  flex: none;
 }
 .launch-desc small,
 .launch-desc p {
@@ -1478,7 +1486,7 @@ progress::-moz-progress-bar {
   padding: 5px;
 }
 .gear-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 }
 .gear-grid.fixed {
   margin-top: 6px;
@@ -1495,10 +1503,23 @@ progress::-moz-progress-bar {
   padding: 10px;
 }
 .gear-box {
-  min-height: 74px;
+  min-height: 92px;
+  background-image: linear-gradient(112deg, #22263a 0 71px, #555468 71px 72px, transparent 72px);
 }
-.gear-box img,
-.shoprow img,
+.gear-box img {
+  flex: none;
+  width: clamp(64px, 6.4vw, 88px);
+  height: clamp(64px, 6.4vw, 88px);
+}
+.gate-help {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gate-help img {
+  flex: none;
+  width: clamp(60px, 12vw, 105px);
+}
 .patch-name :is(img, .program-art),
 .listcard :is(img, .program-art) {
   width: 50px;
@@ -1517,7 +1538,31 @@ progress::-moz-progress-bar {
   outline-offset: -2px;
 }
 .gear-box.chosen {
-  background: #302b24;
+  background-color: #302b24;
+}
+@media (min-width: 1120px) {
+  .loadout-layout .gear-grid:not(.fixed) {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+  .gear-grid button.gear-box {
+    --well: clamp(92px, 15vh, 148px);
+    flex-direction: column;
+    padding: 0 0 14px;
+    text-align: center;
+    background-image: linear-gradient(116deg, #272b42 0 22%, #202336 22% 24%, #111422 24% 100%);
+    background-size: 100% var(--well);
+    background-repeat: no-repeat;
+    overflow: hidden;
+  }
+  .gear-grid button.gear-box img {
+    height: var(--well);
+    width: 100%;
+    padding: 7px;
+  }
+  .gear-grid button.gear-box > div {
+    padding: 0 10px;
+    text-wrap: balance;
+  }
 }
 .mission-brief {
   display: flex;
@@ -1644,13 +1689,46 @@ progress::-moz-progress-bar {
   font-size: 1.16rem;
 }
 .contact-body {
-  grid-template-columns: 22% 1fr;
+  grid-template-columns: minmax(190px, 29%) minmax(0, 1fr);
   align-items: center;
-  padding: 18px;
+  padding: clamp(12px, 1.5vw, 22px);
+  gap: clamp(14px, 2vw, 30px);
 }
-.contact-body > img {
+.contact-body .screen-intro {
+  margin-top: 0;
+}
+.interrupt-art {
+  position: relative;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse, #343653 0, #161b2b 62%, #0f1220 100%);
+}
+.interrupt-art::before,
+.interrupt-art::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+.interrupt-art::before {
+  inset: 0;
+  background: repeating-linear-gradient(122deg, #999ad421 0 1px, transparent 1px 6px);
+  mask-image: linear-gradient(115deg, #000, transparent 45% 58%, #000);
+}
+.interrupt-art::after {
+  inset: 7px;
+  border: 2px solid var(--gold);
+  clip-path: polygon(0 0, 18px 0, 18px 10px, calc(100% - 10px) calc(100% - 18px),
+    100% calc(100% - 18px), 100% 100%, calc(100% - 18px) 100%, calc(100% - 18px) calc(100% - 10px),
+    10px 18px, 0 18px);
+}
+.interrupt-art img {
   width: 100%;
-  height: 160px;
+  height: clamp(182px, 23vw, 315px);
 }
 .event-options,
 .listcards,
@@ -1743,7 +1821,9 @@ progress::-moz-progress-bar {
   font-size: 0.9rem;
 }
 .shoprow img {
-  width: 35px;
+  width: clamp(42px, 4vw, 58px);
+  height: clamp(42px, 4vw, 58px);
+  flex: none;
 }
 .price,
 .mile em,
@@ -2378,8 +2458,8 @@ progress::-moz-progress-bar {
   .loadout-layout {
     grid-template-columns: 1fr;
   }
-  .contact-body > img {
-    height: 74px;
+  .interrupt-art img {
+    height: clamp(110px, 31vw, 142px);
   }
   .loadout-portrait {
     display: none;
@@ -3222,11 +3302,11 @@ progress::-moz-progress-bar {
 .foe[data-integrity="frayed"] .daemon-shell,
 .foe[data-integrity="critical"] .daemon-shell {
   mask-image: repeating-linear-gradient(0deg, #000 0 11%, #0008 11% 12%);
-  filter: saturate(.78);
+  filter: url(#night-shift) saturate(.78);
 }
 .foe[data-integrity="critical"] .daemon-shell {
   mask-image: repeating-linear-gradient(-5deg, #000 0 7%, #0005 7% 9%);
-  filter: saturate(.6) contrast(1.13);
+  filter: url(#night-shift) saturate(.6) contrast(1.13);
 }
 @media (prefers-reduced-motion: no-preference) {
   .lost-integrity {
@@ -3259,10 +3339,10 @@ progress::-moz-progress-bar {
 .program-art[data-chamber] .register-active { display: inline; }
 .program-art[data-chamber="1"] :is(.register-active, .lit-detail) { clip-path: url(#revolver-first); }
 .program-art[data-chamber="2"] :is(.register-active, .lit-detail) { clip-path: url(#revolver-second); }
-.program-art > :is(.program-shell, .patch-part) {
+.program-art > :is(.program-shell, .program-accent) {
   transition: opacity 85ms ease-out;
 }
-.program-art:has(> .lit-detail) > :is(.program-shell, .patch-part) {
+.program-art:has(> .lit-detail) > :is(.program-shell, .program-accent) {
   opacity: 0.43;
 }
 .program-art .lit-detail {
@@ -3428,7 +3508,7 @@ progress::-moz-progress-bar {
   .hand-title:has(.connection-note) { flex-wrap: wrap; }
   .connection-note { order: 1; width: 100%; }
   .result-banner { gap: 10px; }
-  .result-banner img { width: 54px; height: 54px; }
+  .result-banner img { width: 68px; height: 68px; }
 }
 
 /* The solid portion is live. Separate the known and variable parts of a change. */

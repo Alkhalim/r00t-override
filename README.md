@@ -212,6 +212,10 @@ Each card illustration uses colored accents on the parts that carry its effects.
 
 The 16 Daemons in [the Mesh set](art/daemons/mesh) each have a distinct silhouette. Sentry reports through its pink visor and deals feedback through its red jaws. Black Pylon broadcasts from its eye, strikes from its conduits and repairs the gate through its keyhole. The projected action lights the matching component. During playback, a pulse starts on the artwork at the point recorded in `src/daemon-emitters.ts`. A queued jam or a change in available targets updates the preview.
 
+The [hardware set](art/gear/mesh) covers all 13 modules plus the program folder, patch disk and both gate states. Each of the 13 [service interrupts](art/events/mesh) has a distinct illustration. Opening the gate and disabling the last Daemon show different artwork on the results screen. The restored ferry and severed link mark the run endings.
+
+The Night Shift print treatment in `index.html` adds indigo shadows, diagonal hatching and a narrow warm edge to the illustrations. It runs on the static artwork under the effect layers. The original runner portraits and their five Strain stages stay intact. E-cash uses a separate silver layer so it stays distinct from the ivory surfaces.
+
 The patch bay draws braided cables between measured sockets. Plugs stay seated while the flexible section settles after insertion or reordering. Double-slot programs have heavier cables. Reduced motion and Instant playback skip the settling animation.
 
 The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the five CC0 recordings behind 19 short cues and variants. Use **Help → Sound check** to audition cues and save an effects level. With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
