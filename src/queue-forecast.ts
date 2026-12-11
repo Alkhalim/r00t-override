@@ -133,6 +133,7 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
 function simulate(g: Game, sampleFace: () => number) {
   const final = structuredClone(g);
   const events: TriggerEvent[] = [];
+  let watchFired = false;
   let before = snapshot(g);
   const daemons: Record<number, DaemonPlan> = {};
   const frames: (SlotFrame | undefined)[] = [];
@@ -157,6 +158,7 @@ function simulate(g: Game, sampleFace: () => number) {
   execute(
     final,
     (state, beat) => {
+      if (beat.watchFired) watchFired = true;
       if (g.queue.length) collectTriggers(events, beat);
       const after = snapshot(state);
       if (beat.kind === "enemy" && beat.move) {
@@ -212,7 +214,7 @@ function simulate(g: Game, sampleFace: () => number) {
           ? "Link lost before this slot"
           : "Layer cleared before this slot";
   if (g.queue.length) finishTriggers(events, final);
-  return { final, steps, daemons, frames, events };
+  return { final, steps, daemons, frames, events, watchFired };
 }
 
 // Used by both the player's forecast and the playtester. Only dice that
@@ -238,11 +240,12 @@ export function* rollBranches<T>(resolve: (draw: () => number) => T) {
 export function queueForecast(g: Game) {
   type Branch = ReturnType<typeof simulate> & { probability: number };
   const branches: Branch[] = [];
-  const odds = { clear: 0, loss: 0 };
+  const odds = { clear: 0, loss: 0, watchdog: 0 };
   for (const { result: branch, probability } of rollBranches((draw) =>
     simulate(g, draw),
   )) {
     branches.push({ ...branch, probability });
+    if (branch.watchFired) odds.watchdog += probability;
     if (branch.final.phase === "lost") odds.loss += probability;
     if (branch.final.phase === "clear" || branch.final.phase === "won")
       odds.clear += probability;

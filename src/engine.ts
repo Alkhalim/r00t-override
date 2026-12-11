@@ -20,6 +20,7 @@ import {
   RELAY_REPAIR,
   RELAY_BREACH,
   rootProfile,
+  watchdog,
   type RootProfile,
 } from "./missions.ts";
 import type { NodeDef } from "./missions.ts";
@@ -66,6 +67,7 @@ export interface Game {
   depth: number;
   nodeId: string;
   activeRoot?: RootProfile;
+  watch?: { locks: number; damage: number; bypassed?: boolean };
   deck: Card[];
   nextId: number;
   draw: number[];
@@ -127,7 +129,7 @@ export interface Game {
   paidPatch: boolean;
   nextNodeEffect?: "voucher" | "quiet" | "buffer" | "mapping";
 }
-export function random(g: Game) {
+export function random(g: Pick<Game, "rng">) {
   g.rng = (Math.imul(g.rng, 1664525) + 1013904223) >>> 0;
   return g.rng / 4294967296;
 }
@@ -149,7 +151,7 @@ export function cardRoll(g: Game, c: Card) {
     (c.up ? range.patchedMin : range.min) + cycleSample(g, c.uid, g.cycle, 3)
   );
 }
-export function shuffled<T>(g: Game, list: T[]): T[] {
+export function shuffled<T>(g: Pick<Game, "rng">, list: T[]): T[] {
   const a = list.slice();
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(random(g) * (i + 1));
@@ -364,18 +366,39 @@ export function buyPatch(g: Game, uid: number) {
   return true;
 }
 export function routeOptions(g: Game): NodeDef[] {
-  if (g.depth === NODES.length - 1) {
-    return [ROOT_NODES[rootProfile(g.seed)]];
+  return partitionsAt(g.seed, g.depth);
+}
+export function partitionsAt(seed: number, depth: number): NodeDef[] {
+  if (depth === NODES.length - 1) {
+    return [ROOT_NODES[rootProfile(seed)]];
   }
-  const pool = NODES[g.depth];
-  if (pool.length <= 2) return pool;
+  const all = NODES[depth];
+  const pool = all.filter((n) => !n.vault);
+  if (pool.length <= 2) return all;
   // One original main channel always remains. The other route varies by contract seed.
   const mix =
-    (Math.imul(g.seed ^ (g.seed >>> 16), 2654435761) +
-      Math.imul(g.depth, 2246822519)) >>>
+    (Math.imul(seed ^ (seed >>> 16), 2654435761) +
+      Math.imul(depth, 2246822519)) >>>
     0;
   const drop = (mix ^ (mix >>> 13)) >>> 0;
-  return pool.filter((_, i) => i !== drop % pool.length);
+  return all.filter((n) => n !== pool[drop % pool.length]);
+}
+export function vaultOffers(g: Game, depth: number): string[] {
+  if (!NODES[depth]?.some((n) => n.vault)) return [];
+  const local = { rng: (g.seed ^ Math.imul(depth + 1, 0x85ebca6b)) >>> 0 };
+  const sharedPartners = (id: string) =>
+    (DRAFT_PARTNERS[id] ?? []).filter(
+      (partner) => !EXCLUSIVE[partner] && CARDS[partner]?.tier === "field",
+    );
+  const signatures = Object.values(CARDS).filter(
+    (c) =>
+      EXCLUSIVE[c.id] === g.runner &&
+      c.tier === "field" &&
+      sharedPartners(c.id).length > 0,
+  );
+  const signature = shuffled(local, signatures)[0];
+  const partner = shuffled(local, sharedPartners(signature.id))[0];
+  return [signature.id, partner];
 }
 export function serviceKind(depth: number) {
   return depth === 2 || depth === 4 ? "patch" : "draft";
@@ -600,6 +623,8 @@ function enterNode(g: Game, staged?: number) {
   g.revolverShots = 0;
   g.tags = 0;
   g.cycle = 1;
+  if (watchdog(g.depth, n.id, g.seed)) g.watch = { locks: 0, damage: 0 };
+  else delete g.watch;
   g.queue = [];
   g.over = false;
   g.hand = [];
@@ -643,6 +668,7 @@ function refreshShell(g: Game) {
   }
 }
 function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
+  if (g.watch) g.watch = { locks: 0, damage: 0 };
   g.flags = [];
   g.queue = [];
   g.over = false;
@@ -743,6 +769,7 @@ function open(g: Game, n: number) {
     }
   }
   if (g.gate < old) {
+    if (g.watch) g.watch.locks += old - g.gate;
     for (const d of g.drivers) {
       if (d.id === "castlerook" && once(g, "rook:" + d.uid)) {
         g.buffer += d.up ? 3 : 2;
@@ -817,6 +844,7 @@ function hit(
     ) {
       f.skip = true;
       log(g, "Refresh Shell broken · Black Pylon jammed.");
+      if (g.watch) g.watch.bypassed = true;
     }
   }
   // Assign each point once, in hit order: base, Fault, then each Phase Lock.
@@ -839,6 +867,7 @@ function hit(
     if (source) credit(source, 0, base);
     phaseLocks.forEach((d, i) => credit(d, beforeBonus + i, 1));
   }
+  if (g.watch) g.watch.damage += Math.min(f.hp, n);
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
   if (has(g, "breachrig") && once(g, "breachrig")) {
@@ -849,6 +878,7 @@ function hit(
 }
 function rot(g: Game, f: Foe) {
   if (f.hp <= 0 || !f.rot) return;
+  if (g.watch) g.watch.damage += Math.min(f.hp, f.rot);
   f.hp = Math.max(0, f.hp - f.rot);
   if (!f.hp) kill(g, f);
   f.rot = Math.max(0, f.rot - 1);
@@ -1030,6 +1060,13 @@ function act(g: Game, f: Foe, m: Move) {
         hurt(g, m.n);
       break;
     case "trace":
+      if (
+        g.watch &&
+        g.activeRoot === "relay" &&
+        f.id === "uplink" &&
+        m.n <= g.mask
+      )
+        g.watch.bypassed = true;
       report(g, f, m.n);
       if (m.relayLocks) {
         if (m.relayLocks > 0) g.gate += m.relayLocks;
@@ -1522,6 +1559,7 @@ function driverFired(
   });
 }
 export type CombatBeat = {
+  watchFired?: boolean;
   rolls?: RollReceipt[];
   gearPulses?: GearEffect[];
   driverPulses?: DriverPulse[];
@@ -1533,6 +1571,7 @@ export type CombatBeat = {
     | "overload"
     | "shield"
     | "sweep"
+    | "watchdog"
     | "runtime"
     | "renew";
   uid?: number;
@@ -1733,6 +1772,28 @@ function resolveCycle(
       }
   }
   if (g.phase !== "fight") return true;
+  const watch = g.watch && watchdog(g.depth, g.nodeId, g.seed);
+  if (watch && g.watch && !cleared(g)) {
+    const silent =
+      g.watch.bypassed ||
+      g.watch.locks >= watch.locks ||
+      g.watch.damage >= watch.damage;
+    let label = "Watchdog suppressed";
+    if (!silent) {
+      if (watch.report) {
+        const blocked = Math.min(g.mask, watch.strength);
+        g.mask -= blocked;
+        addTrace(g, watch.strength - blocked);
+      } else hurt(g, watch.strength);
+      label =
+        "Watchdog · " +
+        (watch.report ? "Trace +" : "Feedback ") +
+        watch.strength;
+    }
+    log(g, label);
+    beat?.(g, { kind: "watchdog", label, watchFired: !silent });
+    if ((g.phase as Phase) === "lost") return true;
+  }
   const activeDrivers = g.drivers.length;
   endDrivers(g);
   if (activeDrivers) beat?.(g, { kind: "runtime", label: "Driver runtime" });
@@ -1812,12 +1873,20 @@ export function preview(g: Game, sampleFace?: () => number) {
   execute(out, undefined, sampleFace);
   return out;
 }
-export function takeClear(g: Game, patchUid?: number | null) {
+export function takeClear(g: Game, patchUid?: number | null, salvage?: string) {
   if (g.phase !== "clear") return false;
+  if (salvage && (!node(g).vault || !vaultOffers(g, g.depth).includes(salvage)))
+    return false;
   const offers = g.lastArchive ? patchOffer(g) : [];
   const c =
     patchUid === undefined ? offers[0] : offers.find((v) => v.uid === patchUid);
   if (patchUid != null && !c) return false;
+  if (salvage) {
+    newCard(g, salvage);
+    g.history.push(
+      "Recovered " + CARDS[salvage].name + " from " + node(g).name,
+    );
+  }
   if (c) {
     c.up = true;
     g.history.push("Archive patched " + CARDS[c.id].name);

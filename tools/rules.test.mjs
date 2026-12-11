@@ -47,6 +47,7 @@ import {
   overloadCost,
   usedSlots,
   takeClear,
+  vaultOffers,
   buyHardware,
   buyPatch,
   runnerLimits,
@@ -1342,19 +1343,90 @@ test("Settlement turns Mask into damage and Cross Culture rewards an existing in
   assert.equal(target.hp, 5);
   assert.equal(target.rot, 3);
 });
-test("route previews are repeatable, show two real choices, and vary across contract seeds", () => {
+test("late route previews keep both ordinary choices and expose the optional vault", () => {
   const layouts = new Set();
   for (let i = 0; i < 36; i++) {
     const g = createGame("underground", i);
     g.depth = 3;
     const offered = routeOptions(g);
-    assert.equal(offered.length, 2);
+    assert.equal(offered.filter((n) => !n.vault).length, 2);
+    assert.equal(offered.filter((n) => n.vault).length, 1);
     assert.deepEqual(routeOptions(g), offered);
     layouts.add(offered.map((n) => n.id).join("/"));
     const excluded = NODES[3].find((n) => !offered.includes(n));
     assert.equal(selectRoute(g, excluded.id), false);
   }
   assert.equal(layouts.size, 3);
+});
+
+test("vault programs can be scouted, taken once or declined", () => {
+  for (const runner of Object.keys(RUNNERS))
+    for (const depth of [3, 4]) {
+      const g = createGame(runner, 168);
+      g.depth = depth;
+      const vault = routeOptions(g).find((n) => n.vault);
+      const quoted = vaultOffers(g, depth);
+      assert.equal(EXCLUSIVE[quoted[0]], runner);
+      assert.equal(EXCLUSIVE[quoted[1]], undefined);
+      assert.ok(DRAFT_PARTNERS[quoted[0]].includes(quoted[1]));
+      assert.ok(selectRoute(g, vault.id));
+      g.phase = "clear";
+      const skip = structuredClone(g);
+      const snapshot = structuredClone(g);
+      assert.equal(takeClear(g, null, "wrong"), false);
+      assert.deepEqual(g, snapshot);
+      assert.deepEqual(vaultOffers(g, depth), quoted);
+      assert.ok(takeClear(g, null, quoted[0]));
+      assert.equal(g.deck.at(-1).id, quoted[0]);
+      assert.equal(g.deck.length, 11);
+      assert.equal(takeClear(g, null, quoted[0]), false);
+      assert.ok(takeClear(skip, null));
+      assert.equal(skip.deck.length, 10);
+    }
+});
+
+test("the Watchdog counts actual locks and Integrity, includes Corruption, and respects Buffer and Mask", () => {
+  const start = () => {
+    const g = battle(["jab", "repeat", "crack"]);
+    g.depth = 3;
+    g.nodeId = "snapshot-vault";
+    g.watch = { locks: 0, damage: 0 };
+    g.foes[0].skip = true;
+    return g;
+  };
+  const run = (g, expected) => {
+    const f = queueForecast(g);
+    assert.equal(f.odds.watchdog, Number(expected));
+    let fired;
+    execute(g, (_, beat) => {
+      if (beat.kind === "watchdog") fired = beat.watchFired;
+    });
+    assert.equal(fired, expected);
+    assert.deepEqual(g, f.final);
+  };
+  const hits = start();
+  queue(hits, 0, hits.foes[0].uid);
+  queue(hits, 1);
+  run(hits, false);
+  const armor = start();
+  armor.foes[0].buffer = 1;
+  armor.buffer = 1;
+  queue(armor, 0, armor.foes[0].uid);
+  queue(armor, 1);
+  run(armor, true);
+  assert.equal(armor.strain, 1);
+  const poison = start();
+  poison.foes[0].rot = 4;
+  run(poison, false);
+  const locks = start();
+  locks.watch.locks = 2;
+  queue(locks, 2, "gate");
+  run(locks, false);
+  const report = start();
+  report.nodeId = "lantern-chain";
+  report.mask = 1;
+  run(report, true);
+  assert.equal(report.trace, 1);
 });
 test("rig choices enforce class rules, selection uniqueness, unlock gates and a strong fixed issue", () => {
   for (const r of Object.keys(RUNNERS)) {
@@ -2043,6 +2115,49 @@ test("shell refresh, break and bypass use the real action order", () => {
   });
   assert.deepEqual(direct, [16, 4, false]);
   assert.equal(p.hp, 14);
+});
+test("the Watchdog forecast branches on Unseal, and each Root counter also silences its pulse", () => {
+  const roll = battle(["lever"]);
+  Object.assign(roll, {
+    depth: 3,
+    nodeId: "snapshot-vault",
+    gate: 12,
+    gateMax: 12,
+    watch: { locks: 0, damage: 0 },
+  });
+  roll.foes[0].skip = true;
+  queue(roll, 0, "gate");
+  assert.ok(Math.abs(queueForecast(roll).odds.watchdog - 1 / 3) < 1e-8);
+  for (const profile of ["shell", "relay"]) {
+    const g = battle(profile === "shell" ? ["jab", "repeat"] : []);
+    Object.assign(g, {
+      activeRoot: profile,
+      depth: 5,
+      nodeId: "black-pylon",
+      watch: { locks: 0, damage: 0 },
+    });
+    if (profile === "shell") {
+      Object.assign(g.foes[0], {
+        id: "pylon",
+        hp: 20,
+        max: 20,
+        plate: 0,
+        buffer: 4,
+      });
+      queue(g, 0, g.foes[0].uid);
+      queue(g, 1);
+    } else {
+      g.foes[0].id = "uplink";
+      g.mask = 3;
+    }
+    let receipt;
+    execute(g, (_, e) => {
+      if (e.kind === "watchdog") receipt = e;
+    });
+    assert.equal(receipt.watchFired, false);
+    assert.equal(g.strain, 0);
+    assert.equal(g.trace, 0);
+  }
 });
 test("relay forecasts the actual locks from Uplink reports, including silence, bounds and jam", () => {
   for (const [mask, mute, skip, gate, expected] of [

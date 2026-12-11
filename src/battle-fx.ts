@@ -117,9 +117,11 @@ export async function playBattle(app: HTMLElement, g: Game) {
               ? get('[data-queue-uid="' + e.uid + '"]')
               : e.uid !== undefined
                 ? foeEl(e.uid)
-                : e.kind === "sweep"
-                  ? resEl("trace")
-                  : get(".overload");
+                : e.kind === "watchdog"
+                  ? get(".watch-live")
+                  : e.kind === "sweep"
+                    ? resEl("trace")
+                    : get(".overload");
       const sourceName =
         e.kind === "enemy"
           ? FOES[before.foes.find((f) => f.uid === e.uid)!.id].name

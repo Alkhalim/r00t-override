@@ -4128,6 +4128,112 @@ body {
 .build-count { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 0 0 12px; color: #e4d7bf; font: 600 .8rem/1.5 var(--mono); }
 .build-count b { color: #efc175; }
 .build-count small { font-size: .75rem; color: #c1bdc6; }
+.system-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(265px, 1fr);
+  gap: clamp(10px, 1.5vw, 22px);
+  align-items: start;
+  margin: 15px 0;
+}
+.mesh-map {
+  --pitch: clamp(62px, 8vh, 85px);
+  --lit: #ffc156;
+  --visited: #6bc6bd;
+  border: 1px solid #6c707f;
+  background: #101724;
+  box-shadow: inset 0 0 0 3px #202636, 0 4px 10px #08080d55;
+}
+.mesh-map header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; border-bottom: 1px solid #66636b;
+  background: #252b35 var(--ink-edge) center / 240px 100%;
+}
+.mesh-map header b { font: 1.25rem var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.mesh-map header span { color: #e8c799; font: .73rem var(--mono); }
+.mesh-map header i { display: inline-block; width: 7px; height: 7px; background: var(--lit); }
+.mesh-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
+.mesh-legend span:first-child { color: #e4b7f4; }
+.mesh-layout { display: grid; grid-template-columns: minmax(72px, 16%) minmax(0, 1fr); padding: 12px 9px 12px 0; }
+.mesh-layer {
+  height: var(--pitch); display: flex; flex-direction: column; justify-content: center;
+  padding-left: clamp(5px, 1vw, 16px); border-left: 3px solid transparent;
+  border-bottom: 1px solid #62758530; color: #a7b3bd;
+}
+.mesh-layer small { font: .69rem var(--mono); }
+.mesh-layer b { font: 1rem var(--display); letter-spacing: .025em; }
+.mesh-layer.live { border-left-color: var(--lit); background: linear-gradient(90deg,#6f452739,transparent); color: var(--lit); }
+.mesh-layer.visited { color: var(--visited); }
+.mesh-fabric {
+  position: relative; border-inline: 1px solid #53647457;
+  background-color: #121b26;
+  background-image: linear-gradient(#1b2b3780 1px,transparent 1px),linear-gradient(90deg,#23384465 1px,transparent 1px),linear-gradient(115deg,#161e2bb8,#12222edd),var(--quay);
+  background-size: 15px 15px,15px 15px,auto,640px auto;
+}
+.mesh-fabric > svg { position: absolute; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.mesh-fabric path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 1.4px; stroke: #516371; }
+.mesh-fabric path.visited { stroke: var(--visited); stroke-width: 2px; }
+.mesh-fabric path.live { stroke: var(--lit); stroke-width: 2px; }
+.mesh-node {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%,-50%);
+  width: var(--node-width); min-width: 0; max-width: 174px; min-height: 41px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 6px;
+  border: 1px solid #627889; border-radius: 2px; color: #c3ced8;
+  background: linear-gradient(112deg,#253342,#192635);
+  box-shadow: 0 2px #090f19, inset 0 1px #b6d2d31c;
+  font: 650 clamp(.76rem,1.05vw,.95rem)/1.12 var(--mono);
+}
+.mesh-node::before,.mesh-node::after {
+  content: ""; position: absolute; width: 7px; height: 3px; left: calc(50% - 4px);
+  border: 1px solid currentColor; background: #15202c;
+}
+.mesh-node::before { top:-5px; } .mesh-node::after { bottom:-5px; }
+.mesh-node i { font-style: normal; opacity:.82; }
+.mesh-node.visited { border-color: var(--visited); color: #a5e1d6; }
+.mesh-node.live { border-color: var(--lit); color: #ffdd9c; background: linear-gradient(110deg,#3b3330,#292a32); }
+.mesh-node.vault i { color: #e2a8ff; }
+.mesh-node[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 3px; background-color: #35414a; }
+.mesh-node:hover { filter: brightness(1.2); }
+.mesh-node:focus-visible { outline: 3px dashed #fff8df; outline-offset: 3px; }
+.map-inspector { background: #171d29; }
+.map-address { color: #c6ccce; padding: 7px 12px; text-transform: uppercase; font: .72rem var(--mono); letter-spacing: .06em; }
+.map-inspector .window-title { background: var(--accent) var(--ink-edge) center / 225px 100%; }
+.map-inspector .route-art { background-size: cover; background-position: center; }
+.map-inspector figure { flex: 1; min-width: 0; margin: 0; text-align: center; }
+.map-inspector figure img { width: 100%; height: clamp(72px,9vw,125px); }
+.map-inspector figcaption { color: #f0dfc8; font: 650 .78rem var(--mono); }
+.map-inspector .tags { flex: none; }
+.map-watch,.map-loot { margin: 4px 12px; padding: 5px 9px; border-left: 2px solid #c693d2; background: #262134; font-size: .9rem; }
+.map-watch b,.map-loot b { display: block; color: #e7b6e4; }
+.map-loot { border-color: #d3b16c; background: #2c2930; }
+.map-loot b { color: #f3c877; }
+.map-loot summary { cursor:pointer; }
+.map-loot summary b { display:inline; margin-right: .4em; }
+.map-loot p { margin: 7px 0; }
+.draft-watch { flex: 1 1 220px; font-size: .82rem; }
+.map-connect { padding: 7px 11px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.map-connect .primary { margin: 0; }
+.map-back { display: none; }
+.watch-live { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; padding: 3px 8px; margin: 4px 0; background:#242131; border-left: 2px solid #cba7d8; font-size:.8rem; }
+.watch-live b { color: #efd0fd; } .watch-live strong { margin-left:auto; color: #ffcd87; }
+.vault-reward { margin: 12px 0; }
+.vault-reward .draft { grid-template-columns: repeat(2, minmax(0, 245px)); margin-top: 6px; }
+@media (max-width: 760px) {
+  .system-route { grid-template-columns: minmax(0,1fr); }
+  .mesh-map { --pitch: 65px; }
+  .mesh-node { min-height: 44px; }
+  .map-back { display: inline-flex; }
+}
+@media (max-width: 480px) {
+  .mesh-layout { grid-template-columns: 69px minmax(0,1fr); padding-right: 4px; }
+  .mesh-layer b { font-size:.76rem; }
+  .mesh-map header b { white-space: nowrap; font-size: 1.05rem; }
+  .mesh-map header { gap: 5px; }
+  .mesh-node { padding: 2px; gap:2px; font-size:.69rem; }
+  .mesh-node i { display: none; } .mesh-node.vault { border-bottom-color: #dca4ff; border-bottom-width: 2px; }
+  .mesh-node.vault::after { content: "◇"; border:0; color:#f0bbff; left:auto; top:-.5em; right:3px; bottom:auto; width:auto; height:auto; line-height:1; }
+  .mesh-layer { padding-left:3px; }
+  .map-inspector figure img { height:82px; }
+}
 @media (max-width: 560px) {
   .brand { gap: 4px; }
   .mesh-mark { width: 22px; height: 20px; }

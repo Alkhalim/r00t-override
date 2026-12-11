@@ -12,6 +12,10 @@ Each of the five stops before Root has a routine library. Choose among one class
 
 A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
 
+Select a port on the system map to inspect its Daemons, defenses and rewards. Connect to one available port in each layer. The Snapshot Vault in Replication and the Escrow Kernel in Consensus each offer an optional harder fight in place of a regular partition. Clear a vault to recover one of the two programs shown on its map entry, or leave both. Your regular draft and compiler still follow.
+
+Starting in Replication, a Watchdog checks how many locks you opened and how much Integrity damage you dealt that cycle. Either threshold suppresses its pulse. Remaining Buffer or Mask can absorb the pulse, depending on the partition. Your forecast includes its chance to fire. At Root, breaking Black Pylon’s Refresh Shell or fully blocking the relay Uplink’s report also silences that profile’s Watchdog.
+
 The patch panel plugs each queued program into the execution block. Amber identifies a **Command**, cyan an **Operator**, and orchid a **Driver**. Type labels, rule keywords, numbered strips and cables use the same colors. The number is the execution position. The cost appears at the bottom of the card. A two-slot card occupies a double-height strip with one execution number, a thicker cable and larger plugs. Overload can connect four one-slot programs simultaneously.
 
 To move a program, drag its strip up or down, or drag the numbered header in your hand onto another queued card or strip. Use any arrow key on a focused grip to move a program one place. Escape cancels a drag. Targets stay with their programs, and the forecast recalculates after you drop. A pulse follows each cable as its program executes. Hover, focus, or tap a bold rule term for its explanation. Select the playback speed beside the forecast or skip an animation in progress. Use the speaker in the toolbar to mute or unmute.
@@ -31,7 +35,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
-The roster contains 70 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 15 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
+The roster contains 70 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 17 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
 
 ## Publish on GitHub Pages
 
@@ -82,7 +86,25 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
-On the previous three-library rules (commit `4453e7b`), a deliberate mixed-draft pilot replaced 443 cards in 192 Perimeter runs, or 2.31 per run. With a library at every stop and a third free compiler, it replaced 770 cards on the same seeds, or 4.01 per run. It added another 194 library cards without a swap. Of 192 runs, 185 reached Root. Their decks held 5.22 acquired copies and 6.85 upgraded copies on average at the first Root cycle, with minimums of five and three respectively. Wins increased from 155 to 167. These are automated playtests of a pilot that usually prefers replacement. An early loss can end a run before the last rewards. To repeat the current sample, use `node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --pool fresh --policy deliberate --build mixed --json`.
+### Late-layer comparison
+
+The same 48 Perimeter seeds per runner, starting at 91357, used fresh hardware and deliberate combat. The original build was `3d55755`. The current map offers both optional vaults.
+
+| Draft decisions | Previous wins | Watchdog and vault wins |
+| --- | ---: | ---: |
+| Random cards, patches and replacements | 131/192 (68.2%) | 84/192 (43.8%) |
+| Evaluated card values | 167/192 (87.0%) | 131/192 (68.2%) |
+| Evaluated cards plus pairings and the announced Root defense at the last drafts | 168/192 (87.5%) | 140/192 (72.9%) |
+
+The recorded states entering each of the first four layers matched across versions for both original draft policies. All sampled Root decks met the five-acquisition and three-upgrade floors. With a fixed route for each seed, the revised pairing-aware pilot won 139/192 and random drafting won 101/192. On a second set of 24 seeds per runner starting at 48629, random and evaluated drafts respectively won 56/96 and 74/96, compared with 67/96 and 81/96 before. With vaults excluded on the original seeds, the new random and evaluated pilots won 110/192 and 159/192. The optional reward carries a meaningful risk. Spec Ops had the highest revised random-draft result at 35/48. These runs measure automated decisions.
+
+The evaluated pilot took 5.72 acquired cards into Root on average, up from 5.22 on the previous map. On fixed routes with the same balanced combat policy, damage-focused drafts won 140/192 and lock-focused drafts won 116/192.
+
+Use `node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --pool fresh --policy deliberate --build scouted --checkpoints --json`. Use `--build random` or `--build mixed` for the other pilots. Add `--main-route` to skip vaults or `--fixed-route` to match routes.
+
+### Earlier deck-growth comparison
+
+On the previous three-library rules (commit `4453e7b`), a deliberate mixed-draft pilot replaced 443 cards in 192 Perimeter runs, or 2.31 per run. With a library at every stop and a third free compiler, it replaced 770 cards on the same seeds, or 4.01 per run. It added another 194 library cards without a swap. Of 192 runs, 185 reached Root. Their decks held 5.22 acquired copies and 6.85 upgraded copies on average at the first Root cycle, with minimums of five and three respectively. Wins increased from 155 to 167. These are automated playtests of a pilot that usually prefers replacement. An early loss can end a run before the last rewards. To repeat that sample at commit `3d55755`, use `node tools/playtest.mjs --seed 91357 --seeds 48 --rank 0 --pool fresh --policy deliberate --build mixed --json`.
 
 Across the same 192 class-and-seed combinations with deliberate combat, random drafting won 112 runs under the old rules and 131 with the new rewards (58.3% to 68.2%). Evaluated drafting led random drafting by 18.8 percentage points on the revised rules. Both benefited from the extra rewards. The pilot chooses its route, so the two sets can diverge after a choice.
 

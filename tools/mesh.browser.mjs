@@ -4,6 +4,7 @@ import {
   createGame,
   applyEdit,
   routeOptions,
+  vaultOffers,
   selectRoute,
 } from "../src/engine.ts";
 import {
@@ -195,6 +196,60 @@ try {
     );
     await p.reload();
     await hit(p, "resume");
+    await p.locator('#app[data-screen="' + g.phase + '"]').waitFor();
+  }
+  {
+    const g = createGame("underground", 91357);
+    g.depth = 3;
+    g.path = [0, 1, 2].map((depth) => routeOptions({ ...g, depth })[0].id);
+    await resume(g);
+    const map = p.locator(".mesh-map");
+    const sockets = map.locator(".mesh-node");
+    assert.equal(await sockets.count(), 13);
+    assert.equal(await map.locator(".mesh-node.visited").count(), 3);
+    assert.equal(await map.locator(".mesh-node.live").count(), 3);
+    const saved = () =>
+      p.evaluate((k) => JSON.parse(localStorage.getItem(k)), save);
+    const untouched = await saved();
+    await hit(p, "inspectnode", "black-pylon");
+    assert.equal(await p.locator('[data-a="route"]').count(), 0);
+    assert.deepEqual((await saved()).path, untouched.path);
+    await p.setViewportSize({ width: 1320, height: 840 });
+    const port = map.locator('[data-v="snapshot-vault"]');
+    await port.focus();
+    await p.keyboard.press("Enter");
+    assert.match(
+      await p.locator(".map-inspector .window-title").innerText(),
+      /snapshot vault/i,
+    );
+    for (const id of vaultOffers(g, 3))
+      assert.ok(
+        (await p.locator(".map-loot").innerText()).includes(CARDS[id].name),
+      );
+    if (process.env.MAP_PREVIEW) {
+      await p.evaluate(() => document.fonts.ready);
+      await p.screenshot({ path: process.env.MAP_PREVIEW });
+    }
+    await p.setViewportSize({ width: 320, height: 820 });
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth === innerWidth,
+      ),
+    );
+    await hit(p, "mapfocus");
+    assert.equal(
+      await port.evaluate((el) => el === document.activeElement),
+      true,
+    );
+    await hit(p, "route", "snapshot-vault");
+    assert.equal((await saved()).nodeId, "snapshot-vault");
+    assert.equal((await saved()).phase, "edit");
+    await resume({ ...g, phase: "clear", nodeId: "snapshot-vault", gate: 0 });
+    const pick = vaultOffers(g, 3)[0];
+    await hit(p, "salvage", pick);
+    assert.equal((await saved()).phase, "event");
+    assert.equal((await saved()).deck.at(-1).id, pick);
+    await p.setViewportSize({ width: 390, height: 840 });
   }
   for (let i = 0; i < LAYERS.length; i++) {
     const g = createGame("specops", 999);
@@ -220,6 +275,12 @@ try {
     selectRoute(g, routeOptions(g)[0].id);
     if (i) applyEdit(g, "pass");
     await resume(g);
+    assert.equal(
+      await p.locator("#app").getAttribute("data-screen"),
+      "fight",
+      "Resume layer " + i + " · " + bad.join(", "),
+    );
+    assert.deepEqual(bad, []);
     if (!i) {
       for (const selector of [
         ".program-shell",

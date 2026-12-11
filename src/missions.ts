@@ -7,6 +7,7 @@ export interface NodeDef {
   foes: string[];
   hazard?: string;
   bonus?: "bounty" | "rest";
+  vault?: boolean;
 }
 
 export interface EventDef {
@@ -139,6 +140,16 @@ export const NODES: NodeDef[][] = [
       foes: ["spooler", "ledger", "uplink"],
       hazard: "shutter",
     },
+    {
+      id: "snapshot-vault",
+      name: "Snapshot Vault",
+      place: "Version storage",
+      brief:
+        "Two programs survived in a frozen replica. Its Mirror reflects gate traffic while a Coil charges behind it.",
+      gate: 12,
+      foes: ["mirror", "coil", "ledger"],
+      vault: true,
+    },
   ],
   [
     {
@@ -171,6 +182,16 @@ export const NODES: NodeDef[][] = [
       foes: ["warden", "medusa", "spotter"],
       bonus: "bounty",
     },
+    {
+      id: "escrow-kernel",
+      name: "Escrow Kernel",
+      place: "Signing enclave",
+      brief:
+        "The signers left two programs in escrow. A Warden holds the last lock while the Beacon counts down.",
+      gate: 13,
+      foes: ["warden", "medusa", "beacon"],
+      vault: true,
+    },
   ],
   [
     {
@@ -193,16 +214,18 @@ export const ROOT_PROFILES = {
     name: "Refresh Shell",
     foes: ["pylon", "mirror", "uplink"],
     rule: `Black Pylon starts every cycle with ${SHELL_BUFFER} Buffer.`,
+    live: `Break Black Pylon’s ${SHELL_BUFFER} Buffer to Jam it and silence the Watchdog this cycle.`,
     response:
-      "Break its Buffer with hits to Jam its next action. Piercing hits and Corruption bypass the shield.",
+      "Breaking the shield Jams Black Pylon and silences the Watchdog for the cycle. Piercing hits and Corruption bypass the shield.",
     answers: ["pierce", "spore", "caustic"],
   },
   relay: {
     name: "Trace Relay",
     foes: ["pylon", "spotter", "uplink"],
     rule: `Uplink restores ${RELAY_REPAIR} locks when a report gets through. Fully masking its report opens ${RELAY_BREACH} locks.`,
+    live: `Fully block Uplink’s report to open ${RELAY_BREACH} locks and silence the Watchdog. A report that gets through restores ${RELAY_REPAIR} locks.`,
     response:
-      "Weaken the report to cover it with less Mask, or disable Uplink first.",
+      "Fully blocking Uplink’s report also silences the Watchdog for the cycle. Weaken the report to cover it with less Mask.",
     answers: ["groundwire", "proxy", "splice"],
   },
 } as const;
@@ -215,6 +238,27 @@ export const ROOT_NODES: Record<RootProfile, NodeDef> = {
 export function rootProfile(seed: number): RootProfile {
   const mixed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
   return ((mixed ^ (mixed >>> 16)) & 1) === 0 ? "shell" : "relay";
+}
+// Replication and Consensus each expose a choice between physical feedback
+// and a trace report. Both listen for throughput across a whole cycle.
+export function watchdog(depth: number, partition: string, seed: number) {
+  if (depth < 3 || depth > 5) return;
+  const report =
+    depth === 5
+      ? rootProfile(seed) === "relay"
+      : [
+          "lantern-chain",
+          "bonded-cargo",
+          "copy-room",
+          "dredger",
+          "escrow-kernel",
+        ].includes(partition);
+  return {
+    report,
+    locks: [3, 3, 4][depth - 3],
+    damage: [4, 5, 6][depth - 3],
+    strength: [2, 3, 4][depth - 3],
+  };
 }
 export const EVENTS: EventDef[] = [
   {

@@ -78,12 +78,17 @@ try {
     g = await state(p);
     if (g.phase === "won" || g.phase === "lost") break;
     if (g.phase === "route") {
+      if (process.argv.includes("--vaults")) {
+        const vault = p.locator(".mesh-node.vault.live").first();
+        if (await vault.count()) await vault.click();
+      }
       await click("route");
       continue;
     }
     if (g.phase === "clear") {
       result.settlements++;
-      if (await sel("archivepatch").count()) await click("archivepatch");
+      if (await sel("salvage").count()) await click("salvage");
+      else if (await sel("archivepatch").count()) await click("archivepatch");
       else {
         await click("clear");
         result.settlementClicks++;

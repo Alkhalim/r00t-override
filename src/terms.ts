@@ -2,6 +2,8 @@ import { EFFECTS, type Effect } from "./effect-art.ts";
 import { GEAR } from "./gear.ts";
 import { CARDS } from "./content.ts";
 const definitions = {
+  Watchdog:
+    "A layer countermeasure. It checks actual locks opened and Integrity damage dealt across the entire cycle, including Corruption. Meeting either threshold cancels its pulse. Its check follows the Daemons and Corruption.",
   "Fork charge":
     "Loaded Cache banks one on a reroll. The next Bad Sector against a group spends it, even on Replay. Against one Daemon it stays banked. It carries across layers and survives Driver expiry.",
   "Low roll":
@@ -25,7 +27,7 @@ const definitions = {
   Pierces: "A piercing hit ignores the target’s Buffer and Plating.",
   Replicate:
     "Adds a Fork if the layer has fewer than three online Daemons. The new Fork acts next cycle.",
-  Mask: "Each point blocks 1 Trace from a Daemon report. Unused Mask expires after this cycle.",
+  Mask: "Each point blocks 1 Trace from a Daemon report or a Watchdog pulse. Unused Mask expires after this cycle.",
   Buffer:
     "Each point absorbs 1 damage from a direct hit. Your unused Buffer expires after this cycle.",
   Feedback:

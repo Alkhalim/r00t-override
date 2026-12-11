@@ -16,6 +16,7 @@ import { queueForecast, span } from "./queue-forecast.ts";
 import { driverKey, gearKey, type TriggerPlans } from "./trigger-forecast.ts";
 import { planDetail, planLegend, planLines } from "./trigger-ui.ts";
 import { projection } from "./board-preview.ts";
+import { systemMap } from "./system-map.ts";
 import { mountPatchBay } from "./patch-bay.ts";
 import { DAEMON_ART } from "./daemon-emitters.ts";
 import { runnerPortrait } from "./runner-portrait.ts";
@@ -54,6 +55,7 @@ import {
   EVENTS,
   ROOT_PROFILES,
   rootProfile,
+  watchdog,
 } from "./missions.ts";
 import { GEAR, LOADOUTS, MILESTONES, SKINS, DIFFICULTIES } from "./gear.ts";
 import { EVENT_ART, GEAR_ART } from "./mesh-art.ts";
@@ -80,6 +82,7 @@ import {
   equipRig,
   selectRoute,
   routeOptions,
+  vaultOffers,
   reinforced,
   node,
   card,
@@ -152,6 +155,7 @@ let runner: RunnerId = g?.runner || "corpo",
   storageOK = true;
 let focusReturn: HTMLElement | null = null;
 let connectionNote = "";
+let inspectedPartition = "";
 let visibleForecast: ReturnType<typeof queueForecast> | undefined;
 function currentPlans(): TriggerPlans {
   return selected === null && !playing ? visibleForecast?.triggers ?? {} : {};
@@ -403,7 +407,7 @@ function rootBrief(x: Game, art = true) {
     x.depth === NODES.length - 1 && x.phase === "edit"
       ? `<div class="root-opening">${scanLine(x, x.nodeId)}</div>`
       : "";
-  return `<aside class="root-intel" data-root-profile="${key}" aria-label="Final encounter preview"><div><small>Layer 06 · Black Pylon</small><h3>${profile.name}</h3><p>${profile.rule} ${profile.response}</p></div>${roster}${opening}</aside>`;
+  return `<aside class="root-intel" data-root-profile="${key}" aria-label="Final encounter preview"><div><small>Layer 06 · Black Pylon</small><h3>${profile.name}</h3><p>${profile.rule} ${profile.response}</p>${x.phase === "edit" ? `<p><b>Root Watchdog</b> · ${watchRule(5, "black-pylon", x.seed)}</p>` : ""}</div>${roster}${opening}</aside>`;
 }
 function missionBrief() {
   return `<aside class="mission-brief" aria-label="Mission briefing">
@@ -418,27 +422,38 @@ function missionBrief() {
     </svg>
   </aside>`;
 }
+function watchRule(depth: number, id: string, seed: number) {
+  const w = watchdog(depth, id, seed);
+  if (!w) return "";
+  return `Open ${w.locks} locks or deal ${w.damage} Integrity damage this cycle to prevent ${w.strength} ${w.report ? "Trace (Mask blocks)" : "Feedback (Buffer blocks)"}.`;
+}
 function route() {
   const x = g!;
-  const title =
-    x.depth === 5
-      ? "Resolve the root process"
-      : LAYERS[x.depth] + " / Select a partition";
-  const intro = x.depth
-    ? screenIntro(
-        "Routing / " + DIFFICULTIES[x.rank].name,
-        title,
-        "Each partition runs a different set of Daemons.",
-      )
-    : missionBrief() + `<div class="screen-intro"><h1>${title}</h1></div>`;
-  return `${intro}${rootBrief(x, x.depth < 5)}<div class="route-grid">${routeOptions(
-    x,
-  )
-    .map(
-      (n, i) =>
-        `<article class="route-card"><h2 class="window-title">${n.name}</h2><div class="route-art" style="background:#151827 url(./art/surfaces/${LAYERS[x.depth].toLowerCase()}.svg) center/cover">${n.foes.map((f) => daemonArt(f)).join("")}</div><details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p>${n.foes.map((id) => `<p><b>${FOES[id].name}</b> · ${FOES[id].about}</p>`).join("")}</details>${scanLine(x, n.id)}<div class="tags">${x.depth ? chip([2, 4, 5].includes(x.depth) ? "Library + compiler" : "Routine library", "lime") : ""}${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.foes.map((f) => chip(FOES[f].name)).join("")}${n.hazard ? chip("Optional archive", "gold") : ""}${reinforced(x.depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "Bounty · ₠ +3" : "Recovery · heal 2 Strain", "lime") : ""}</div>${btn("route", "Connect to " + n.name, "primary", n.id)}</article>`,
-    )
-    .join("")}</div>`;
+  const map = systemMap(x, inspectedPartition);
+  const { depth, selected: n } = map;
+  const current = depth === x.depth;
+  const layer = LAYERS[depth];
+  const watch = watchRule(depth, n.id, x.seed);
+  const protocol = depth === 5 ? ROOT_PROFILES[rootProfile(x.seed)] : undefined;
+  const action = current
+    ? btn("route", "Connect to " + n.name, "primary", n.id)
+    : btn(
+        "inspectnode",
+        "Return to " + LAYERS[x.depth],
+        "btn",
+        routeOptions(x)[0].id,
+      );
+  const rewards = n.vault ? vaultOffers(x, depth).map((id) => CARDS[id]) : [];
+  return `${x.depth === 0 ? missionBrief() : ""}<div class="system-route">${map.markup}<article class="route-card map-inspector" aria-label="Partition details">
+    <div class="map-address">${layer} / ${current ? "Available" : x.path[depth] === n.id ? "Cleared" : depth < x.depth ? "Bypassed" : "Ahead"}</div><h2 class="window-title">${n.name}</h2>
+    <div class="route-art" style="background-image:url(./art/surfaces/${layer.toLowerCase()}.svg)">${n.foes.map((id) => `<figure>${daemonArt(id)}<figcaption>${FOES[id].name}</figcaption></figure>`).join("")}</div>
+    <div class="tags">${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.hazard ? chip("Archive patch", "gold") : ""}${reinforced(depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "₠ +3 bounty" : "Recover 2 Strain", "lime") : ""}</div>
+    ${rewards.length ? `<details class="map-loot"><summary><b>Recover one</b>${rewards.map((d) => d.name).join(" or ")}</summary>${rewards.map((d) => `<p><b>${d.name}</b> · ${typeLabel(d)} · ${d.cost} ${d.cost === 1 ? "slot" : "slots"}<br>${d.text}</p>`).join("")}</details>` : ""}
+    ${watch ? `<p class="map-watch"><b>Watchdog</b>${watch}</p>` : ""}
+    ${protocol && x.depth < 4 ? `<p class="map-watch"><b>${protocol.name}</b>${protocol.rule} ${protocol.response}</p>` : ""}
+    ${current ? scanLine(x, n.id) : ""}
+    <details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p>${n.foes.map((id) => `<p><b>${FOES[id].name}</b> · ${FOES[id].about}</p>`).join("")}</details>
+    <div class="map-connect">${action}${btn("mapfocus", "Back to map", "textbtn map-back")}</div></article></div>${rootBrief(x, x.depth < 5)}`;
 }
 for (const [key, effect] of Object.entries(EFFECTS)) {
   document.documentElement.style.setProperty("--effect-" + key, effect.color);
@@ -741,7 +756,8 @@ function fight(forecast: ReturnType<typeof queueForecast>) {
       <small class="gate-rule">${gateHint}</small>${alert}
     </button>
   </section>
-  ${x.activeRoot ? `<div class="root-live" data-root-profile="${x.activeRoot}">${ROOT_PROFILES[x.activeRoot].rule}</div>` : ""}
+  ${x.activeRoot ? `<div class="root-live" data-root-profile="${x.activeRoot}">${x.watch ? ROOT_PROFILES[x.activeRoot].live : ROOT_PROFILES[x.activeRoot].rule}</div>` : ""}
+  ${x.watch ? `<div class="watch-live"><b>Watchdog</b><span>${watchRule(x.depth, n.id, x.seed)}</span><strong>${active ? "Select target" : odds.watchdog <= 0 ? "No pulse" : odds.watchdog >= 0.999999 ? "Pulse incoming" : Math.round(odds.watchdog * 100) + "% pulse"}</strong></div>` : ""}
   <section class="rig-readout" aria-label="Installed Drivers" aria-live="polite">${dlist}</section>
   <section class="console" aria-label="Patch queue">
     <div class="queue-label"><h2>Queue</h2><b aria-label="${plannedCost} of ${capacity} slots ${pending ? "reserved" : "used"}">${plannedCost}/${capacity}</b></div>
@@ -812,10 +828,12 @@ function clearScreen() {
   const x = g!;
   const archive = x.lastArchive && patchOffer(x).length > 0;
   const next = EVENTS.find((e) => e.id === x.events[x.depth])!;
+  const loot = node(x).vault ? vaultOffers(x, x.depth) : [];
   return `${resultBanner(node(x).name + " cleared", outcome(x).label + ".", "layer")}
   <div class="result-stats"><div class="payout"><span>Contract paid</span><b>+₠ ${x.lastPay}</b></div><div><span>Cycles</span><b>${x.cycle}</b></div><div><span>Confirmed pings</span><b>${x.pings} / 3</b></div></div>
   ${archive ? `<section class="archive"><h2>Archive patch</h2>${patchChoices(x, "archivepatch")}</section>` : ""}
-  <div class="actions">${btn("clear", archive ? "Skip archive patch" : "Continue to " + next.name + " →", archive ? "btn" : "primary")}</div>`;
+  ${loot.length ? `<section class="vault-reward"><h2>Recover one program</h2><div class="draft">${loot.map((id) => artCard(CARDS[id], { act: "salvage" })).join("")}</div></section>` : ""}
+  <div class="actions">${btn("clear", loot.length ? "Leave both programs" : archive ? "Skip archive patch" : "Continue to " + next.name + " →", archive || loot.length ? "btn" : "primary")}</div>`;
 }
 function eventScreen() {
   const x = g!,
@@ -888,7 +906,7 @@ function edit() {
       )
     : "";
   const draft = `<div class="draft">${x.offers.map((id) => artCard(CARDS[id], { act: "offer", selected: offer === id, up: !!EXCLUSIVE[id] && x.depth >= 3 })).join("")}</div>${offer ? `<div class="actions">${btn("install", "Add " + CARDS[offer].name, "primary")}${btn("replace", required ? "Replace a starter" : "Replace a card", "btn", "", !replacementChoices(x).length)}</div>${partners.length ? `<p class="notice">Next library pairing · ${partners.join(" or ")}</p>` : ""}` : ""}`;
-  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Choose one free upgrade." : x.depth === 5 ? "Add or replace one card. Your pick starts in your opening hand." : "Add one card or replace a starter to keep your deck lean.")}${x.refit ? `<div class="build-count"><span>Acquired <b>${growth.acquired}</b><small> / 5 minimum</small></span><span>Upgraded <b>${growth.upgraded}</b><small> / 3 minimum</small></span></div>` : ""}${rootBrief(x)}${x.depth !== NODES.length - 1 ? `<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}</aside>` : ""}<div class="edit-layout"><section class="workbench">${patch ? (x.freePatches || required ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${exchange}${!patch && !required ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${required ? "" : btn("skipedit", x.refit && !patch ? "Keep deck" : "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
+  return `${screenIntro("", patch ? "Patch compiler" : "Routine library", patch ? "Choose one free upgrade." : x.depth === 5 ? "Add or replace one card. Your pick starts in your opening hand." : "Add one card or replace a starter to keep your deck lean.")}${x.refit ? `<div class="build-count"><span>Acquired <b>${growth.acquired}</b><small> / 5 minimum</small></span><span>Upgraded <b>${growth.upgraded}</b><small> / 3 minimum</small></span></div>` : ""}${rootBrief(x)}${x.depth !== NODES.length - 1 ? `<aside class="edit-scan"><b>${node(x).name}</b>${scanLine(x, x.nodeId)}${x.depth >= 3 ? `<span class="draft-watch"><b>Watchdog</b> ${watchRule(x.depth, x.nodeId, x.seed)}</span>` : ""}</aside>` : ""}<div class="edit-layout"><section class="workbench">${patch ? (x.freePatches || required ? patchChoices(x, "choosepatch") : "<p>No free patch kits left.</p>") : draft}<div class="edit-bottom">${exchange}${!patch && !required ? btn("preload", "Skip draft & preload", "btn", "", !preloadable(x).length) : ""}${required ? "" : btn("skipedit", x.refit && !patch ? "Keep deck" : "Keep deck and connect", "textbtn")}</div></section>${shopScreen()}</div>`;
 }
 function finish() {
   const x = g!,
@@ -1285,6 +1303,7 @@ function paint() {
   renderModal();
 }
 function newRun() {
+  inspectedPartition = "";
   lastTick = performance.now();
   const ar = new Uint32Array(1);
   crypto.getRandomValues(ar);
@@ -1587,9 +1606,28 @@ function action(a: string, v: string, position?: number) {
       break;
     case "route":
       selectRoute(x, v);
+      inspectedPartition = "";
       offer = "";
 
       break;
+    case "inspectnode":
+      if (x.phase !== "route") return;
+      inspectedPartition = v;
+      render();
+      if (keyboardMode)
+        app
+          .querySelector<HTMLElement>('.mesh-node[aria-pressed="true"]')
+          ?.focus({ preventScroll: true });
+      else if (matchMedia("(max-width: 760px)").matches)
+        app
+          .querySelector(".map-inspector")
+          ?.scrollIntoView({ block: "nearest" });
+      return;
+    case "mapfocus":
+      app
+        .querySelector<HTMLElement>('.mesh-node[aria-pressed="true"]')
+        ?.focus();
+      return;
     case "hand":
       {
         const len = x.queue.length;
@@ -1632,6 +1670,9 @@ function action(a: string, v: string, position?: number) {
       return;
     case "clear":
       takeClear(x, null);
+      break;
+    case "salvage":
+      if (takeClear(x, null, v)) tell(x.history.at(-1)!);
       break;
     case "archivepatch":
       if (takeClear(x, +v)) tell(x.history.at(-1)!);

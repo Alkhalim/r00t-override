@@ -39,6 +39,8 @@ import {
   selectRoute,
   prepareRig,
   takeClear,
+  vaultOffers,
+  node,
   usedSlots,
   validTargets,
   routeOptions,
@@ -86,7 +88,7 @@ if (
   !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--exact-rolls] [--focused-draft] [--paired-decisions] [--run-details] [--no-overload] [--checkpoints] [--compare-final] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--main-route] [--exact-rolls] [--focused-draft] [--paired-decisions] [--run-details] [--no-overload] [--checkpoints] [--compare-final] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -489,7 +491,9 @@ function encounter(g, random, stats) {
   bump(stats.events, choice.op);
 }
 function route(g, random, stats) {
-  const options = routeOptions(g);
+  const options = routeOptions(g).filter(
+    (n) => !args.includes("--main-route") || !n.vault,
+  );
   const preferences = {
     corpo: ["uplink", "ledger", "spotter"],
     underground: ["fork", "mirror", "sentry"],
@@ -907,8 +911,20 @@ function runBatch(runner, kind, rank) {
         route(g, routeRandom, stats);
       } else if (g.phase === "edit") edit(g, random, stats, kind);
       else if (g.phase === "event") encounter(g, random, stats);
-      else if (g.phase === "clear") takeClear(g);
-      else if (g.phase === "fight") {
+      else if (g.phase === "clear") {
+        const salvage =
+          node(g).vault && buildPolicy !== "none"
+            ? noiseSort(
+                vaultOffers(g, g.depth),
+                (id) => cardValue(g, { id, up: false }),
+                random,
+                1.9,
+              )[0]
+            : undefined;
+        if (!takeClear(g, undefined, salvage))
+          throw Error("Rejected clearance");
+        if (salvage) bump(stats.edits, "vault");
+      } else if (g.phase === "fight") {
         if (g.depth === NODES.length - 1 && g.cycle === 1) {
           const b = stats.rootBuilds,
             c = deckGrowth(g);
