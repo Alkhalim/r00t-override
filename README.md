@@ -32,7 +32,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | --- | ---: | ---: | --- | --- |
 | Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its drum, or use Knight Fork’s Fault to prime the piercing shot immediately. |
 | Underground | 15 | 9 | 3 modules of choice | Start with Bad Sector. Queue it after an execution roll for another chance at 3 Buffer, or Replay it to collect the bonus again. Draft Loaded Cache to reroll the first minimum each cycle. |
-| Spec Ops | 21 | 6 | Breach Rig | Your first direct hit each cycle opens 2 locks and grants 1 Mask. Use Reclaim to collect a bounty on a finishing hit. |
+| Spec Ops | 21 | 6 | Breach Rig | The first two direct hits each cycle open 1 lock apiece. The second also grants 1 Mask. Twin Pulse can earn both payouts in one command. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
 The roster contains 70 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 17 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
@@ -86,7 +86,22 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
-### Late-layer comparison
+### Spec Ops Breach Rig comparison
+
+The original Breach Rig opened two locks and granted one Mask on the first direct hit every cycle. In 48 Perimeter runs with random drafts it opened 1,569 locks and granted 835 Mask across 885 combat cycles. Moving only the Mask to the second hit still produced 35 wins. The revised rig opens one lock on each of the first two direct hits and grants its Mask on the second. Multi-hit commands and Replays count.
+
+| Draft decisions | Original rig | Rig disabled | Revised rig |
+| --- | ---: | ---: | ---: |
+| Random | 35/48 | 0/48 | 23/48 |
+| Lock-focused | 34/48 | 1/48 | 31/48 |
+| Damage-focused | 46/48 | 6/48 | 42/48 |
+| Pairings and scouted Root defense | 45/48 | 4/48 | 37/48 |
+
+These runs used the original 48 Spec Ops seeds starting at 91357, fresh equipment, deliberate combat and balanced targeting. With the new rig, 30 of the lock-focused deck’s 31 Root wins came from opening the gate. The damage-focused deck disabled every Daemon in 14 of its 42 wins. Fixing routes across policies produced 27 random wins, 31 lock-focused wins and 42 damage-focused wins. On the second set of 24 seeds starting at 48629, random drafts won 13, lock-focused drafts won 12 and damage-focused drafts won 19. The advantage for damage drafts held on both samples.
+
+Use `node tools/playtest.mjs --runner specops --seed 91357 --seeds 48 --rank 0 --pool fresh --policy deliberate --tactic balanced --build random --json`. Set `--build` to `breach`, `pressure` or `scouted` for the other draft policies. Add `--no-breach-rig` to measure the starter deck with its fixed hardware removed. The original equipped control used commit `01e3cc6`.
+
+### Late-layer comparison before the rig change
 
 The same 48 Perimeter seeds per runner, starting at 91357, used fresh hardware and deliberate combat. The original build was `3d55755`. The current map offers both optional vaults.
 

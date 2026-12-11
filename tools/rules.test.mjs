@@ -338,7 +338,7 @@ test("the queue links only real contributions, with distinct copies, targets and
   Object.assign(g.foes[0], { id: "warden", hp: 40, max: 40 });
   g.gear = ["breachrig", "lens", "reserve"];
   g.nodeFlags.push("lens");
-  g.gate = 3;
+  g.gate = 2;
   g.drivers = ["rangefinder", "rangefinder", "loopdeck"].map((id, i) => ({
     id,
     uid: 700 + i,
@@ -351,10 +351,7 @@ test("the queue links only real contributions, with distinct copies, targets and
   const f = queueForecast(g).triggers;
   assert.deepEqual(g, saved);
   assert.deepEqual(f["g-breachrig"].slots, [100]);
-  assert.deepEqual(f["g-breachrig"].moments[0].amounts, [
-    "−2 locks",
-    "+1 Mask",
-  ]);
+  assert.deepEqual(f["g-breachrig"].moments[0].amounts, ["−1 lock"]);
   assert.equal(f["g-lens"], undefined);
   assert.equal(f["g-reserve"], undefined);
   assert.ok(f["d-700"].certain && f["d-701"].certain);
@@ -1639,15 +1636,49 @@ test("rig labels summarize choices without changing the offer pools", () => {
   assert.equal(kitLabel("specops"), "Breach Rig");
   assert.equal(kitLabel("underground"), "3 modules of choice");
 });
-test("the first direct hit opens two locks only with the Breach Rig", () => {
+test("the first direct hit opens one lock only with the Breach Rig", () => {
   for (const equipped of [true, false]) {
     const g = battle(["jab"], equipped ? "corpo" : "specops");
     g.foes[0].hp = 2;
     if (equipped) g.gear = ["breachrig"];
     queue(g, 0, g.foes[0].uid);
     execute(g);
-    assert.equal(g.gateMax - g.gate, equipped ? 2 : 0);
+    assert.equal(g.gateMax - g.gate, equipped ? 1 : 0);
+    assert.equal(g.mask, 0);
   }
+});
+test("Breach Rig previews both hits across slots, caps the payout, and resets next cycle", () => {
+  const g = battle(["jab", "repeat", "jab"], "specops");
+  g.gear = ["breachrig"];
+  g.foes[0].hp = g.foes[0].max = 40;
+  const uid = g.foes[0].uid;
+  queue(g, 0, uid);
+  queue(g, 1);
+  queue(g, 2, uid);
+  const forecast = queueForecast(g);
+  const plan = forecast.triggers["g-breachrig"];
+  assert.deepEqual(plan.slots, [100, 101]);
+  assert.deepEqual(
+    plan.moments.map((m) => m.amounts),
+    [["−1 lock"], ["−1 lock", "+1 Mask"]],
+  );
+  const cues = [];
+  execute(g, (_, beat) => {
+    for (const p of beat.gearPulses ?? [])
+      if (p.id === "breachrig") cues.push([beat.uid, p.effect, p.amount]);
+  });
+  assert.deepEqual(cues, [
+    [100, "locks", -1],
+    [101, "locks", -1],
+    [101, "mask", 1],
+  ]);
+  assert.deepEqual(g, forecast.final);
+  assert.equal(g.cycle, 2);
+  queue(g, 0, uid);
+  assert.deepEqual(
+    queueForecast(g).triggers["g-breachrig"].moments[0].amounts,
+    ["−1 lock"],
+  );
 });
 test("queue moves keep targets bound to commands and affect chained effects", () => {
   const g = battle(["jab", "repeat"]);

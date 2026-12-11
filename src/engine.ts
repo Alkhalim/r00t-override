@@ -870,10 +870,14 @@ function hit(
   if (g.watch) g.watch.damage += Math.min(f.hp, n);
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
-  if (has(g, "breachrig") && once(g, "breachrig")) {
-    gearFired(g, "breachrig", "locks", -open(g, 2));
-    g.mask++;
-    gearFired(g, "breachrig", "mask", 1);
+  if (has(g, "breachrig")) {
+    if (once(g, "breachrig")) {
+      gearFired(g, "breachrig", "locks", -open(g, 1));
+    } else if (once(g, "breachrig-follow")) {
+      gearFired(g, "breachrig", "locks", -open(g, 1));
+      g.mask++;
+      gearFired(g, "breachrig", "mask", 1);
+    }
   }
 }
 function rot(g: Game, f: Foe) {

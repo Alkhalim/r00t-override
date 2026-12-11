@@ -88,7 +88,7 @@ if (
   !["balanced", "breach", "purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--main-route] [--exact-rolls] [--focused-draft] [--paired-decisions] [--run-details] [--no-overload] [--checkpoints] [--compare-final] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--main-route] [--exact-rolls] [--focused-draft] [--paired-decisions] [--run-details] [--no-overload] [--no-breach-rig] [--checkpoints] [--compare-final] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -280,6 +280,8 @@ function chooseRig(g, rank, random, stats) {
     3.4,
   ).slice(0, n);
   if (!equipRig(g, picks)) throw Error("Rejected loadout");
+  if (args.includes("--no-breach-rig"))
+    g.gear = g.gear.filter((id) => id !== "breachrig");
   for (const id of picks) bump(stats.startingGear, id);
   return picks;
 }
@@ -754,6 +756,7 @@ function percentile(values, p) {
   ];
 }
 function recordCycle(g, stats, layer, detail) {
+  stats.breachRig.cycles++;
   const integrity = new Map(g.foes.map((f) => [f.uid, f.hp]));
   const totalTrace = () => g.pings * runnerLimits(g.runner).trace + g.trace;
   let lastTrace = totalTrace(),
@@ -761,6 +764,11 @@ function recordCycle(g, stats, layer, detail) {
     lastBuffer = g.buffer,
     lastMask = g.mask;
   execute(g, (state, e) => {
+    for (const pulse of e.gearPulses ?? []) {
+      if (pulse.id !== "breachrig") continue;
+      if (pulse.effect === "locks") stats.breachRig.locks -= pulse.amount;
+      if (pulse.effect === "mask") stats.breachRig.mask += pulse.amount;
+    }
     if (detail) {
       if (e.kind === "card" && card(g, e.uid).id === "loadedcache")
         detail.installs++;
@@ -810,6 +818,7 @@ function recordCycle(g, stats, layer, detail) {
 }
 function runBatch(runner, kind, rank) {
   const stats = {
+    breachRig: { cycles: 0, locks: 0, mask: 0 },
     edits: emptyCounts(),
     events: emptyCounts(),
     uses: emptyCounts(),
@@ -1036,6 +1045,7 @@ if (
           shopOption,
           tactic,
           noOverload: args.includes("--no-overload"),
+          noBreachRig: args.includes("--no-breach-rig"),
           rows,
         },
         null,

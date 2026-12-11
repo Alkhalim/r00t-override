@@ -33,7 +33,7 @@ export const GEAR: Record<string, Hardware> = {
     name: "Breach Rig",
     slot: "fixed",
     price: 0,
-    desc: "Your first direct hit each cycle opens 2 locks and grants 1 Mask.",
+    desc: "Your first two direct hits each cycle open 1 lock each. The second hit also grants 1 Mask.",
   },
   biolink: {
     id: "biolink",

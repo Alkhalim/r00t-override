@@ -231,10 +231,9 @@ try {
       .locator('[data-hardware="lens"].triggered')
       .waitFor({ timeout: 4000 });
     assert.equal(await view.locator(".gear-slot.triggered").count(), 2);
-    assert.match(
-      await view.locator(".gear-notice").textContent(),
-      /−2 locks.*\+1 Mask.*\+2 Fault/,
-    );
+    const notice = await view.locator(".gear-notice").textContent();
+    assert.match(notice, /Breach Rig−1 lock.*Survey Lens\+2 Fault/);
+    assert.doesNotMatch(notice, /Mask/);
     assert.ok(
       await view.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
