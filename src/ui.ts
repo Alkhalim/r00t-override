@@ -9,6 +9,7 @@ import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
 import { queueForecast, span } from "./queue-forecast.ts";
 import { projection } from "./board-preview.ts";
 import { mountPatchBay } from "./patch-bay.ts";
+import { DAEMON_ART } from "./daemon-emitters.ts";
 import { runnerPortrait } from "./runner-portrait.ts";
 import { bindQueueDrag } from "./queue-drag.ts";
 import { decorateTerms, setRunnerTerms } from "./terms.ts";
@@ -451,7 +452,7 @@ function artCard(
   </button>`;
 }
 function daemonArt(id: string) {
-  return sprite("daemons", id, "daemon-art");
+  return sprite(DAEMON_ART, id, "daemon-art");
 }
 function enemy(f: Foe, possible: Game[], planned?: DaemonPlan) {
   const x = g!,

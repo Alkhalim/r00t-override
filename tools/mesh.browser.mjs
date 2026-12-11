@@ -15,7 +15,7 @@ import {
 } from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
 import { CARD_EMITTERS } from "../src/card-emitters.ts";
-import { EMITTERS } from "../src/daemon-emitters.ts";
+import { DAEMON_ART, EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
   process.env.PLAYWRIGHT_MODULE || "playwright",
@@ -80,14 +80,16 @@ try {
       ),
     ]),
     ...Object.keys(CARDS).map((k) => "cards/" + k),
-    ...Object.keys(FOES).map((k) => "daemons/" + k),
+    ...Object.keys(FOES).map((k) => DAEMON_ART + "/" + k),
     ...Object.entries(CARD_EMITTERS).flatMap(([id, drawing]) =>
       Object.keys(drawing.parts).map(
         (key) => "cards/emitters/" + id + "-" + key,
       ),
     ),
     ...Object.entries(EMITTERS).flatMap(([id, regions]) =>
-      Object.keys(regions).map((key) => "daemons/emitters/" + id + "-" + key),
+      Object.keys(regions).map(
+        (key) => DAEMON_ART + "/emitters/" + id + "-" + key,
+      ),
     ),
     ...EVENTS.map((e) => "events/" + e.id),
     "events/layer",

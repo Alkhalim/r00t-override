@@ -1,7 +1,7 @@
 import { intentText, type Foe, type Move } from "./engine.ts";
 import type { BoardState } from "./queue-forecast.ts";
 import { EFFECTS, type Effect } from "./effect-art.ts";
-import { EMITTERS } from "./daemon-emitters.ts";
+import { DAEMON_ART, EMITTERS } from "./daemon-emitters.ts";
 
 type Part =
   | "trace"
@@ -116,7 +116,7 @@ export function daemonFigure(id: string, plan: DaemonPlan) {
   const layers = Object.keys(regions)
     .map((part) => {
       const ready = plan.channels.some((c) => c.part === part);
-      return `<image href="./art/daemons/emitters/${id}-${part}.webp" width="100" height="100" class="daemon-emitter${ready ? " ready" : ""}" data-part="${part}" style="--emission:${EFFECTS[paint(part as Part)].color}"/>`;
+      return `<image href="./art/${DAEMON_ART}/emitters/${id}-${part}.webp" width="100" height="100" class="daemon-emitter${ready ? " ready" : ""}" data-part="${part}" style="--emission:${EFFECTS[paint(part as Part)].color}"/>`;
     })
     .join("");
   const ink = plan.effect ? EFFECTS[plan.effect].color : "#8cbacf";
@@ -127,8 +127,22 @@ export function daemonFigure(id: string, plan: DaemonPlan) {
       <path d="M50 4v6m0 80v6M4 50h6m80 0h6M17 17l5 5m56 56 5 5m0-66-5 5M22 78l-5 5" stroke-width=".8"/>
       <path d="M36 10a42 42 0 0 1 28 0M36 90a42 42 0 0 0 28 0" stroke-width="1.5"/>
     </g>
-    <image class="daemon-shell" href="./art/daemons/${id}.webp" width="100" height="100"/>${layers}</svg>`;
+    <image class="daemon-shell" href="./art/${DAEMON_ART}/${id}.webp" width="100" height="100"/>${layers}</svg>`;
 }
+
+// A short emission shows what left the program, even if the rig absorbs it.
+const waveforms: Record<Part, string> = {
+  trace:
+    "M-4-5a6.4 6.4 0 0 0 0 10m8 0a6.4 6.4 0 0 0 0-10M-6-8a10 10 0 0 0 0 16m12 0a10 10 0 0 0 0-16",
+  damage: "M-10 0h6l2-6 4 12 2-6h6M-7-3l-4-3m18 9 4 3",
+  amp: "M-7 1 0-4 7 1M-7 6 0 1 7 6",
+  locks: "M-6-1H6V7H-6ZM-4-1V-4a4 4 0 0 1 8 0v3M0 1v3",
+  mask: "M-9-3Q0-7 9-3L7 4 3 5 0 2-3 5-7 4ZM-5 0h2m6 0h2",
+  recovery: "M-2-7H2V-2H7V2H2V7H-2V2H-7V-2H-2Z",
+  buffer: "M0-8 7-5V2L0 8-7 2V-5ZM-3-2 0-4 3-2",
+  runtime: "M-6-7H6L-5 7H5L-6-7ZM-2 5H2",
+  replay: "M-7-4A8 8 0 0 1 7-4L8-8M7 4A8 8 0 0 1-7 4L-8 8",
+};
 
 // Light the actual painted component. The outcome color can differ when a
 // report spends Mask, or a feedback strike is absorbed by Buffer.
@@ -151,17 +165,18 @@ export function fireEmitter(
     .forEach((el) => el.classList.remove("firing"));
   svg.querySelector('[data-part="' + part + '"]')?.classList.add("firing");
   const [x, y] = EMITTERS[svg.dataset.daemon!][part];
-  let wave = svg.querySelector<SVGCircleElement>(".emission-wave");
-  if (!wave) {
-    wave = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  const pigment = channel.effect ?? paint(part);
+  const old = svg.querySelector<SVGGElement>(".emission-wave");
+  if (old?.dataset.channel !== pigment) {
+    old?.remove();
+    const wave = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    wave.dataset.channel = pigment;
     wave.setAttribute("class", "emission-wave");
-    wave.setAttribute("r", "6");
+    wave.setAttribute("transform", `translate(${x} ${y})`);
+    wave.setAttribute("stroke", EFFECTS[pigment].color);
+    wave.innerHTML = `<path d="${waveforms[channel.effect === "locks" ? "locks" : part]}"/>`;
     svg.append(wave);
   }
-  wave.setAttribute("cx", String(x));
-  wave.setAttribute("cy", String(y));
-  const pigment = channel.effect ?? paint(part);
-  wave.setAttribute("stroke", EFFECTS[pigment].color);
   const matrix = svg.getScreenCTM();
   if (matrix)
     return {

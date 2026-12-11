@@ -126,6 +126,11 @@ async function wired(p, dragging = false) {
           len = path.getTotalLength(),
           plugs = wire.querySelectorAll(".plug");
         if (plugs.length !== 2) errors.push("plugs " + uid);
+        if (
+          wire.querySelectorAll(".wire-signal").length !== 2 ||
+          [...plugs].some((p) => p.querySelector("use").getBBox().width < 30)
+        )
+          errors.push("missing cable hardware " + uid);
         [row, input].forEach((el, end) => {
           const b = el.querySelector(".jack").getBoundingClientRect(),
             x = b.x + b.width / 2,
@@ -228,6 +233,10 @@ async function daemonSignals(p) {
     await hit(p, "commit");
     const firing = foe.locator('.daemon-emitter.firing[data-part="trace"]');
     await firing.waitFor({ state: "attached" });
+    assert.equal(
+      await foe.locator('.emission-wave[data-channel="trace"] path').count(),
+      1,
+    );
     const cost = p.locator('.fx-float[data-effect="' + outcome + '"]').first();
     await cost.waitFor();
     assert.equal(

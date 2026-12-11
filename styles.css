@@ -1026,7 +1026,7 @@ progress::-moz-progress-bar {
   pointer-events: none;
   overflow: visible;
 }
-.patch-cables g {
+.patch-cables > [data-wire] {
   color: var(--wire);
 }
 .patch-cables > g > path {
@@ -1034,20 +1034,34 @@ progress::-moz-progress-bar {
   stroke-linecap: round;
 }
 .wire-signal {
-  stroke: #fff;
-  stroke-width: 4;
-  stroke-dasharray: 12 140;
+  stroke: #fffdf6;
+  stroke-width: 3.5;
+  stroke-dasharray: 6 120;
   opacity: 0;
+}
+.wire-signal.signal-tail {
+  stroke: currentColor;
+  stroke-width: 7;
+  stroke-dasharray: 19 120;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+[data-cost="2"] .wire-signal { stroke-width: 5; }
+[data-cost="2"] .signal-tail { stroke-width: 11; }
+.plug-led { opacity: 0; }
+:is(.transmitting,.link-lit) .plug-led {
+  opacity: 1;
+  filter: drop-shadow(0 0 2px currentColor);
 }
 .transmitting .wire-signal {
   animation: transit var(--transit) linear both;
 }
+.transmitting .signal-tail { animation-delay: calc(.06 * var(--transit)); }
 .transmitting .sheath {
   filter: drop-shadow(0 0 3px currentColor);
 }
 @keyframes transit {
   0% {
-    stroke-dashoffset: 13;
+    stroke-dashoffset: 20;
     opacity: 0;
   }
   8%,
@@ -2670,29 +2684,31 @@ progress::-moz-progress-bar {
   filter: brightness(0.34);
 }
 .daemon-emitter.ready {
-  filter: brightness(1.05) drop-shadow(0 0 0.7px var(--emission));
+  filter: brightness(1.12) drop-shadow(0 0 1px var(--emission));
 }
 .daemon-emitter.firing {
   filter: brightness(1.65) drop-shadow(0 0 2.4px var(--emission));
 }
 .emission-wave {
   fill: none;
-  stroke-width: 1;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .emission-wave {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: emitter-wave 0.58s ease-out infinite;
+  .emission-wave path {
+    transform-origin: 0 0;
+    animation: emitter-wave calc(760ms * var(--ui-tempo,1)) ease-out infinite;
   }
   @keyframes emitter-wave {
     from {
-      transform: scale(0.7);
-      opacity: 0.9;
+      transform: scale(.55);
+      opacity: 0;
     }
+    24% { opacity: 1; }
     to {
-      transform: scale(2);
+      transform: scale(1.65);
       opacity: 0;
     }
   }
@@ -3449,7 +3465,9 @@ progress::-moz-progress-bar {
 .hand .pcard.link-lit {
   box-shadow: 0 0 0 1px var(--cream), 0 0 14px color-mix(in srgb, var(--wire) 42%, transparent);
 }
-.patch-cables .link-lit { filter: brightness(1.35) drop-shadow(0 0 3px currentColor); }
+.patch-cables .link-lit { filter: brightness(1.18) drop-shadow(0 0 2px currentColor); }
+.patch-cables:has(.link-lit) [data-wire]:not(.link-lit) { opacity: .72; }
+.patch-cables .sent:not(.transmitting) { opacity: .58; }
 .foe.link-lit .enemy-metrics, .gate.link-lit {
   border-color: var(--gold);
   box-shadow: 0 0 12px #ffbd3d36;
