@@ -118,6 +118,7 @@ export interface Game {
   gear: string[];
   /** Actual contributions on entry or in the most recently resolved queue. */
   gearEffects?: GearEffect[];
+  driverEffects?: DriverPulse[];
   fieldPool: string[];
   kitOffers: string[];
   shop: string[];
@@ -581,6 +582,7 @@ function enterNode(g: Game, staged?: number) {
   g.last = [];
   log(g, "Entered " + n.name + ".");
   g.gearEffects = [];
+  g.driverEffects = [];
   beginCycle(g);
   refreshShell(g);
   if (has(g, "lockpick"))
@@ -589,6 +591,7 @@ function enterNode(g: Game, staged?: number) {
   if (g.nextNodeEffect === "buffer") g.buffer += 4;
   if (g.nextNodeEffect === "mapping") open(g, 2);
   if (g.nextNodeEffect === "voucher") g.nodeFlags.push("voucher");
+  for (const p of g.driverEffects) p.stage = "entry";
   delete g.nextNodeEffect;
 }
 function refreshShell(g: Game) {
@@ -623,7 +626,7 @@ function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
     }
   }
   for (const d of g.drivers) {
-    const amount = driverStart(g, d);
+    const amount = driverStart(g, d, "refresh");
     if (amount) renew?.(d, amount);
   }
   const reserve = g.cycle === 1 && has(g, "reserve");
@@ -640,21 +643,18 @@ function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
   if (reserve && g.hand.length === count)
     gearFired(g, "reserve", "draw", 1, "entry");
 }
-function driverStart(g: Game, d: Driver) {
+function driverStart(g: Game, d: Driver, stage: DriverPulse["stage"] = "play") {
   const amount =
     d.id === "quietoffice" ? (d.up ? 2 : 1) : d.id === "plate" ? 2 : 0;
   if (amount) {
     const key = d.id === "plate" ? "buffer" : "mask";
     g[key] += amount;
-    driverFired(g, d, key);
+    driverFired(g, d, key, amount, { stage });
   }
   return amount;
 }
 function hasDriver(g: Game, id: string) {
   return g.drivers.find((d) => d.id === id);
-}
-function driverCount(g: Game, id: string) {
-  return g.drivers.filter((d) => d.id === id).length;
 }
 function setLoss(g: Game, reason: string) {
   g.phase = "lost";
@@ -706,7 +706,7 @@ function open(g: Game, n: number) {
     for (const d of g.drivers) {
       if (d.id === "castlerook" && once(g, "rook:" + d.uid)) {
         g.buffer += d.up ? 3 : 2;
-        driverFired(g, d, "buffer");
+        driverFired(g, d, "buffer", d.up ? 3 : 2);
       }
     }
   }
@@ -732,11 +732,18 @@ function corrupt(g: Game, f: Foe, n: number) {
     gearFired(g, "biolink", "mask", 2);
   }
 }
-function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
+function hit(
+  g: Game,
+  f: Foe | undefined,
+  n: number,
+  pierce = false,
+  source?: Driver,
+) {
   if (!f || f.hp <= 0) return;
   const residue = g.drivers.filter((d) => d.id === "residue");
   if (residue.length && once(g, "residue")) {
-    for (const d of residue) driverFired(g, d, "corruption");
+    for (const d of residue)
+      driverFired(g, d, "corruption", d.up ? 2 : 1, { foe: f.uid });
     corrupt(
       g,
       f,
@@ -747,9 +754,12 @@ function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
     f.fault += 2;
     gearFired(g, "lens", "fault", 2);
   }
-  for (const d of g.drivers)
-    if (d.id === "rangefinder") driverFired(g, d, "damage");
-  n += f.fault + driverCount(g, "rangefinder");
+  const phaseLocks = g.drivers.filter((d) => d.id === "rangefinder");
+  const base = n,
+    beforeBonus = base + f.fault;
+  const plating = f.plate,
+    shield = f.buffer;
+  n = beforeBonus + phaseLocks.length;
   f.fault = 0;
   if (!pierce) {
     if (f.plate > 0 && n > 0) {
@@ -768,6 +778,26 @@ function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
       f.skip = true;
       log(g, "Refresh Shell broken · Black Pylon jammed.");
     }
+  }
+  // Assign each point once, in hit order: base, Fault, then each Phase Lock.
+  // This separates lost defenses from Integrity and drops excess damage.
+  if (source || phaseLocks.length) {
+    const plated = plating - f.plate,
+      blocked = plated + shield - f.buffer;
+    const credit = (d: Driver, start: number, count: number) => {
+      const share = (lo: number, hi: number) =>
+        Math.max(0, Math.min(start + count, hi) - Math.max(start, lo));
+      driverFired(g, d, "buffer", -share(0, plated), {
+        plating: true,
+        foe: f.uid,
+      });
+      driverFired(g, d, "buffer", -share(plated, blocked), { foe: f.uid });
+      driverFired(g, d, "damage", share(blocked, blocked + f.hp), {
+        foe: f.uid,
+      });
+    };
+    if (source) credit(source, 0, base);
+    phaseLocks.forEach((d, i) => credit(d, beforeBonus + i, 1));
   }
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
@@ -804,7 +834,7 @@ function report(g: Game, f: Foe, total: number) {
     for (const d of g.drivers)
       if (d.id === "deadair" && g.trace > 0) {
         g.trace--;
-        driverFired(g, d, "trace");
+        driverFired(g, d, "trace", -1);
       }
     log(g, "Report masked.");
   } else {
@@ -1111,15 +1141,14 @@ function resolveRoll(
     return min + (sampleFace ? sampleFace() : Math.floor(sample * 3));
   };
   const roll: RollReceipt = { id: c.id, value: draw() };
+  const cache = hasDriver(g, "loadedcache");
   if (roll.value === min) {
     once(g, "lowRoll");
-    const cache = hasDriver(g, "loadedcache");
     if (cache && once(g, "cacheReroll")) {
       roll.reroll = { from: roll.value, driverUid: cache.uid };
       roll.value = draw();
       if (!g.cacheCharged) roll.bankedCharge = true;
       g.cacheCharged = true;
-      driverFired(g, cache, "replay");
     }
   }
   if (c.id === "badsector" && g.flags.includes("lowRoll")) {
@@ -1130,6 +1159,15 @@ function resolveRoll(
     g.cacheCharged = false;
     roll.splash = CACHE_DAMAGE;
     delete roll.bankedCharge;
+  }
+  if (cache && roll.reroll) {
+    driverFired(g, cache, "replay", 1, {
+      reroll: {
+        from: min,
+        to: roll.value,
+        fork: roll.splash ? "spent" : roll.bankedCharge ? "banked" : "full",
+      },
+    });
   }
   (event.rolls ??= []).push(roll);
   log(g, rollText(roll) + ".");
@@ -1412,17 +1450,36 @@ function endDrivers(g: Game) {
   for (const d of [...g.drivers]) {
     if (d.id === "respire" && g.strain > 0) {
       g.strain--;
-      driverFired(g, d, "recovery");
+      driverFired(g, d, "recovery", -1);
     }
     expire(g, d, 1);
   }
 }
-type DriverPulse = { uid: number; effect: Effect };
-const receipts = new WeakMap<Game, DriverPulse[]>();
-function driverFired(g: Game, d: Driver, effect: Effect) {
-  const pulses = receipts.get(g);
-  if (pulses && !pulses.some((p) => p.uid === d.uid && p.effect === effect))
-    pulses.push({ uid: d.uid, effect });
+export type DriverPulse = Card & {
+  effect: Effect;
+  amount: number;
+  stage: "entry" | "play" | "refresh";
+  plating?: boolean;
+  foe?: number;
+  reroll?: { from: number; to: number; fork: "banked" | "spent" | "full" };
+};
+function driverFired(
+  g: Game,
+  { uid, id, up }: Driver,
+  effect: Effect,
+  amount: number,
+  detail?: Partial<Pick<DriverPulse, "stage" | "plating" | "foe" | "reroll">>,
+) {
+  if (!amount) return;
+  (g.driverEffects ??= []).push({
+    uid,
+    id,
+    up,
+    effect,
+    amount,
+    stage: "play",
+    ...detail,
+  });
 }
 export type CombatBeat = {
   rolls?: RollReceipt[];
@@ -1450,30 +1507,29 @@ export function execute(
   sampleFace?: () => number,
 ) {
   if (!beat) return resolveCycle(g, undefined, sampleFace);
-  const pulses: DriverPulse[] = [];
-  let gearCursor = 0;
-  receipts.set(g, pulses);
-  try {
-    return resolveCycle(
-      g,
-      (state, event) => {
-        if (pulses.length) event.driverPulses = pulses.splice(0);
-        // Entry, next-cycle and payout bonuses have their own screen timing.
-        const effects = state.gearEffects;
-        if (effects && effects.length > gearCursor) {
-          const fired = effects
-            .slice(gearCursor)
-            .filter((p) => p.stage === "play");
-          if (fired.length) event.gearPulses = fired;
-          gearCursor = effects.length;
-        }
-        beat(state, event);
-      },
-      sampleFace,
-    );
-  } finally {
-    receipts.delete(g);
-  }
+  let gearCursor = 0,
+    driverCursor = 0;
+  return resolveCycle(
+    g,
+    (state, event) => {
+      const drivers = state.driverEffects;
+      if (drivers && drivers.length > driverCursor) {
+        event.driverPulses = drivers.slice(driverCursor);
+        driverCursor = drivers.length;
+      }
+      // Entry, next-cycle and payout bonuses have their own screen timing.
+      const effects = state.gearEffects;
+      if (effects && effects.length > gearCursor) {
+        const fired = effects
+          .slice(gearCursor)
+          .filter((p) => p.stage === "play");
+        if (fired.length) event.gearPulses = fired;
+        gearCursor = effects.length;
+      }
+      beat(state, event);
+    },
+    sampleFace,
+  );
 }
 function resolveCycle(
   g: Game,
@@ -1483,12 +1539,13 @@ function resolveCycle(
   if (g.phase !== "fight") return false;
   g.last = [];
   g.gearEffects = [];
+  g.driverEffects = [];
   g.turns++;
   log(g, "Cycle " + g.cycle + " · " + node(g).name);
   if (usedSlots(g) > 3) {
     const limiter = hasDriver(g, "limiter");
     if (coilReady(g)) gearFired(g, "coilpack", "strain", -1);
-    else if (limiter) driverFired(g, limiter, "strain");
+    else if (limiter) driverFired(g, limiter, "strain", -1);
     hurt(g, overloadCost(g), false);
     nodeOnce(g, "overload");
     g.overloads++;
@@ -1567,14 +1624,13 @@ function resolveCycle(
           const weakest = alive(g).sort(
             (a, b) => a.hp - b.hp || a.uid - b.uid,
           )[0];
-          if (weakest) driverFired(g, d, "damage");
-          hit(g, weakest, 2 + Number(d.up));
+          hit(g, weakest, 2 + Number(d.up), false, d);
         }
 
       if (hasDriver(g, "loopdeck") && once(g, "loopdeck")) {
         const ds = g.drivers.filter((d) => d.id === "loopdeck");
         const count = open(g, ds.length);
-        for (const d of ds.slice(0, count)) driverFired(g, d, "locks");
+        for (const d of ds.slice(0, count)) driverFired(g, d, "locks", -1);
       }
     } else log(g, d.name + " had no preceding Command.");
     const changes = g.foes.flatMap((f, i) =>

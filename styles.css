@@ -914,23 +914,138 @@ progress::-moz-progress-bar {
 }
 .rig-readout {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 .rig-readout:not(:empty) {
   margin-top: 5px;
+  padding: 3px;
+  background: var(--hatching), linear-gradient(96deg, #33203f, #161321 68%);
+  border: 1px solid #60496f;
+  border-left: 3px solid var(--orchid);
+}
+.rig-readout:not(:empty)::before {
+  content: "Drivers";
+  align-self: center;
+  font: 400 .92rem var(--display);
+  text-transform: uppercase;
+  padding: 0 7px;
+  letter-spacing: .04em;
+  color: var(--orchid);
 }
 .resident {
-  display: flex;
+  display: grid;
+  grid-template-columns: 42px minmax(94px, auto) 41px;
   align-items: center;
   gap: 6px;
-  font-size: 0.76rem;
-  padding: 2px 6px;
-  border-color: var(--wire);
+  padding: 3px 5px;
+  font-size: .8rem;
+  text-align: left;
+  line-height: 1.15;
+  color: var(--cream);
+  border-color: #745888;
+  background: linear-gradient(110deg, #352749 0 43px, #85659c 44px, #171522 45px);
 }
-.resident :is(img, .program-art) {
-  height: 24px;
-  width: 25px;
+.resident .program-art {
+  width: 100%;
+  height: 33px;
+  filter: drop-shadow(0 2px 1px #06030b);
+}
+.driver-copy {
+  display: grid;
+  gap: 3px;
+}
+.driver-value {
+  color: #beb3cb;
+  font: 600 .72rem/1.2 var(--body);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 6px;
+}
+.driver-value b { white-space: nowrap; }
+.resident[data-driver="loadedcache"] .driver-value b { white-space: normal; }
+.driver-time {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  border-left: 1px solid #624d76;
+  padding-left: 5px;
+  color: var(--effect-runtime);
+  font: bold .58rem/1 var(--mono);
+  text-transform: uppercase;
+  text-align: center;
+}
+.driver-time b {
+  font: 400 1.16rem/1.1 var(--display);
+}
+.resident[data-time="1"] .driver-time { color: var(--gold); }
+.resident[data-time="0"] .driver-time { color: var(--muted); }
+.resident[data-time="0"]:not(.driver-fired) :is(.program-art, strong) {
+  opacity: .57;
+}
+.resident.driver-fired {
+  border-color: var(--fired);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--fired) 29%, #191425), #171522 82%);
+  box-shadow: inset 3px 0 var(--fired), 0 0 10px color-mix(in srgb, var(--fired) 42%, transparent);
+}
+.resident.fx-source { outline: none; }
+.resident > .fx-stack {
+  inset: auto 0 calc(100% + 4px);
+}
+.driver-detail {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  margin-top: 6px;
+  border: 1px solid #60496f;
+  background: #1e182a;
+}
+.driver-detail.picked { border-color: var(--orchid); }
+.driver-detail .program-art { flex: none; }
+.driver-detail small {
+  display: block;
+  color: var(--orchid);
+  margin-top: 5px;
+  font: bold .8rem var(--mono);
+}
+.driver-summary, .driver-summary > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  font: 600 .78rem var(--body);
+}
+.driver-summary { margin-top: 6px; }
+.driver-summary > strong {
+  color: var(--orchid);
+  font: 400 .82rem var(--display);
+  text-transform: uppercase;
+}
+.driver-summary > span { margin-right: 4px; }
+.driver-summary b { white-space: nowrap; }
+.driver-summary .program-art { width: 30px; height: 23px; }
+@media (max-width: 700px) {
+  .rig-readout:not(:empty) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rig-readout:not(:empty)::before { display: none; }
+  .rig-readout .resident {
+    grid-template-columns: 32px minmax(0, 1fr) 37px;
+    gap: 4px;
+    padding: 3px;
+    font-size: .73rem;
+  }
+  .rig-readout .resident:only-child { grid-column: 1/-1; }
+  .driver-time { padding-left: 3px; font-size: .55rem; }
+  .driver-value { font-size: .68rem; }
+}
+@media (max-width: 379px) {
+  .rig-readout .resident { grid-template-columns: 25px minmax(0, 1fr) 37px; gap: 2px; }
+  .driver-time { padding-left: 1px; }
+  .rig-readout .driver-value { font-size: .62rem; }
+  .driver-value b { white-space: normal; }
 }
 
 /* Patch rail */
@@ -2539,9 +2654,6 @@ progress::-moz-progress-bar {
   .execute,
   .skipfx {
     min-width: 52px;
-  }
-  .rig-readout .resident {
-    font-size: 0.67rem;
   }
   .saved,
   .difficulty {

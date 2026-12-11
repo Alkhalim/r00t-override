@@ -21,6 +21,7 @@ import { cue, type Sound } from "./audio.ts";
 import { pace, motionScale, outcome } from "./screen-flow.ts";
 import { runnerPortrait } from "./runner-portrait.ts";
 import { lightHardware } from "./gear-ui.ts";
+import { lightDrivers, resident, setRuntime } from "./driver-ui.ts";
 
 import { snapshot, names, foeStats, resources } from "./queue-forecast.ts";
 import type { BoardState } from "./queue-forecast.ts";
@@ -75,11 +76,7 @@ function orderedEffects(id: string, up: boolean) {
 }
 
 const signed = (n: number) => (n > 0 ? "+" : "−") + Math.abs(n);
-export async function playBattle(
-  app: HTMLElement,
-  g: Game,
-  resident: (d: Game["drivers"][number]) => string,
-) {
+export async function playBattle(app: HTMLElement, g: Game) {
   const resolved = structuredClone(g),
     frames: Frame[] = [];
   let before = snapshot(g);
@@ -105,13 +102,12 @@ export async function playBattle(
   layer.setAttribute("aria-hidden", "true");
   document.body.append(layer);
   try {
+    if (animate) hud.innerHTML = g.drivers.map((d) => resident(d)).join("");
     for (const frame of frames) {
       if (skip || !animate || document.hidden) break;
       const { e, state, target } = frame;
       const current = e.kind === "card" ? card(g, e.uid!) : undefined;
       const runtime = e.kind === "runtime";
-      if (state.drivers.length && !hud.children.length)
-        hud.innerHTML = state.drivers.map(resident).join("");
       const source =
         e.kind === "renew"
           ? get('[data-resident="' + e.uid + '"]')
@@ -205,7 +201,11 @@ export async function playBattle(
           if (cache) lightArt(cache, "replay");
           if (hand) hand.textContent = "Low " + roll.reroll.from;
           await wait(520);
-          cache?.querySelector('[data-lit="replay"]')?.remove();
+          if (skip) break;
+          lightDrivers(
+            hud,
+            e.driverPulses?.filter((p) => p.reroll),
+          );
           receipt.style.setProperty("--roll-ink", ink);
         }
         receipt.replaceChildren(
@@ -434,8 +434,7 @@ export async function playBattle(
           b ? (a ? signed(b.time - a.time) : b.time) + " Runtime" : "Spent",
           "runtime",
           () => {
-            const time = el?.querySelector("span");
-            if (time) time.textContent = b ? b.time + " Runtime" : "Spent";
+            if (el) setRuntime(el, b?.time ?? 0);
           },
         );
       }
@@ -498,6 +497,9 @@ export async function playBattle(
       else if (state.gate !== before.gate) mainSound = ["locks", "gate"];
       else if (state.buffer !== before.buffer) mainSound = ["buffer", "shield"];
       else if (state.mask !== before.mask) mainSound = ["mask", "shield"];
+      const pendingDrivers = new Set(
+        e.driverPulses?.filter((p) => !p.reroll).map((p) => p.uid),
+      );
       for (const effect of new Set([...ordered, ...groups.keys()])) {
         const signals = groups.get(effect);
         if (!signals) continue;
@@ -518,17 +520,27 @@ export async function playBattle(
           .querySelectorAll(".resolving-word")
           .forEach((el) => el.classList.remove("resolving-word"));
         const lit = new Map<SVGSVGElement, DOMPoint>();
+        const origins = new Map<{ x: number; y: number }, number>();
+        const drivers =
+          e.driverPulses?.filter((p) => p.effect === effect) ?? [];
         if (effect) {
+          const firing = drivers.filter((p) => pendingDrivers.delete(p.uid));
+          if (firing?.length)
+            lightDrivers(
+              hud,
+              e.driverPulses?.filter((p) =>
+                firing.some((d) => d.uid === p.uid),
+              ),
+            );
           const activeArt = art?.dataset.effects?.split(" ").includes(effect)
             ? art
             : previousArt;
-          const residentArts = (e.driverPulses ?? [])
-            .filter((p) => p.effect === effect)
-            .map((p) =>
+          const residentArts = [...new Set(drivers.map((p) => p.uid))].map(
+            (uid) =>
               hud.querySelector<SVGSVGElement>(
-                '[data-resident="' + p.uid + '"] .program-art',
+                '[data-resident="' + uid + '"] .program-art',
               ),
-            );
+          );
           const painted = activeArt?.dataset.effects
             ?.split(" ")
             .includes(effect)
@@ -549,9 +561,15 @@ export async function playBattle(
           const images = [activeArt, ...residentArts, mini];
           for (const image of images) {
             if (!image) continue;
-            const point = lightArt(image, effect);
+            const uid =
+              image.closest<HTMLElement>("[data-resident]")?.dataset.resident;
+            const shieldHit =
+              effect === "buffer" &&
+              drivers.some((p) => p.uid === Number(uid) && p.amount < 0);
+            const point = lightArt(image, shieldHit ? "damage" : effect);
             if (point) {
               lit.set(image, point);
+              if (uid) origins.set(point, Number(uid));
               image
                 .closest(".pcard")
                 ?.querySelectorAll('.card-copy [data-effect="' + effect + '"]')
@@ -591,24 +609,33 @@ export async function playBattle(
             ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
             : undefined);
         for (const { el } of signals) {
+          // A single Operator can grant Buffer and remove a Daemon's Buffer.
+          // Only route each Driver to the target that received its effect.
+          const foe = el.getAttribute("data-foe");
+          const sentHere = (uid: number) =>
+            drivers.some(
+              (p) =>
+                p.uid === uid &&
+                (foe === null ? p.foe === undefined : p.foe === Number(foe)),
+            );
+          const direct = point && origins.get(point);
           if (
             point &&
+            (direct === undefined
+              ? !(
+                  effect === "buffer" &&
+                  foe &&
+                  drivers.some((p) => p.foe === Number(foe))
+                )
+              : sentHere(direct)) &&
             (lit.size ||
               (!hardware.length && jack !== el && !source?.contains(el)))
           )
             transmit(layer, point, el, sourceColor, pace === 1);
           for (const origin of hardware)
             transmit(layer, origin, el, effect, pace === 1);
-          for (const [image, origin] of lit)
-            if (
-              image.closest("[data-resident]") &&
-              origin !== point &&
-              current?.uid !==
-                Number(
-                  image.closest<HTMLElement>("[data-resident]")?.dataset
-                    .resident,
-                )
-            )
+          for (const [origin, uid] of origins)
+            if (origin !== point && current?.uid !== uid && sentHere(uid))
               transmit(layer, origin, el, effect, pace === 1);
         }
         await wait(245);
@@ -625,13 +652,23 @@ export async function playBattle(
             effect ? EFFECTS[effect].color : "#b5b6c0",
           );
           el.classList.add("fx-target");
-          if (effect) impact(layer, el, effect, label, pace === 1);
-          callout(el, label, effect);
+          // A routine countdown already has its own live counter. Floating
+          // labels here would cover the Driver's simultaneous contribution.
+          if (!(runtime && effect === "runtime")) {
+            if (effect) impact(layer, el, effect, label, pace === 1);
+            callout(el, label, effect);
+          }
           apply?.();
         }
         if (groups.size > 1) await wait(110);
       }
       if (skip) break;
+      // Some actions spend the entire bonus in the same beat.
+      if (pendingDrivers.size)
+        lightDrivers(
+          hud,
+          e.driverPulses?.filter((p) => pendingDrivers.has(p.uid)),
+        );
       // Keep time for reading meaningful hits. Routine expiry and already
       // suppressed actions need less dwell once their values are visible.
       const quiet = runtime || e.kind === "renew" || e.label === "Suppressed";
@@ -666,7 +703,6 @@ export async function playBattle(
         .forEach((el) => el.classList.remove("resolving-word"));
       app.querySelectorAll(".fx-stack").forEach((el) => el.remove());
       layer.replaceChildren();
-      hud.innerHTML = state.drivers.map(resident).join("");
       before = state;
     }
   } finally {

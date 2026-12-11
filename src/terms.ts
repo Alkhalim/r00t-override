@@ -1,5 +1,6 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
 import { GEAR } from "./gear.ts";
+import { CARDS } from "./content.ts";
 const definitions = {
   "Fork charge":
     "Loaded Cache banks one on a reroll. The next Bad Sector against a group spends it, even on Replay. Against one Daemon it stays banked. It carries across layers and survives Driver expiry.",
@@ -170,7 +171,7 @@ export function decorateTerms(root: HTMLElement) {
     if (
       n.parentElement &&
       !n.parentElement.closest(
-        "svg,.term,nav,.brand,.qgrip strong,footer,.mast,.toast,.tiny,script",
+        "svg,.term,nav,.brand,.qgrip strong,footer,.mast,.toast,.tiny,script,.rig-readout,.driver-summary",
       ) &&
       n.textContent?.match(pattern)
     )
@@ -216,7 +217,8 @@ export function decorateTerms(root: HTMLElement) {
 function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
   hide();
   const gear = GEAR[el.dataset.hardware ?? ""];
-  if (!terms.length && !gear) return;
+  const driver = CARDS[el.dataset.driver ?? ""];
+  if (!terms.length && !gear && !driver) return;
   anchor = el;
   openedBy = by;
   const rows = terms.map((k) => {
@@ -231,11 +233,24 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
     return row;
   });
   tip.replaceChildren(...rows);
-  if (gear) {
+  if (gear || driver) {
     const name = document.createElement("strong");
     const body = document.createElement("p");
-    name.textContent = gear.name;
-    body.textContent = gear.desc;
+    if (driver) {
+      const up =
+        el.querySelector(".program-art")?.getAttribute("data-patched") ===
+        "true";
+      const time = Number(el.dataset.time);
+      name.textContent =
+        driver.name +
+        (up ? " +" : "") +
+        " · " +
+        (time ? time + " Runtime" : "Spent");
+      body.textContent = up ? driver.patch : driver.text;
+    } else {
+      name.textContent = gear.name;
+      body.textContent = gear.desc;
+    }
     tip.append(name, body);
     const detail = [
       el.dataset.last,
@@ -276,7 +291,9 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
 }
 const find = (e: Event) => (e.target as Element).closest<HTMLElement>(".term");
 document.addEventListener("pointerover", (e) => {
-  const slot = (e.target as Element).closest<HTMLElement>("[data-hardware]");
+  const slot = (e.target as Element).closest<HTMLElement>(
+    "[data-hardware],[data-resident]",
+  );
   if (slot && e.pointerType !== "touch") return show(slot, [], "hover");
   const el = find(e);
   if (el && e.pointerType !== "touch")
@@ -285,7 +302,8 @@ document.addEventListener("pointerover", (e) => {
 document.addEventListener("pointerout", (e) => {
   if (
     openedBy === "hover" &&
-    (find(e) || (e.target as Element).closest("[data-hardware]"))
+    (find(e) ||
+      (e.target as Element).closest("[data-hardware],[data-resident]"))
   )
     timer = setTimeout(hide, 180);
 });
@@ -300,7 +318,7 @@ document.addEventListener("focusin", (e) => {
         el.querySelectorAll<HTMLElement>(".term"),
         (n) => n.dataset.term!,
       );
-  if (terms.length || el.dataset.hardware)
+  if (terms.length || el.dataset.hardware || el.dataset.driver)
     show(el, [...new Set(terms)] as Term[], "focus");
   else hide();
 });

@@ -57,6 +57,13 @@ import { GEAR, LOADOUTS, MILESTONES, SKINS, DIFFICULTIES } from "./gear.ts";
 import { EVENT_ART, GEAR_ART } from "./mesh-art.ts";
 import { gearNote, gearRack, gearSummary, lightHardware } from "./gear-ui.ts";
 import {
+  driverList,
+  driverNote,
+  driverSummary,
+  lightDrivers,
+  resident,
+} from "./driver-ui.ts";
+import {
   restoreLibrary,
   runnerLimits,
   PATCH_PRICE,
@@ -594,9 +601,6 @@ function previewLine(
     ? out.map((item) => `<span class="forecast-item">${item}</span>`).join(" ")
     : out.join(" <i>·</i> ");
 }
-function resident(d: Game["drivers"][number]) {
-  return `<button class="resident" data-kind="Driver" data-resident="${d.uid}" data-a="rigview">${programArt(d.id, d.up)}<b>${CARDS[d.id].name}</b><span>${d.time} Runtime</span></button>`;
-}
 function fight(forecast: ReturnType<typeof queueForecast>) {
   const x = g!,
     n = node(x),
@@ -665,7 +669,9 @@ function fight(forecast: ReturnType<typeof queueForecast>) {
     const q = plan[i];
     return `<div class="in-row" data-cost="${q ? CARDS[card(x, q.uid).id].cost : 1}" ${q && q.target !== "pending" ? `data-input="${q.uid}" data-kind="${CARDS[card(x, q.uid).id].kind}"` : ""}><i class="jack"></i></div>`;
   }).join("");
-  const dlist = x.drivers.map((d) => resident(d)).join("");
+  const dlist = driverList(x)
+    .map((d) => resident(d, x.driverEffects))
+    .join("");
   const guards = alive(x).filter((f) => interlock(f) > 0);
   const releases = guards.map((f) =>
     f.id === "mirror"
@@ -715,7 +721,7 @@ function fight(forecast: ReturnType<typeof queueForecast>) {
     </button>
   </section>
   ${x.activeRoot ? `<div class="root-live" data-root-profile="${x.activeRoot}">${ROOT_PROFILES[x.activeRoot].rule}</div>` : ""}
-  <div class="rig-readout">${dlist}</div>
+  <section class="rig-readout" aria-label="Installed Drivers" aria-live="polite">${dlist}</section>
   <section class="console" aria-label="Patch queue">
     <div class="queue-label"><h2>Queue</h2><b aria-label="${plannedCost} of ${capacity} slots ${pending ? "reserved" : "used"}">${plannedCost}/${capacity}</b></div>
     <div class="patch-rack"><div class="queuegrid">${slots}${empties}</div>
@@ -779,7 +785,7 @@ function resultBanner(title: string, description: string, art: string) {
   return `<div class="result-banner" style="--verdict-color:${signal.color}">
     ${art === "layer" && signal.kind === "gate" ? sprite(GEAR_ART, "gateopen") : sprite(EVENT_ART, art)}<div class="result-copy">
     <div class="result-path"><span class="result-track" aria-hidden="true">${LAYERS.map((_, i) => `<i class="${i < cleared ? "done" : ""} ${i === x.depth ? "latest" : ""}"></i>`).join("")}</span><span>Layer ${pad(x.depth + 1)} / ${LAYERS[x.depth]}</span></div>
-    <h1>${escape(title)}</h1><p>${escape(description)}</p>${bonuses ? `<div class="gear-payout" aria-label="Hardware bonuses">${bonuses}</div>` : ""}</div></div>`;
+    <h1>${escape(title)}</h1><p>${escape(description)}</p>${bonuses ? `<div class="gear-payout" aria-label="Hardware bonuses">${bonuses}</div>` : ""}${driverSummary(x)}</div></div>`;
 }
 function clearScreen() {
   const x = g!;
@@ -1056,28 +1062,34 @@ function renderModal() {
           "</p>"
         : "");
   }
-  if (modal === "rigview" && x) {
-    title = "Installed hardware";
-    body =
-      [...x.gear]
-        .sort((a, b) => Number(b === modalArg) - Number(a === modalArg))
-        .map((id) => gearBox(id, "", id === modalArg, gearNote(x, id)))
-        .join("") +
-      (x.drivers.length
-        ? "<h3>Online Drivers</h3>" +
-          x.drivers
-            .map(
-              (d) =>
-                "<p><b>" +
-                CARDS[d.id].name +
-                " · " +
-                d.time +
-                " Runtime</b><br>" +
-                cardInfo(CARDS[d.id], d.up) +
-                "</p>",
-            )
-            .join("")
-        : "");
+  if ((modal === "rigview" || modal === "driverview") && x) {
+    const drivers = driverList(x);
+    const selectedUid = Number(modalArg);
+    const details = drivers
+      .sort(
+        (a, b) => Number(b.uid === selectedUid) - Number(a.uid === selectedUid),
+      )
+      .map((d) => {
+        const c = CARDS[d.id];
+        const note = driverNote(
+          x.driverEffects?.filter((p) => p.uid === d.uid) ?? [],
+        );
+        return `<div class="listcard driver-detail ${d.uid === selectedUid ? "picked" : ""}">${programArt(d.id, d.up)}<div><strong>${c.name}${d.up ? " +" : ""} · ${d.time ? d.time + " Runtime" : "Spent"}</strong><p>${cardInfo(c, d.up)}</p>${note ? `<small>${note}</small>` : ""}</div></div>`;
+      })
+      .join("");
+    if (modal === "driverview") {
+      title = "Drivers";
+      body =
+        "<p>Each cycle spends 1 Runtime, including the cycle of installation. At zero the Driver is spent.</p>" +
+        details;
+    } else {
+      title = "Installed hardware";
+      body =
+        [...x.gear]
+          .sort((a, b) => Number(b === modalArg) - Number(a === modalArg))
+          .map((id) => gearBox(id, "", id === modalArg, gearNote(x, id)))
+          .join("") + (details ? "<h3>Drivers</h3>" + details : "");
+    }
   }
   if (modal === "log" && x) {
     title = "Run log";
@@ -1182,11 +1194,16 @@ function render(editReceipt = "") {
     }
     return switchScreen(app, next, () => {
       paint();
-      if (next === "fight" && (previous === "route" || previous === "edit"))
+      if (next === "fight" && (previous === "route" || previous === "edit")) {
         lightHardware(
           app,
           g?.gearEffects?.filter((p) => p.stage === "entry"),
         );
+        lightDrivers(
+          app,
+          g?.driverEffects?.filter((p) => p.stage === "entry"),
+        );
+      }
       if (keyboardMode) {
         const heading = app.querySelector<HTMLElement>(
           ".mission h1, .combat .hand-title h2, .lobby",
@@ -1286,11 +1303,7 @@ async function playQueue() {
   app.setAttribute("aria-busy", "true");
   try {
     const start = g;
-    const {
-      game: result,
-      rolls,
-      instant,
-    } = await playBattle(app, start, resident);
+    const { game: result, rolls, instant } = await playBattle(app, start);
     clockActive();
     result.activeMs = start.activeMs;
     g = result;
@@ -1301,11 +1314,13 @@ async function playQueue() {
       flash = [...rolls.map(rollText), unlockFlash].filter(Boolean).join(" · ");
     if (result.phase !== "fight") await holdOutcome(app, result);
     await render();
-    if (result.phase === "fight")
+    if (result.phase === "fight") {
       lightHardware(
         app,
         result.gearEffects?.filter((p) => instant || p.stage === "refresh"),
       );
+      if (instant) lightDrivers(app, result.driverEffects);
+    }
     speak(
       result.phase === "fight"
         ? "Cycle " +
@@ -1460,6 +1475,7 @@ function action(a: string, v: string, position?: number) {
       "starter",
       "deck",
       "rigview",
+      "driverview",
       "log",
       "enemyinfo",
       "gateinfo",

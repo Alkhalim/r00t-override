@@ -231,6 +231,140 @@ function queue(g, index, target = "self") {
   assert.ok(enqueue(g, 100 + index, target));
 }
 
+test("Driver receipts distinguish entry, installation, renewal and the final heal", () => {
+  const g = createGame("corpo", 713);
+  g.gear = ["lockpick"];
+  g.drivers = ["quietoffice", "castlerook", "respire"].map((id, i) => ({
+    uid: 700 + i,
+    id,
+    up: true,
+    time: i === 2 ? 1 : 3,
+  }));
+  selectRoute(g, "bell-buoy");
+  g.foes[0].skip = true;
+  g.strain = 2;
+  assert.deepEqual(
+    g.driverEffects.map((p) => [p.uid, p.amount, p.stage]),
+    [
+      [700, 2, "entry"],
+      [701, 3, "entry"],
+    ],
+  );
+  const c = { uid: g.nextId++, id: "plate", up: false };
+  g.deck.push(c);
+  g.hand = [c.uid];
+  assert.ok(enqueue(g, c.uid, "self"));
+  const saved = structuredClone(g);
+  const expected = preview(g);
+  assert.deepEqual(g, saved);
+  const cues = [];
+  execute(g, (_, e) => cues.push(...(e.driverPulses ?? [])));
+  assert.deepEqual(g, expected);
+  assert.deepEqual(cues, g.driverEffects);
+  assert.deepEqual(
+    cues.map((p) => [p.uid, p.amount, p.stage]),
+    [
+      [c.uid, 2, "play"],
+      [702, -1, "play"],
+      [700, 2, "refresh"],
+      [c.uid, 2, "refresh"],
+    ],
+  );
+  assert.ok(g.spent.includes(702));
+  assert.equal(g.drivers.find((d) => d.uid === c.uid).time, 2);
+  execute(g);
+  assert.ok(g.driverEffects.every((p) => p.stage === "refresh"));
+});
+
+test("each damage Driver gets only its own share of Plating, Buffer and remaining Integrity", () => {
+  const g = battle(["mask", "splice"]);
+  g.drivers = ["backbeat", "rangefinder", "rangefinder"].map((id, i) => ({
+    uid: 700 + i,
+    id,
+    up: true,
+    time: 2,
+  }));
+  Object.assign(g.foes[0], { hp: 2, max: 2, plate: 1, buffer: 1 });
+  queue(g, 0);
+  queue(g, 1);
+  execute(g);
+  assert.deepEqual(
+    g.driverEffects.map((p) => [
+      p.uid,
+      p.plating ? "plate" : p.effect,
+      p.amount,
+    ]),
+    [
+      [700, "plate", -1],
+      [700, "buffer", -1],
+      [700, "damage", 1],
+      [701, "damage", 1],
+    ],
+  );
+  assert.equal(g.foes[0].hp, 0);
+  const repeat = battle(["burst", "repeat"]);
+  repeat.drivers = [{ uid: 700, id: "rangefinder", up: false, time: 1 }];
+  Object.assign(repeat.foes[0], { hp: 30, max: 30, buffer: 2, plate: 0 });
+  queue(repeat, 0, repeat.foes[0].uid);
+  queue(repeat, 1);
+  execute(repeat);
+  assert.deepEqual(
+    repeat.driverEffects.map((p) => [p.effect, p.amount]),
+    [
+      ["buffer", -1],
+      ["damage", 1],
+      ["damage", 1],
+      ["damage", 1],
+    ],
+  );
+});
+
+test("no Driver credit for a held lock, unused healing or a second copy with nothing to remove", () => {
+  const g = battle(["mask", "splice"]);
+  g.drivers = ["loopdeck", "castlerook", "respire"].map((id, i) => ({
+    uid: 700 + i,
+    id,
+    up: false,
+    time: 3,
+  }));
+  Object.assign(g.foes[0], { id: "warden", max: 20, hp: 20, skip: true });
+  g.gate = 1;
+  queue(g, 0);
+  queue(g, 1);
+  execute(g);
+  assert.deepEqual(g.driverEffects, []);
+  const quiet = battle(["mask"]);
+  quiet.foes[0].id = "uplink";
+  quiet.trace = 1;
+  quiet.mask = 4;
+  quiet.drivers = [700, 701].map((uid) => ({
+    uid,
+    id: "deadair",
+    up: false,
+    time: 2,
+  }));
+  execute(quiet);
+  assert.deepEqual(
+    quiet.driverEffects.map((p) => [p.uid, p.effect, p.amount]),
+    [[700, "trace", -1]],
+  );
+});
+
+test("Surge Limiter shows only the Overload it actually discounted", () => {
+  for (const coil of [true, false]) {
+    const g = battle(["mask", "brace", "brace", "mask"]);
+    g.drivers = [{ uid: 700, id: "limiter", time: 2, up: false }];
+    g.gear = coil ? ["coilpack"] : [];
+    g.over = true;
+    for (let i = 0; i < 4; i++) queue(g, i);
+    execute(g);
+    assert.deepEqual(
+      g.driverEffects.map((p) => [p.uid, p.effect, p.amount]),
+      coil ? [] : [[700, "strain", -1]],
+    );
+  }
+});
+
 test("opening hardware tracks the actual sixth draw and separates recurring Mask", () => {
   const start = (size) => {
     const g = createGame("corpo", 713);
@@ -495,7 +629,17 @@ test("Loaded Cache spends one shared retry per cycle and the original low still 
   queue(g, 1);
   const [first, replay] = executeWithFaces(g, [0, 2, 0]);
   assert.deepEqual(first.reroll, { from: 1, driverUid: 700 });
-  assert.deepEqual(first.pulses, [{ uid: 700, effect: "replay" }]);
+  assert.deepEqual(first.pulses, [
+    {
+      uid: 700,
+      id: "loadedcache",
+      up: false,
+      effect: "replay",
+      amount: 1,
+      stage: "play",
+      reroll: { from: 1, to: 3, fork: "banked" },
+    },
+  ]);
   assert.deepEqual([first.value, first.lowBonus, first.buffer], [3, 3, 3]);
   assert.deepEqual([replay.value, replay.lowBonus, replay.buffer], [1, 3, 6]);
   assert.equal(replay.reroll, undefined);

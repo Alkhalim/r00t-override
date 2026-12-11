@@ -102,6 +102,7 @@ async function capture(p, name) {
 try {
   const gate = encounter("gate");
   gate.gear = ["credit", "archivekey", "bandage"];
+  gate.drivers = [{ uid: 702, id: "castlerook", time: 1, up: true }];
   gate.strain = 1;
   const expected = preview(gate);
   const p = await load(gate);
@@ -130,6 +131,10 @@ try {
   await capture(p, "gate");
   await screen(p, "clear");
   assert.equal(await p.locator(".gear-payout .gear-bonus").count(), 3);
+  assert.match(
+    await p.locator(".driver-summary").innerText(),
+    /Castle Rook.*\+3 Buffer/s,
+  );
   assert.ok((await state(p)).log.includes(rolled + "."));
   assert.ok(
     Date.now() - began > 1150,
@@ -169,8 +174,28 @@ try {
     const board = encounter("offline");
     board.foes[0].hp = board.foes[0].max = 18;
     board.gear = ["breachrig", "lens", "socket"];
+    board.drivers = [
+      { uid: 703, id: "residue", time: 2, up: true },
+      { uid: 704, id: "respire", time: 1, up: false },
+      { uid: 705, id: "plate", time: 4, up: false },
+    ];
+    board.strain = 1;
     const view = await load(board, options);
     const lens = view.locator('[data-hardware="lens"]');
+    const residue = view.locator('.rig-readout [data-resident="703"]');
+    assert.equal(
+      await view
+        .locator(".gear-rack .resident,.rig-readout .gear-slot,.driver-fired")
+        .count(),
+      0,
+    );
+    assert.equal(await residue.getAttribute("data-time"), "2");
+    await residue.focus();
+    await residue.hover();
+    assert.match(
+      await view.locator("#rule-tip").innerText(),
+      /Residue \+ · 2 Runtime.*2 Corruption/s,
+    );
     assert.equal(await view.locator(".gear-slot").count(), 3);
     assert.equal(await view.locator(".triggered").count(), 0);
     await lens.hover();
@@ -199,6 +224,34 @@ try {
       await click(view, "skipfx");
     }
     await view.locator("#app:not(.running)").waitFor();
+    assert.equal(await residue.getAttribute("data-time"), "1");
+    assert.equal(
+      await residue.locator(".driver-value").textContent(),
+      "+2 Corruption",
+    );
+    assert.match(
+      await view.locator('[data-resident="704"]').innerText(),
+      /−1 Strain.*Spent/is,
+    );
+    assert.equal(
+      await view.locator('[data-resident="705"] .driver-value').textContent(),
+      "+2 Buffer",
+    );
+    if (options.mobile) {
+      assert.equal(
+        await residue
+          .locator(".program-art")
+          .evaluate((el) => el.getAnimations().length),
+        0,
+      );
+    }
+    await residue.click();
+    assert.equal(await view.locator(".dialog .gear-box").count(), 0);
+    assert.match(
+      await view.locator(".dialog .driver-detail").first().innerText(),
+      /Residue \+ · 1 Runtime.*Last queue \+2 Corruption/s,
+    );
+    await click(view, "close");
     await lens.click();
     assert.match(
       await view.locator(".dialog .gear-box").first().innerText(),
@@ -207,6 +260,11 @@ try {
     await view.reload();
     await click(view, "resume");
     assert.equal(await view.locator(".gear-notice").count(), 0);
+    assert.equal(await view.locator(".driver-fired").count(), 0);
+    assert.equal(
+      await residue.locator(".driver-value").textContent(),
+      "+2 Corruption",
+    );
     assert.equal(await lens.getAttribute("data-spent"), "true");
     await view.close();
   }
@@ -267,12 +325,20 @@ try {
     "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · 3 damage to each other Daemon";
   await combo.locator(".roll-reveal", { hasText: finalRoll }).waitFor();
   assert.equal(await combo.locator(".roll-value").innerText(), "1 → 3 damage");
+  assert.equal(
+    await combo.locator(".driver-fired .driver-value").textContent(),
+    "1 → 3 · Fork spent",
+  );
   assert.equal(await combo.locator(".roll-bonus").innerText(), "+3 Buffer");
   await combo
     .locator('.foe[data-integrity="critical"] .lost-integrity')
     .first()
     .waitFor({ state: "attached" });
   await screen(combo, "clear");
+  assert.match(
+    await combo.locator(".driver-summary").innerText(),
+    /Loaded Cache.*1 → 3 · Fork spent/s,
+  );
   const comboSounds = await combo.evaluate(() =>
     window.cues.filter((name) =>
       ["reroll.ogg", "impact.ogg", "lowbonus.ogg"].includes(name),
