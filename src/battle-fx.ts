@@ -20,6 +20,7 @@ import type { Game, CombatBeat } from "./engine.ts";
 import { cue, type Sound } from "./audio.ts";
 import { pace, motionScale, outcome } from "./screen-flow.ts";
 import { runnerPortrait } from "./runner-portrait.ts";
+import { lightHardware } from "./gear-ui.ts";
 
 import { snapshot, names, foeStats, resources } from "./queue-forecast.ts";
 import type { BoardState } from "./queue-forecast.ts";
@@ -242,6 +243,7 @@ export async function playBattle(
         await wait(670);
       }
       if (skip) break;
+      lightHardware(app, e.gearPulses);
       const affected = new Set<Element>();
       type Signal = { el: Element; label: string; apply?: () => void };
       const groups = new Map<Effect | undefined, Signal[]>();
@@ -538,7 +540,7 @@ export async function playBattle(
               "afterbegin",
               programArt(
                 painted.dataset.card!,
-                Boolean(painted.querySelector(".patch-part")),
+                painted.dataset.patched === "true",
                 painted.dataset.card === "proxyrevolver" ? chamber : undefined,
               ),
             );
@@ -558,6 +560,23 @@ export async function playBattle(
           }
         }
         const rect = jack?.getBoundingClientRect();
+        // A card can supply the same resource as a module. Keep both origins,
+        // and avoid sending a second hit for Fault consumed inside the first hit.
+        const hardware = (e.gearPulses ?? [])
+          .filter((p) => p.effect === effect && effect !== "fault")
+          .flatMap((p) => {
+            const slot = get(
+              `[data-hardware="${p.id}"]`,
+            )?.getBoundingClientRect();
+            return slot
+              ? [
+                  {
+                    x: slot.left + slot.width / 2,
+                    y: slot.top + slot.height / 2,
+                  },
+                ]
+              : [];
+          });
         const point =
           (e.driverPulses?.some((p) => p.effect === effect) &&
           e.kind === "enemy"
@@ -572,8 +591,14 @@ export async function playBattle(
             ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
             : undefined);
         for (const { el } of signals) {
-          if (point && (lit.size || (jack !== el && !source?.contains(el))))
+          if (
+            point &&
+            (lit.size ||
+              (!hardware.length && jack !== el && !source?.contains(el)))
+          )
             transmit(layer, point, el, sourceColor, pace === 1);
+          for (const origin of hardware)
+            transmit(layer, origin, el, effect, pace === 1);
           for (const [image, origin] of lit)
             if (
               image.closest("[data-resident]") &&
@@ -647,7 +672,11 @@ export async function playBattle(
   } finally {
     layer.remove();
   }
-  return { game: resolved, rolls: frames.flatMap(({ e }) => e.rolls ?? []) };
+  return {
+    game: resolved,
+    rolls: frames.flatMap(({ e }) => e.rolls ?? []),
+    instant: skip || !animate,
+  };
 }
 
 export async function holdOutcome(app: HTMLElement, g: Game) {
@@ -659,6 +688,10 @@ export async function holdOutcome(app: HTMLElement, g: Game) {
   board.dataset.verdict = signal.kind;
   app.style.setProperty("--verdict-color", signal.color);
   if (!lost) {
+    lightHardware(
+      app,
+      g.gearEffects?.filter((p) => p.stage === "clear"),
+    );
     const count = board.querySelector(".gate-count");
     const rule = board.querySelector(".gate-rule");
     if (count) count.textContent = signal.kind === "gate" ? "Open" : "Released";

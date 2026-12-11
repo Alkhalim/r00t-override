@@ -55,6 +55,7 @@ import {
 } from "./missions.ts";
 import { GEAR, LOADOUTS, MILESTONES, SKINS, DIFFICULTIES } from "./gear.ts";
 import { EVENT_ART, GEAR_ART } from "./mesh-art.ts";
+import { gearNote, gearRack, gearSummary, lightHardware } from "./gear-ui.ts";
 import {
   restoreLibrary,
   runnerLimits,
@@ -248,7 +249,7 @@ function header(possible?: Game[]) {
   const live = g && !hangar;
   const identity =
     live && g!.phase === "fight"
-      ? battleStats(possible!)
+      ? battleStats(possible!) + gearRack(g!)
       : btn("hangar", logo(), "brand", "", false, "Runner directory") +
         '<span class="location">' +
         titleContext() +
@@ -772,10 +773,13 @@ function resultBanner(title: string, description: string, art: string) {
   const x = g!,
     signal = outcome(x);
   const cleared = x.depth + Number(x.phase !== "lost");
+  const bonuses = gearSummary(
+    x.gearEffects?.filter((p) => p.stage === "clear") ?? [],
+  );
   return `<div class="result-banner" style="--verdict-color:${signal.color}">
     ${art === "layer" && signal.kind === "gate" ? sprite(GEAR_ART, "gateopen") : sprite(EVENT_ART, art)}<div class="result-copy">
     <div class="result-path"><span class="result-track" aria-hidden="true">${LAYERS.map((_, i) => `<i class="${i < cleared ? "done" : ""} ${i === x.depth ? "latest" : ""}"></i>`).join("")}</span><span>Layer ${pad(x.depth + 1)} / ${LAYERS[x.depth]}</span></div>
-    <h1>${escape(title)}</h1><p>${escape(description)}</p></div></div>`;
+    <h1>${escape(title)}</h1><p>${escape(description)}</p>${bonuses ? `<div class="gear-payout" aria-label="Hardware bonuses">${bonuses}</div>` : ""}</div></div>`;
 }
 function clearScreen() {
   const x = g!;
@@ -1055,7 +1059,10 @@ function renderModal() {
   if (modal === "rigview" && x) {
     title = "Installed hardware";
     body =
-      x.gear.map((id) => gearBox(id, "")).join("") +
+      [...x.gear]
+        .sort((a, b) => Number(b === modalArg) - Number(a === modalArg))
+        .map((id) => gearBox(id, "", id === modalArg, gearNote(x, id)))
+        .join("") +
       (x.drivers.length
         ? "<h3>Online Drivers</h3>" +
           x.drivers
@@ -1175,6 +1182,11 @@ function render(editReceipt = "") {
     }
     return switchScreen(app, next, () => {
       paint();
+      if (next === "fight" && (previous === "route" || previous === "edit"))
+        lightHardware(
+          app,
+          g?.gearEffects?.filter((p) => p.stage === "entry"),
+        );
       if (keyboardMode) {
         const heading = app.querySelector<HTMLElement>(
           ".mission h1, .combat .hand-title h2, .lobby",
@@ -1274,7 +1286,11 @@ async function playQueue() {
   app.setAttribute("aria-busy", "true");
   try {
     const start = g;
-    const { game: result, rolls } = await playBattle(app, start, resident);
+    const {
+      game: result,
+      rolls,
+      instant,
+    } = await playBattle(app, start, resident);
     clockActive();
     result.activeMs = start.activeMs;
     g = result;
@@ -1285,6 +1301,11 @@ async function playQueue() {
       flash = [...rolls.map(rollText), unlockFlash].filter(Boolean).join(" · ");
     if (result.phase !== "fight") await holdOutcome(app, result);
     await render();
+    if (result.phase === "fight")
+      lightHardware(
+        app,
+        result.gearEffects?.filter((p) => instant || p.stage === "refresh"),
+      );
     speak(
       result.phase === "fight"
         ? "Cycle " +

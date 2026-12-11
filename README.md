@@ -214,7 +214,9 @@ The 16 Daemons in [the Mesh set](art/daemons/mesh) each have a distinct silhouet
 
 The [hardware set](art/gear/mesh) covers all 13 modules plus the program folder, patch disk and both gate states. Each of the 13 [service interrupts](art/events/mesh) has a distinct illustration. Opening the gate and disabling the last Daemon show different artwork on the results screen. The restored ferry and severed link mark the run endings.
 
-The Night Shift print treatment in `index.html` adds indigo shadows, diagonal hatching and a narrow warm edge to the illustrations. It runs on the static artwork under the effect layers. The original runner portraits and their five Strain stages stay intact. E-cash uses a separate silver layer so it stays distinct from the ivory surfaces.
+Equipped hardware stays in the battle header. When a module fires, its icon lights up and shows the actual bonus in the effect color. A dimmed icon means the module has spent its charge or missed its activation window for this layer. Hover or focus an icon to read its rules, or tap it to inspect the module in Rig. The result screen lists any hardware bonuses earned on clear.
+
+The Night Shift print treatment in `index.html` adds indigo shadows, diagonal hatching and a narrow warm edge to illustrations and patch bay plugs. The live effect layers carry the same ink texture while preserving their signal colors. The console, route map and battle backdrop share the hatching. The original runner portraits and their five Strain stages stay intact. E-cash uses a separate silver layer so it stays distinct from the ivory surfaces.
 
 The patch bay draws braided cables between measured sockets. Plugs stay seated while the flexible section settles after insertion or reordering. Double-slot programs have heavier cables. Reduced motion and Instant playback skip the settling animation.
 

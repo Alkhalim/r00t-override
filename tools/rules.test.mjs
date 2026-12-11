@@ -231,6 +231,113 @@ function queue(g, index, target = "self") {
   assert.ok(enqueue(g, 100 + index, target));
 }
 
+test("opening hardware tracks the actual sixth draw and separates recurring Mask", () => {
+  const start = (size) => {
+    const g = createGame("corpo", 713);
+    g.gear = ["diplomatic", "filter", "ceramic", "reserve", "lockpick"];
+    g.deck = g.deck.slice(0, size);
+    selectRoute(g, "bell-buoy");
+    return g;
+  };
+  const g = start(10);
+  assert.deepEqual(
+    g.gearEffects.map((p) => [p.id, p.effect, p.amount]),
+    [
+      ["diplomatic", "mask", 1],
+      ["filter", "mask", 2],
+      ["ceramic", "buffer", 3],
+      ["reserve", "draw", 1],
+      ["lockpick", "locks", -1],
+    ],
+  );
+  assert.ok(g.gearEffects.every((p) => p.stage === "entry"));
+  assert.equal(g.hand.length, 6);
+  assert.equal(
+    start(5).gearEffects.some((p) => p.id === "reserve"),
+    false,
+  );
+  const initial = structuredClone(g);
+  queueForecast(g);
+  assert.deepEqual(g, initial, "forecasts cannot activate the live rack");
+  execute(g);
+  assert.deepEqual(g.gearEffects, [
+    { id: "diplomatic", effect: "mask", amount: 1, stage: "refresh" },
+  ]);
+});
+
+test("a multi-hit, replay and blocked gate show only the hardware that contributed", () => {
+  for (const protectedGate of [false, true]) {
+    const g = battle(["burst", "repeat"]);
+    g.gear = ["lens", "breachrig"];
+    const f = g.foes[0];
+    f.id = "warden";
+    f.hp = f.max = 40;
+    g.gate = protectedGate ? 1 : 2;
+    queue(g, 0, f.uid);
+    queue(g, 1);
+    const expected = preview(g),
+      cues = [];
+    execute(g, (_, e) => {
+      for (const p of e.gearPulses ?? [])
+        cues.push([e.uid, p.id, p.effect, p.amount]);
+    });
+    assert.deepEqual(g, expected);
+    assert.deepEqual(cues, [
+      [100, "lens", "fault", 2],
+      ...(protectedGate ? [] : [[100, "breachrig", "locks", -1]]),
+      [100, "breachrig", "mask", 1],
+    ]);
+  }
+});
+
+test("hardware triggers on execution, including the first Overload and Driver installation", () => {
+  const g = battle(["plate", "spore", "spore", "brace"]);
+  g.gear = ["coilpack", "socket", "biolink"];
+  g.over = true;
+  queue(g, 0);
+  queue(g, 1, g.foes[0].uid);
+  queue(g, 2, g.foes[0].uid);
+  queue(g, 3);
+  const cues = [];
+  execute(g, (_, e) => {
+    for (const p of e.gearPulses ?? [])
+      cues.push([e.kind, e.uid, p.id, p.effect, p.amount]);
+  });
+  assert.deepEqual(cues, [
+    ["overload", undefined, "coilpack", "strain", -1],
+    ["card", 100, "socket", "runtime", 1],
+    ["card", 101, "biolink", "mask", 2],
+  ]);
+  assert.equal(overloadCost(g), 2);
+  assert.equal(g.drivers[0].time, runtimeOf(CARDS.plate, false));
+});
+
+test("payout and healing receipts respect timing, missing Strain and an early exit", () => {
+  for (const strain of [0, 1, 2]) {
+    const g = battle(["crack", "plate"]);
+    g.gear = ["credit", "archivekey", "bandage", "biolink", "socket"];
+    g.gate = 1;
+    g.strain = strain;
+    g.cycle = strain === 2 ? 3 : 2;
+    queue(g, 0, "gate");
+    queue(g, 1);
+    execute(g);
+    assert.equal(g.phase, "clear");
+    assert.equal(g.strain, 0);
+    assert.deepEqual(
+      g.gearEffects.map((p) => [p.id, p.effect, p.amount]),
+      [
+        ["credit", "cash", 2],
+        ...(g.cycle <= 2 ? [["archivekey", "cash", 3]] : []),
+        ...["bandage", "biolink"]
+          .slice(0, strain)
+          .map((id) => [id, "recovery", -1]),
+      ],
+    );
+    assert.ok(g.gearEffects.every((p) => p.stage === "clear"));
+  }
+});
+
 test("card rolls cover all faces, survive reload and pay their displayed amount", () => {
   for (const [id, min, patch] of [
     ["sideband", 1, 2],

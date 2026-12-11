@@ -116,6 +116,8 @@ export interface Game {
   revolverShots?: number;
   cacheCharged?: boolean;
   gear: string[];
+  /** Actual contributions on entry or in the most recently resolved queue. */
+  gearEffects?: GearEffect[];
   fieldPool: string[];
   kitOffers: string[];
   shop: string[];
@@ -299,6 +301,30 @@ function nodeOnce(g: Game, id: string) {
 }
 function has(g: Game, id: string) {
   return g.gear.includes(id);
+}
+export type GearEffect = {
+  id: string;
+  effect:
+    | "mask"
+    | "locks"
+    | "buffer"
+    | "draw"
+    | "cash"
+    | "runtime"
+    | "strain"
+    | "fault"
+    | "recovery";
+  amount: number;
+  stage: "entry" | "play" | "refresh" | "clear";
+};
+function gearFired(
+  g: Game,
+  id: string,
+  effect: GearEffect["effect"],
+  amount: number,
+  stage: GearEffect["stage"] = "play",
+) {
+  if (amount) (g.gearEffects ??= []).push({ id, effect, amount, stage });
 }
 function pay(g: Game, n: number) {
   g.cash += n;
@@ -554,9 +580,11 @@ function enterNode(g: Game, staged?: number) {
   g.lastArchive = false;
   g.last = [];
   log(g, "Entered " + n.name + ".");
+  g.gearEffects = [];
   beginCycle(g);
   refreshShell(g);
-  if (has(g, "lockpick")) open(g, 1);
+  if (has(g, "lockpick"))
+    gearFired(g, "lockpick", "locks", -open(g, 1), "entry");
   if (g.nextNodeEffect === "quiet") g.mask += 4;
   if (g.nextNodeEffect === "buffer") g.buffer += 4;
   if (g.nextNodeEffect === "mapping") open(g, 2);
@@ -576,17 +604,30 @@ function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
   g.queue = [];
   g.over = false;
   g.mask = Number(has(g, "diplomatic"));
+  gearFired(
+    g,
+    "diplomatic",
+    "mask",
+    g.mask,
+    g.cycle === 1 ? "entry" : "refresh",
+  );
   g.buffer = 0;
   if (g.cycle === 1) {
-    if (has(g, "filter")) g.mask += 2;
-    if (has(g, "ceramic")) g.buffer += 3;
-    if (has(g, "reserve")) g.extraDraw++;
+    if (has(g, "filter")) {
+      g.mask += 2;
+      gearFired(g, "filter", "mask", 2, "entry");
+    }
+    if (has(g, "ceramic")) {
+      g.buffer += 3;
+      gearFired(g, "ceramic", "buffer", 3, "entry");
+    }
   }
   for (const d of g.drivers) {
     const amount = driverStart(g, d);
     if (amount) renew?.(d, amount);
   }
-  const count = 5 + g.extraDraw;
+  const reserve = g.cycle === 1 && has(g, "reserve");
+  const count = 5 + g.extraDraw + Number(reserve);
   g.extraDraw = 0;
   while (g.hand.length < count) {
     if (!g.draw.length) {
@@ -596,6 +637,8 @@ function beginCycle(g: Game, renew?: (driver: Driver, amount: number) => void) {
     }
     g.hand.push(g.draw.pop()!);
   }
+  if (reserve && g.hand.length === count)
+    gearFired(g, "reserve", "draw", 1, "entry");
 }
 function driverStart(g: Game, d: Driver) {
   const amount =
@@ -684,7 +727,10 @@ function kill(g: Game, f: Foe) {
 }
 function corrupt(g: Game, f: Foe, n: number) {
   f.rot += n;
-  if (n > 0 && has(g, "biolink") && once(g, "biolink")) g.mask += 2;
+  if (n > 0 && has(g, "biolink") && once(g, "biolink")) {
+    g.mask += 2;
+    gearFired(g, "biolink", "mask", 2);
+  }
 }
 function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
   if (!f || f.hp <= 0) return;
@@ -697,7 +743,10 @@ function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
       residue.reduce((sum, d) => sum + (d.up ? 2 : 1), 0),
     );
   }
-  if (has(g, "lens") && nodeOnce(g, "lens")) f.fault += 2;
+  if (has(g, "lens") && nodeOnce(g, "lens")) {
+    f.fault += 2;
+    gearFired(g, "lens", "fault", 2);
+  }
   for (const d of g.drivers)
     if (d.id === "rangefinder") driverFired(g, d, "damage");
   n += f.fault + driverCount(g, "rangefinder");
@@ -723,8 +772,9 @@ function hit(g: Game, f: Foe | undefined, n: number, pierce = false) {
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
   if (has(g, "breachrig") && once(g, "breachrig")) {
-    open(g, 2);
+    gearFired(g, "breachrig", "locks", -open(g, 2));
     g.mask++;
+    gearFired(g, "breachrig", "mask", 1);
   }
 }
 function rot(g: Game, f: Foe) {
@@ -976,11 +1026,11 @@ export function slotCapacity(g: Game) {
 export function usedSlots(g: Game) {
   return g.queue.reduce((n, q) => n + CARDS[card(g, q.uid).id].cost, 0);
 }
+function coilReady(g: Game) {
+  return has(g, "coilpack") && !g.nodeFlags.includes("overload");
+}
 export function overloadCost(g: Game) {
-  return hasDriver(g, "limiter") ||
-    (has(g, "coilpack") && !g.nodeFlags.includes("overload"))
-    ? 1
-    : 2;
+  return hasDriver(g, "limiter") || coilReady(g) ? 1 : 2;
 }
 export function enqueue(
   g: Game,
@@ -1376,6 +1426,7 @@ function driverFired(g: Game, d: Driver, effect: Effect) {
 }
 export type CombatBeat = {
   rolls?: RollReceipt[];
+  gearPulses?: GearEffect[];
   driverPulses?: DriverPulse[];
   renewed?: number;
   kind:
@@ -1400,12 +1451,22 @@ export function execute(
 ) {
   if (!beat) return resolveCycle(g, undefined, sampleFace);
   const pulses: DriverPulse[] = [];
+  let gearCursor = 0;
   receipts.set(g, pulses);
   try {
     return resolveCycle(
       g,
       (state, event) => {
         if (pulses.length) event.driverPulses = pulses.splice(0);
+        // Entry, next-cycle and payout bonuses have their own screen timing.
+        const effects = state.gearEffects;
+        if (effects && effects.length > gearCursor) {
+          const fired = effects
+            .slice(gearCursor)
+            .filter((p) => p.stage === "play");
+          if (fired.length) event.gearPulses = fired;
+          gearCursor = effects.length;
+        }
         beat(state, event);
       },
       sampleFace,
@@ -1421,12 +1482,13 @@ function resolveCycle(
 ) {
   if (g.phase !== "fight") return false;
   g.last = [];
+  g.gearEffects = [];
   g.turns++;
   log(g, "Cycle " + g.cycle + " · " + node(g).name);
   if (usedSlots(g) > 3) {
     const limiter = hasDriver(g, "limiter");
-    if (limiter && !(has(g, "coilpack") && !g.nodeFlags.includes("overload")))
-      driverFired(g, limiter, "strain");
+    if (coilReady(g)) gearFired(g, "coilpack", "strain", -1);
+    else if (limiter) driverFired(g, limiter, "strain");
     hurt(g, overloadCost(g), false);
     nodeOnce(g, "overload");
     g.overloads++;
@@ -1453,10 +1515,12 @@ function resolveCycle(
     const event: CombatBeat = { kind: "card", uid: c.uid, label: d.name };
     if (d.kind === "Command") cmd(g, c, q.target, prev, event, sampleFace);
     else if (d.kind === "Driver") {
+      const extra = Number(has(g, "socket"));
       const run = {
         ...c,
-        time: runtimeOf(d, c.up) + (has(g, "socket") ? 1 : 0),
+        time: runtimeOf(d, c.up) + extra,
       };
+      gearFired(g, "socket", "runtime", extra);
       g.installs++;
       g.drivers.push(run);
       driverStart(g, run);
@@ -1589,17 +1653,22 @@ function resolveCycle(
       4 +
       (g.nodeFlags.includes("voucher") ? 5 : 0) +
       (node(g).bonus === "bounty" ? 3 : 0) +
-      Math.min(2, g.foes.filter((f) => f.hp <= 0).length) +
-      (has(g, "credit") ? 2 : 0) +
-      (has(g, "archivekey") && g.cycle <= 2 ? 3 : 0);
+      Math.min(2, g.foes.filter((f) => f.hp <= 0).length);
+    for (const [id, bonus] of [
+      ["credit", 2],
+      ["archivekey", g.cycle <= 2 ? 3 : 0],
+    ] as const) {
+      if (!has(g, id)) continue;
+      g.lastPay += bonus;
+      gearFired(g, id, "cash", bonus, "clear");
+    }
     pay(g, g.lastPay);
-    g.strain = Math.max(
-      0,
-      g.strain -
-        Number(has(g, "bandage")) -
-        Number(has(g, "biolink")) -
-        (node(g).bonus === "rest" ? 2 : 0),
-    );
+    for (const id of ["bandage", "biolink"]) {
+      if (!has(g, id) || !g.strain) continue;
+      g.strain--;
+      gearFired(g, id, "recovery", -1, "clear");
+    }
+    if (node(g).bonus === "rest") g.strain = Math.max(0, g.strain - 2);
     g.phase = g.depth === NODES.length - 1 ? "won" : "clear";
     g.ending =
       g.phase === "won"

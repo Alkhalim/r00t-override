@@ -139,7 +139,7 @@ export function programArt(id: string, patched = false, chamber?: number) {
     id === "proxyrevolver"
       ? '<use class="register-dim" href="#card-ink-proxyrevolver-damage"/><use class="register-active" href="#card-ink-proxyrevolver-damage"/>'
       : "";
-  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effects.join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/${CARD_ART}/${id}.webp" width="${w}" height="${h}"/>${registers}${accents}</svg>`;
+  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-patched="${patched}" data-effects="${effects.join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/${CARD_ART}/${id}.webp" width="${w}" height="${h}"/>${registers}${accents}</svg>`;
 }
 
 /** Play only the ink from the component that supplied this effect. */

@@ -1,4 +1,5 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
+import { GEAR } from "./gear.ts";
 const definitions = {
   "Fork charge":
     "Loaded Cache banks one on a reroll. The next Bad Sector against a group spends it, even on Replay. Against one Daemon it stays banked. It carries across layers and survives Driver expiry.",
@@ -214,7 +215,8 @@ export function decorateTerms(root: HTMLElement) {
 }
 function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
   hide();
-  if (!terms.length) return;
+  const gear = GEAR[el.dataset.hardware ?? ""];
+  if (!terms.length && !gear) return;
   anchor = el;
   openedBy = by;
   const rows = terms.map((k) => {
@@ -229,6 +231,24 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
     return row;
   });
   tip.replaceChildren(...rows);
+  if (gear) {
+    const name = document.createElement("strong");
+    const body = document.createElement("p");
+    name.textContent = gear.name;
+    body.textContent = gear.desc;
+    tip.append(name, body);
+    const detail = [
+      el.dataset.last,
+      el.dataset.spent === "true" ? "Inactive until next layer" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (detail) {
+      const note = document.createElement("small");
+      note.textContent = detail;
+      tip.append(note);
+    }
+  }
   if (by === "tap") {
     const card = el.closest(".hand .pcard");
     if (card && card.getAttribute("aria-disabled") !== "true") {
@@ -256,12 +276,18 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
 }
 const find = (e: Event) => (e.target as Element).closest<HTMLElement>(".term");
 document.addEventListener("pointerover", (e) => {
+  const slot = (e.target as Element).closest<HTMLElement>("[data-hardware]");
+  if (slot && e.pointerType !== "touch") return show(slot, [], "hover");
   const el = find(e);
   if (el && e.pointerType !== "touch")
     show(el, [el.dataset.term as Term], "hover");
 });
 document.addEventListener("pointerout", (e) => {
-  if (openedBy === "hover" && find(e)) timer = setTimeout(hide, 180);
+  if (
+    openedBy === "hover" &&
+    (find(e) || (e.target as Element).closest("[data-hardware]"))
+  )
+    timer = setTimeout(hide, 180);
 });
 tip.addEventListener("pointerenter", () => clearTimeout(timer));
 tip.addEventListener("pointerleave", hide);
@@ -274,7 +300,8 @@ document.addEventListener("focusin", (e) => {
         el.querySelectorAll<HTMLElement>(".term"),
         (n) => n.dataset.term!,
       );
-  if (terms.length) show(el, [...new Set(terms)] as Term[], "focus");
+  if (terms.length || el.dataset.hardware)
+    show(el, [...new Set(terms)] as Term[], "focus");
   else hide();
 });
 document.addEventListener("focusout", () => {

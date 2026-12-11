@@ -100,8 +100,10 @@ async function capture(p, name) {
     await p.screenshot({ path: join(process.env.SCREENSHOTS, name + ".png") });
 }
 try {
-  const gate = encounter("gate"),
-    expected = preview(gate);
+  const gate = encounter("gate");
+  gate.gear = ["credit", "archivekey", "bandage"];
+  gate.strain = 1;
+  const expected = preview(gate);
   const p = await load(gate);
   assert.match(
     await p.locator(".roll-badge").innerText(),
@@ -118,10 +120,16 @@ try {
   const stamp = p.locator('[data-verdict="gate"] .board-verdict');
   await stamp.waitFor();
   const began = Date.now();
+  assert.equal(await p.locator(".gear-slot.triggered").count(), 3);
+  assert.match(
+    await p.locator(".gear-notice").textContent(),
+    /\+2 ₠.*\+3 ₠.*−1 Strain/,
+  );
   assert.equal(await stamp.locator("strong").innerText(), "Exit gate opened");
   assert.equal((await state(p)).cash, expected.cash);
   await capture(p, "gate");
   await screen(p, "clear");
+  assert.equal(await p.locator(".gear-payout .gear-bonus").count(), 3);
   assert.ok((await state(p)).log.includes(rolled + "."));
   assert.ok(
     Date.now() - began > 1150,
@@ -150,6 +158,58 @@ try {
   );
   assert.equal((await state(p)).eventId, next.id);
   await p.close();
+
+  // Hardware reacts to committed actions only. An instant queue keeps its
+  // receipt on the newly dealt hand, without replaying the previous turn.
+  for (const options of [
+    {},
+    { pace: 2, mobile: true },
+    { reducedMotion: "reduce", mobile: true },
+  ]) {
+    const board = encounter("offline");
+    board.foes[0].hp = board.foes[0].max = 18;
+    board.gear = ["breachrig", "lens", "socket"];
+    const view = await load(board, options);
+    const lens = view.locator('[data-hardware="lens"]');
+    assert.equal(await view.locator(".gear-slot").count(), 3);
+    assert.equal(await view.locator(".triggered").count(), 0);
+    await lens.hover();
+    assert.match(await view.locator("#rule-tip").innerText(), /Survey Lens/);
+    await view.mouse.move(1, 1);
+    await click(view, "execute");
+    await view
+      .locator('[data-hardware="lens"].triggered')
+      .waitFor({ timeout: 4000 });
+    assert.equal(await view.locator(".gear-slot.triggered").count(), 2);
+    assert.match(
+      await view.locator(".gear-notice").textContent(),
+      /−2 locks.*\+1 Mask.*\+2 Fault/,
+    );
+    assert.ok(
+      await view.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (options.mobile) {
+      assert.equal(
+        await lens.locator("img").evaluate((el) => el.getAnimations().length),
+        0,
+      );
+    } else {
+      await click(view, "skipfx");
+    }
+    await view.locator("#app:not(.running)").waitFor();
+    await lens.click();
+    assert.match(
+      await view.locator(".dialog .gear-box").first().innerText(),
+      /Survey Lens.*Last queue \+2 Fault/s,
+    );
+    await view.reload();
+    await click(view, "resume");
+    assert.equal(await view.locator(".gear-notice").count(), 0);
+    assert.equal(await lens.getAttribute("data-spent"), "true");
+    await view.close();
+  }
 
   const swing = encounter("gate");
   swing.gate = 4;
