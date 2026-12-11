@@ -14,7 +14,7 @@ import {
   rootProfile,
 } from "../src/missions.ts";
 import { CARDS, FOES } from "../src/content.ts";
-import { CARD_EMITTERS } from "../src/card-emitters.ts";
+import { CARD_ART, CARD_EMITTERS } from "../src/card-emitters.ts";
 import { DAEMON_ART, EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
@@ -79,11 +79,12 @@ try {
         (state) => "runners/" + id + "-" + state,
       ),
     ]),
-    ...Object.keys(CARDS).map((k) => "cards/" + k),
+    "john-runner",
+    ...Object.keys(CARDS).map((k) => CARD_ART + "/" + k),
     ...Object.keys(FOES).map((k) => DAEMON_ART + "/" + k),
     ...Object.entries(CARD_EMITTERS).flatMap(([id, drawing]) =>
       Object.keys(drawing.parts).map(
-        (key) => "cards/emitters/" + id + "-" + key,
+        (key) => CARD_ART + "/emitters/" + id + "-" + key,
       ),
     ),
     ...Object.entries(EMITTERS).flatMap(([id, regions]) =>
@@ -122,11 +123,16 @@ try {
   );
   await hit(p, "help");
   await p.locator(".effect-key summary").click();
+  assert.ok(await p.locator('.effect-demo [data-lit="damage"]').count());
   for (const effect of Object.keys(EFFECTS)) {
     await hit(p, "showcolor", effect);
     const examples = await p
       .locator(".effect-demo .program-art")
       .evaluateAll((images) => images.map((image) => image.dataset.card));
+    assert.equal(
+      await p.locator(`.effect-demo [data-lit="${effect}"]`).count(),
+      examples.length,
+    );
     assert.ok(
       examples.length > 0 &&
         examples.every((id) => effectsOf(id).includes(effect)),
@@ -185,6 +191,23 @@ try {
     const g = createGame("specops", 999);
     g.depth = i;
     g.path = NODES.slice(0, i).map((row) => row[0].id);
+    await resume(g);
+    assert.equal(await p.locator(".mission-brief").count(), i === 0 ? 1 : 0);
+    if (i === 0) {
+      assert.match(
+        await p.locator(".mission-brief").textContent(),
+        /John Runner/,
+      );
+      assert.ok(
+        await p.locator(".brief-feed img").evaluate(async (img) => {
+          await img.decode();
+          return (
+            img.naturalWidth > 0 &&
+            document.documentElement.scrollWidth === innerWidth
+          );
+        }),
+      );
+    }
     selectRoute(g, routeOptions(g)[0].id);
     if (i) applyEdit(g, "pass");
     await resume(g);

@@ -1,4 +1,4 @@
-import { CARD_EMITTERS } from "./card-emitters.ts";
+import { CARD_ART, CARD_EMITTERS } from "./card-emitters.ts";
 export const EFFECTS = {
   damage: {
     label: "Direct damage",
@@ -112,11 +112,11 @@ function register(id: string) {
   if (id === "proxyrevolver")
     library.insertAdjacentHTML(
       "beforeend",
-      '<clipPath id="revolver-first"><rect x="96" y="12" width="56" height="48"/></clipPath><clipPath id="revolver-second"><rect x="156" y="13" width="54" height="46"/></clipPath>',
+      '<clipPath id="revolver-first"><path d="M144 72 151 30H194L199 72 172 86Z"/></clipPath><clipPath id="revolver-second"><path d="M117 91 146 75 171 87 166 125H117Z"/></clipPath>',
     );
   const [w, h] = CARD_EMITTERS[id].size;
   const image = (ref: string, url: string) =>
-    `<image id="${ref}" href="./art/cards/${url}.webp" width="${w}" height="${h}"/>`;
+    `<image id="${ref}" href="./art/${CARD_ART}/${url}.webp" width="${w}" height="${h}"/>`;
   library.insertAdjacentHTML(
     "beforeend",
     effectsOf(id, true)
@@ -134,7 +134,7 @@ export function programArt(id: string, patched = false, chamber?: number) {
     id === "proxyrevolver"
       ? '<use class="register-dim" href="#card-ink-proxyrevolver-damage"/><use class="register-active" href="#card-ink-proxyrevolver-damage"/>'
       : "";
-  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/cards/${id}.webp" width="${w}" height="${h}"/>${registers}${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
+  return `<svg class="sprite program-art" ${chamber ? `data-chamber="${chamber}"` : ""} viewBox="0 0 ${w} ${h}" data-card="${id}" data-effects="${effectsOf(id, patched).join(" ")}" aria-hidden="true" focusable="false"><image class="program-shell" href="./art/${CARD_ART}/${id}.webp" width="${w}" height="${h}"/>${registers}${extra ? `<use class="patch-part" href="#card-ink-${id}-${extra}"/>` : ""}</svg>`;
 }
 
 /** Play only the ink from the component that supplied this effect. */
@@ -143,8 +143,8 @@ export function lightArt(svg: SVGSVGElement, key: Effect) {
   const id = svg.dataset.card!;
   let pixel = CARD_EMITTERS[id].parts[key]!;
   if (id === "proxyrevolver" && key === "damage") {
-    if (svg.dataset.chamber === "1") pixel = [123, 42];
-    if (svg.dataset.chamber === "2") pixel = [181, 39];
+    if (svg.dataset.chamber === "1") pixel = [171, 60];
+    if (svg.dataset.chamber === "2") pixel = [145, 100];
   }
   if (!svg.querySelector('[data-lit="' + key + '"]'))
     svg.insertAdjacentHTML(

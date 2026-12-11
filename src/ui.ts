@@ -5,7 +5,13 @@ import {
   inactivePlan,
   type DaemonPlan,
 } from "./daemon-intent.ts";
-import { EFFECTS, effectsOf, programArt, type Effect } from "./effect-art.ts";
+import {
+  EFFECTS,
+  effectsOf,
+  lightArt,
+  programArt,
+  type Effect,
+} from "./effect-art.ts";
 import { queueForecast, span } from "./queue-forecast.ts";
 import { projection } from "./board-preview.ts";
 import { mountPatchBay } from "./patch-bay.ts";
@@ -377,9 +383,33 @@ function rootBrief(x: Game, art = true) {
       : "";
   return `<aside class="root-intel" data-root-profile="${key}" aria-label="Final encounter preview"><div><small>Layer 06 · Black Pylon</small><h3>${profile.name}</h3><p>${profile.rule} ${profile.response}</p></div>${roster}${opening}</aside>`;
 }
+function missionBrief() {
+  return `<aside class="mission-brief" aria-label="Mission briefing">
+    <div class="brief-feed"><img src="./art/john-runner.webp" alt=""></div>
+    <div class="brief-message">
+      <div class="brief-channel"><strong>John Runner</strong><span>Mission briefing</span></div>
+      <p>“At dawn, Meridian wipes the independent ferries off the timetable. Get through six layers of ICE and restore the routes at root. Leave the pilots’ names out of it.”</p>
+    </div>
+    <svg class="brief-signal" aria-hidden="true" viewBox="0 0 226 60" fill="none" stroke="currentColor">
+      <path opacity=".35" d="M0 30H226M18 8H22M20 6V10M204 52H208M206 50V54"/>
+      <path stroke-width="2.5" d="M16 28v4m6-6v8m6-6v4m6-9v14m6-19v24m6-31v38m6-29v20m6-13v6m6-8v10m6-6v2m6-5v8m6-16v24m6-36v48m6-39v30m6-25v20m6-28v36m6-25v14m6-11v8m6-6v4m6-5v6m6-5v4m6-9v14m6-21v28m6-25v22m6-29v36m6-30v24m6-16v8m6-10v12m6-8v4m6-5v6m6-5v4"/>
+    </svg>
+  </aside>`;
+}
 function route() {
   const x = g!;
-  return `${screenIntro("Routing / " + DIFFICULTIES[x.rank].name, x.depth === 5 ? "Resolve the root process" : LAYERS[x.depth] + " / Select a partition", x.depth ? "Each partition runs a different set of Daemons." : "Meridian flagged the independent ferry schedule for deletion. Restore it at root.")}${rootBrief(x, x.depth < 5)}<div class="route-grid">${routeOptions(
+  const title =
+    x.depth === 5
+      ? "Resolve the root process"
+      : LAYERS[x.depth] + " / Select a partition";
+  const intro = x.depth
+    ? screenIntro(
+        "Routing / " + DIFFICULTIES[x.rank].name,
+        title,
+        "Each partition runs a different set of Daemons.",
+      )
+    : missionBrief() + `<div class="screen-intro"><h1>${title}</h1></div>`;
+  return `${intro}${rootBrief(x, x.depth < 5)}<div class="route-grid">${routeOptions(
     x,
   )
     .map(
@@ -861,6 +891,11 @@ const colorExamples: Record<Effect, string[]> = {
   jam: ["blackout"],
 };
 let guideEffect: Effect = "damage";
+function lightExamples() {
+  overlay
+    .querySelectorAll<SVGSVGElement>(".effect-demo .program-art")
+    .forEach((art) => lightArt(art, guideEffect));
+}
 function effectExamples(key: Effect) {
   const effect = EFFECTS[key];
   return `<p><b>${effect.name} · ${effect.label}</b> ${effect.description}</p><div class="effect-examples">${colorExamples[
@@ -1117,6 +1152,7 @@ function renderModal() {
   app.inert = true;
   overlay.innerHTML = `<div class="scrim"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="dialog-top"><h2 id="modal-title">${title}</h2>${btn("close", "×", "closebtn", "", false, "Close panel")}</div><div class="dialog-body">${body}</div></section></div>`;
   decorateTerms(overlay);
+  if (modal === "help") lightExamples();
 }
 function render(editReceipt = "") {
   const next = hangar || !g ? "lobby" : g.phase;
@@ -1353,6 +1389,7 @@ function action(a: string, v: string, position?: number) {
     if (demo) {
       demo.innerHTML = effectExamples(guideEffect);
       decorateTerms(demo);
+      lightExamples();
     }
     overlay
       .querySelectorAll<HTMLElement>(".effect-pick")

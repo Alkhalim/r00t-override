@@ -1519,6 +1519,72 @@ progress::-moz-progress-bar {
 .gear-box.chosen {
   background: #302b24;
 }
+.mission-brief {
+  display: flex;
+  align-items: center;
+  margin-top: 14px;
+  border: 1px solid #4a626e;
+  border-left: 3px solid var(--cyan);
+  background: linear-gradient(100deg, #1c3a43, #141925 57%, #11131e);
+}
+.brief-feed {
+  display: grid;
+  flex: 0 0 125px;
+  align-self: stretch;
+  align-items: end;
+  background:
+    repeating-linear-gradient(transparent 0 3px, #091e2d40 3px 4px),
+    linear-gradient(120deg, #125464, #4eaaa7 76%, #1c4957);
+  border-right: 1px solid #5c96a0;
+}
+.brief-feed img {
+  display: block;
+  width: 100%;
+  height: 112px;
+  object-fit: contain;
+  object-position: center bottom;
+  padding-top: 5px;
+}
+.brief-message {
+  padding: 10px clamp(12px, 2vw, 24px);
+}
+.brief-channel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  text-transform: uppercase;
+}
+.brief-channel strong {
+  font: 1.23rem var(--display);
+  color: var(--gold);
+}
+.brief-channel span {
+  font: bold .72rem var(--mono);
+  color: #7cddd7;
+  letter-spacing: .09em;
+}
+.brief-message p {
+  max-width: 77ch;
+  margin-top: 4px;
+  line-height: 1.42;
+  text-wrap: balance;
+}
+.brief-signal {
+  display: none;
+  color: #5dc3c5;
+  opacity: .6;
+  width: 21%;
+  margin: 0 3% 0 auto;
+}
+@media (min-width: 1100px) {
+  .brief-signal { display: block; }
+}
+@media (max-width: 560px) {
+  .brief-feed { flex-basis: 82px; align-self: flex-start; margin: 10px 0 10px 9px; border: 1px solid #5c96a0; }
+  .brief-feed img { height: 86px; }
+  .brief-message { font-size: .91rem; padding-inline: 10px; }
+}
 .route-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
 }
