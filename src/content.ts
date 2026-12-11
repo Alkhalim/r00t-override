@@ -389,8 +389,8 @@ define(
   1,
   "self",
   "guard",
-  "Gain 2 Buffer, or 4 if an earlier Command in this queue targeted a Daemon.",
-  "Gain 3 Buffer, or 5 if an earlier Command in this queue targeted a Daemon.",
+  "Gain 2 Buffer. Gain 4 instead after a Daemon-targeting Command, or 5 after a gate-targeting Command opened a lock this cycle.",
+  "Gain 3 Buffer. Gain 5 instead after a Daemon-targeting Command, or 6 after a gate-targeting Command opened a lock this cycle.",
   "Spec Ops",
 );
 define(
@@ -821,8 +821,8 @@ define(
   2,
   "self",
   "cloak",
-  "Hit every online Daemon for 1, then gain 3 Mask.",
-  "Hit every online Daemon for 1, then gain 4 Mask.",
+  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 4 instead. Gain 3 Mask.",
+  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 4 instead. Gain 4 Mask.",
   "Spec Ops",
 );
 define(

@@ -86,6 +86,22 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
+### Spec Ops lock payoffs
+
+On the second Perimeter sample at `b3bd588`, random and lock drafts shared ten wins. Random alone won three seeds and locks alone won two. The lock pilot ended 23 of its 24 runs without Phase Lock, the Driver that adds damage to each direct hit. Random decks kept it in 19 runs. Ten of the lock deck's twelve losses came from Strain. It cleared the Shell Root in three of nine visits. On five of the six Shell losses, the Black Pylon still held two locks at defeat.
+
+Pulse Guard now gives 5 Buffer (6 patched) if an earlier Command targeted the gate and opened a lock this cycle. Ghost Field hits a Daemon holding locks for 4 once the half-gate relay has tripped. Both use the ordinary queue forecast. The comparisons use identical starting seeds, the same Breach Rig and the same draft and combat policies across versions.
+
+| Draft | First 48, before → after | Second 24, before → after | Fresh 48, before → after |
+| --- | ---: | ---: | ---: |
+| Random | 23 → 26 | 13 → 13 | 24 → 28 |
+| Lock-focused | 31 → 39 | 12 → 17 | 33 → 38 |
+| Damage-focused | 42 → 45 | 19 → 19 | 43 → 44 |
+
+Across the first two sets the revised lock deck opened the Root gate in 54 of its 56 wins. On the second set it kept all twelve previous wins, converted five Root losses, and cleared Shell in six of ten visits. With only Pulse Guard revised, the lock pilot won 32/48 and 15/24. With only Ghost Field revised, it won 37/48 and 14/24.
+
+To reproduce, use the playtest command below with `--run-details`, builds `random`, `breach`, and `pressure`, and seed/count pairs 91357/48, 48629/24, and 221701/48. Each series steps by 1699. The fresh set was reserved until both card rules were selected. The pilot chooses its usual routes, so decisions can diverge after a changed outcome. These are automated playthroughs.
+
 ### Spec Ops Breach Rig comparison
 
 The original Breach Rig opened two locks and granted one Mask on the first direct hit every cycle. In 48 Perimeter runs with random drafts it opened 1,569 locks and granted 835 Mask across 885 combat cycles. Moving only the Mask to the second hit still produced 35 wins. The revised rig opens one lock on each of the first two direct hits and grants its Mask on the second. Multi-hit commands and Replays count.

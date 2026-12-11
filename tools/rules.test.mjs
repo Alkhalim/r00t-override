@@ -1680,6 +1680,74 @@ test("Breach Rig previews both hits across slots, caps the payout, and resets ne
     ["−1 lock"],
   );
 });
+test("Pulse Guard rewards an actual gate opening and respects queue order", () => {
+  for (const up of [false, true]) {
+    for (const [sequence, expected] of [
+      ["gate first", 5],
+      ["daemon first", 4],
+      ["guard first", 2],
+      ["held gate", 2],
+    ]) {
+      const g = battle(["crack", "harness"], "specops");
+      g.gear = ["breachrig"];
+      g.deck[1].up = up;
+      const f = g.foes[0];
+      Object.assign(f, { id: "pylon", max: 18, hp: 18 });
+      if (sequence === "held gate") g.gate = 2;
+      if (sequence === "guard first") queue(g, 1);
+      queue(g, 0, sequence === "daemon first" ? f.uid : "gate");
+      if (sequence !== "guard first") queue(g, 1);
+      const forecast = queueForecast(g);
+      let buffer;
+      execute(g, (state, beat) => {
+        if (beat.kind === "card" && beat.uid === 101) buffer = state.buffer;
+      });
+      assert.equal(buffer, expected + Number(up), sequence);
+      assert.deepEqual(g, forecast.final);
+      assert.ok(!g.flags.includes("openedGateCommand"));
+    }
+  }
+});
+test("Ghost Field checks the relay before firing and singles out active interlocks", () => {
+  for (const up of [false, true]) {
+    for (const gateFirst of [true, false]) {
+      const g = battle(["crack", "smoke"], "specops");
+      g.deck[1].up = up;
+      g.gear = ["breachrig"];
+      g.gateMax = 10;
+      g.gate = 6;
+      const f = g.foes[0];
+      g.foes = ["pylon", "mirror", "warden", "uplink"].map((id, i) => ({
+        ...f,
+        id,
+        uid: f.uid + i,
+        hp: id === "warden" ? 9 : 18,
+        max: 18,
+        buffer: Number(id === "mirror"),
+        plate: 0,
+      }));
+      if (gateFirst) queue(g, 0, "gate");
+      queue(g, 1);
+      if (!gateFirst) queue(g, 0, "gate");
+      const forecast = queueForecast(g);
+      let snapshot;
+      execute(g, (state, beat) => {
+        if (beat.kind === "card" && beat.uid === 101)
+          snapshot = [state.mask, ...state.foes.map((f) => f.hp)];
+      });
+      // The rig can trip the relay during the volley. Only a relay already
+      // tripped when Ghost Field fires empowers this Command.
+      assert.deepEqual(snapshot, [
+        4 + Number(up),
+        gateFirst ? 14 : 17,
+        gateFirst ? 15 : 18,
+        8,
+        17,
+      ]);
+      assert.deepEqual(g, forecast.final);
+    }
+  }
+});
 test("queue moves keep targets bound to commands and affect chained effects", () => {
   const g = battle(["jab", "repeat"]);
   const f = g.foes[0];

@@ -982,6 +982,18 @@ function runBatch(runner, kind, rank) {
         won: g.phase === "won",
         turns: g.turns,
         route: [...g.path],
+        depth: g.depth + 1,
+        root: g.activeRoot,
+        gate: g.gate,
+        gateMax: g.gateMax,
+        held: protectedLocks(g),
+        foes: alive(g).map(({ id, hp, max, buffer }) => ({
+          id,
+          hp,
+          max,
+          buffer,
+        })),
+        deck: g.deck.map(({ id, up }) => ({ id, up })),
         ending: g.ending,
       });
     kills += g.kills;

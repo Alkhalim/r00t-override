@@ -1268,6 +1268,7 @@ function cmd(
     log(g, CARDS[c.id].name + ": target already offline.");
     return;
   }
+  const gateBefore = g.gate;
   switch (c.id) {
     case "badsector": {
       const roll = resolveRoll(g, c, event, sampleFace);
@@ -1360,10 +1361,12 @@ function cmd(
       hit(g, f, 2 + u);
       if (f && f.hp <= 0 && nodeOnce(g, "salvage")) pay(g, 3);
       break;
-    case "smoke":
-      for (const a of alive(g)) hit(g, a, 1);
+    case "smoke": {
+      const relayTripped = g.nodeFlags.includes("gateJam");
+      for (const a of alive(g)) hit(g, a, relayTripped && interlock(a) ? 4 : 1);
       g.mask += 3 + u;
       break;
+    }
     case "harvest":
       if (f) {
         const amount = Math.min(2, f.rot);
@@ -1403,7 +1406,8 @@ function cmd(
       hit(g, f, 2 + u + (f && f.plate > 0 ? 2 : 0));
       break;
     case "harness":
-      g.buffer += (g.flags.includes("earlierFoe") ? 4 : 2) + u;
+      if (g.flags.includes("openedGateCommand")) g.buffer += 5 + u;
+      else g.buffer += (g.flags.includes("earlierFoe") ? 4 : 2) + u;
       break;
     case "biopsy":
       if (f) corrupt(g, f, (g.strain >= 5 ? 3 : 1) + u);
@@ -1523,6 +1527,7 @@ function cmd(
       if (f && f.hp <= 0) open(g, 2);
       break;
   }
+  if (target === "gate" && g.gate < gateBefore) once(g, "openedGateCommand");
 }
 function cleared(g: Game) {
   return g.gate <= 0 || alive(g).length === 0;
