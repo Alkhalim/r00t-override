@@ -39,6 +39,8 @@ import {
   selectRoute,
   prepareRig,
   takeClear,
+  serviceReason,
+  takeService,
   vaultOffers,
   node,
   usedSlots,
@@ -61,9 +63,9 @@ const poolOption = option("--pool", "fresh");
 const shopOption = option("--shop", "mixed");
 const preferredGear = option("--prefer-gear", "");
 const tactic = option("--tactic", "balanced");
-const stops = option("--stops", "standard");
-if (!["standard", "replace", "extra", "limited"].includes(stops))
-  throw Error("Use --stops standard|replace|extra|limited");
+const stops = option("--stops", "live");
+if (!["live", "standard", "replace", "extra", "limited"].includes(stops))
+  throw Error("Use --stops live|standard|replace|extra|limited");
 const forecastSlotLimit = args.includes("--no-overload") ? 3 : 4;
 if (
   !Number.isInteger(seeds) ||
@@ -498,6 +500,29 @@ function encounter(g, random, stats) {
 }
 // A nine-stop route still has six fights. Separate service randomness keeps
 // the shop stock from advancing the combat and reward streams.
+function playService(g, stats) {
+  const score = (op) => {
+    if (op.startsWith("gear-"))
+      return shopOption === "closed" ? 0 : 5 + gearValue(g, op.slice(5));
+    if (op === "scrub") return Math.min(2, g.trace);
+    if (op === "reboot") return 2;
+    if (op === "benchPatch") return 1.5;
+    if (op === "mapping") return 1.4;
+    if (op === "quiet") return g.pings > 0 ? 1.2 : 0.8;
+    if (op === "buffer") return g.strain > 4 ? 1.2 : 0.8;
+    return 1;
+  };
+  const pick =
+    g.services[g.depth].offers
+      .filter((id) => !serviceReason(g, id) && score(id) > 0)
+      .sort((a, b) => score(b) - score(a))[0] ?? "leave";
+  const target = pick === "benchPatch" ? patchOffer(g)[0].uid : undefined;
+  const before = g.cash;
+  if (!takeService(g, pick, target)) throw Error("Rejected map stop");
+  stats.spend += before - g.cash;
+  bump((stats.services ??= {}), pick);
+  if (pick.startsWith("gear-")) bump(stats.purchases, pick.slice(5));
+}
 function serviceStop(g, stats) {
   const counts = (stats.services ??= {});
   const random = die(g.seed ^ Math.imul(g.depth, 0x9e3779b9));
@@ -1006,6 +1031,10 @@ function runBatch(runner, kind, rank) {
         : pilot;
       if (++safety > 250)
         throw Error("Simulation stopped after 250 phase changes");
+      if (g.servicePending) {
+        playService(g, stats);
+        continue;
+      }
       if (g.phase === "route") {
         prefixes[g.depth]?.update(
           JSON.stringify([
@@ -1046,6 +1075,11 @@ function runBatch(runner, kind, rank) {
             : undefined;
         if (!takeClear(g, undefined, salvage))
           throw Error("Rejected clearance");
+        if (stops !== "live" && g.servicePending) {
+          delete g.services;
+          delete g.servicePending;
+          g.phase = "event";
+        }
         if (salvage) bump(stats.edits, "vault");
       } else if (g.phase === "fight") {
         if (

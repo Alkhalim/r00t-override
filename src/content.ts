@@ -233,8 +233,8 @@ define(
   1,
   "self",
   "guard",
-  "Gain 2 Buffer.",
-  "Gain 4 Buffer.",
+  "Gain 3 Buffer.",
+  "Gain 5 Buffer.",
   "Neutral",
   "base",
 );
@@ -401,7 +401,7 @@ define(
   "foe",
   "corrupt",
   "Apply 2 Corruption.",
-  "Apply 3 Corruption.",
+  "Apply 2 Corruption, or 3 if the target has none.",
   "Biohacker",
 );
 define(
@@ -422,8 +422,8 @@ define(
   1,
   "foe",
   "corrupt",
-  "Apply 1 Corruption, or 3 if your Strain is 5 or higher.",
-  "Apply 2 Corruption, or 4 at 5 or more Strain.",
+  "Apply 1 Corruption, or 3 if your Strain is 6 or higher.",
+  "Apply 2 Corruption, or 4 at 6 or more Strain.",
   "Biohacker",
 );
 define(
@@ -535,7 +535,7 @@ define(
   "Overload costs 1 less Strain while installed (minimum 1).",
   "Neutral",
   "field",
-  3,
+  4,
 );
 define(
   "wash",
@@ -566,8 +566,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 2 locks if preceded by an Operator, otherwise 1.",
-  "Open 3 locks if preceded by an Operator, otherwise 1.",
+  "Open 1 lock, or 3 after an Operator.",
+  "Open 2 locks, or 3 after an Operator.",
   "Underground",
 );
 define(
@@ -640,7 +640,7 @@ define(
   "graft",
   "Live Graft",
   "Command",
-  2,
+  1,
   "self",
   "corrupt",
   "Heal 2 Strain. Add 1 partial Trace.",
@@ -799,8 +799,8 @@ define(
   1,
   "foe",
   "operator",
-  "Hit for 1–3. After an Operator, add 2 damage and gain 2 Mask.",
-  "Hit for 2–4. After an Operator, add 2 damage and gain 2 Mask.",
+  "Hit for 1–3. After an Operator, add 2 damage and gain 1 Mask.",
+  "Hit for 2–4. After an Operator, add 2 damage and gain 1 Mask.",
   "Underground",
 );
 define(
@@ -821,8 +821,8 @@ define(
   2,
   "self",
   "cloak",
-  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 4 instead. Gain 3 Mask.",
-  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 4 instead. Gain 4 Mask.",
+  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 3 instead. Gain 3 Mask.",
+  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 3 instead. Gain 4 Mask.",
   "Spec Ops",
 );
 define(
@@ -908,8 +908,8 @@ define(
   1,
   "gate",
   "driver",
-  "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 2 locks instead.",
   "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 3 locks instead.",
+  "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 4 locks instead.",
 );
 define(
   "groundwire",
@@ -939,7 +939,7 @@ define(
   "foe",
   "attack",
   "Hit for 2. Every third shot pierces for 5. Fault primes it immediately.",
-  "Hit for 3. Every third shot pierces for 6. Fault primes it immediately.",
+  "Hit for 3. Every third shot pierces for 5. Fault primes it immediately.",
   "Corpo",
 );
 define(

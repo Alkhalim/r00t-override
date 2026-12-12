@@ -81,7 +81,6 @@ import {
   openingScan,
   equipRig,
   selectRoute,
-  routeOptions,
   vaultOffers,
   reinforced,
   node,
@@ -95,6 +94,13 @@ import {
   overloadCost,
   enqueue,
   takeClear,
+  SERVICE_NAMES,
+  COMBAT_STOPS,
+  stopIndex,
+  serviceInfo,
+  serviceOffers,
+  serviceReason,
+  takeService,
   applyEvent,
   rareOffer,
   eventReason,
@@ -260,7 +266,7 @@ function titleContext() {
   if (g.phase === "fight") return node(g).name;
   const labels = {
     loadout: "Rig setup",
-    route: "Partition selector",
+    route: g.servicePending ? SERVICE_NAMES[g.depth] : "Partition selector",
     edit: editKind(g) === "patch" ? "Patch compiler" : "Routine library",
     clear: "Layer clear",
     event: "Service interrupt",
@@ -314,7 +320,7 @@ function intro() {
     ),
   ).join("");
   return `<div class="wrap lobby">
- ${g ? `<div class="resume"><div><b>${finished ? (g.phase === "won" ? "Registry restored" : "Connection lost") : "Run in progress"}</b><span>${RUNNERS[g.runner].name} · Layer ${g.depth + 1}/6 · ${DIFFICULTIES[g.rank].name}</span></div>${btn("resume", finished ? "View run result" : "Resume run", finished ? "btn" : "primary")}</div>` : ""}
+ ${g ? `<div class="resume"><div><b>${finished ? (g.phase === "won" ? "Registry restored" : "Connection lost") : "Run in progress"}</b><span>${RUNNERS[g.runner].name} · Stop ${stopIndex(g) + 1}/9 · ${DIFFICULTIES[g.rank].name}</span></div>${btn("resume", finished ? "View run result" : "Resume run", finished ? "btn" : "primary")}</div>` : ""}
  <div class="dossier-grid" aria-label="Select your runner">${portraits}</div>
  <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite(GEAR_ART, LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
 }
@@ -374,7 +380,11 @@ function status() {
 }
 function pathbar() {
   const x = g!;
-  return `<div class="pathbar"><div aria-label="Layer ${x.depth + 1} of 6" class="track">${NODES.map((_, i) => `<span title="${LAYERS[i]}" class="${i < x.depth ? "done" : i === x.depth ? "current" : ""}"></span>`).join("")}</div><span>Layer ${pad(x.depth + 1)} / ${LAYERS[x.depth]}</span><span class="difficulty">${DIFFICULTIES[x.rank].name}</span></div>`;
+  const index = stopIndex(x);
+  const stops = LAYERS.flatMap((layer, i) =>
+    SERVICE_NAMES[i] ? [SERVICE_NAMES[i], layer] : [layer],
+  );
+  return `<div class="pathbar"><div aria-label="Stop ${index + 1} of 9" class="track">${stops.map((name, i) => `<span title="${name}" class="${i < index ? "done" : i === index ? "current" : ""} ${COMBAT_STOPS.includes(i) ? "" : "service-mark"}"></span>`).join("")}</div><span>Stop ${pad(index + 1)} / ${stops[index]}</span><span class="difficulty">${DIFFICULTIES[x.rank].name}</span></div>`;
 }
 function screenIntro(_eye: string, title: string, body: string) {
   return `<div class="screen-intro"><h1>${title}</h1><p>${body}</p></div>`;
@@ -425,22 +435,68 @@ function watchRule(depth: number, id: string, seed: number) {
   if (!w) return "";
   return `Open ${w.locks} locks or deal ${w.damage} Integrity damage this cycle to prevent ${w.strength} ${w.report ? "Trace (Mask blocks)" : "Feedback (Buffer blocks)"}.`;
 }
+function servicePanel(x: Game, map: ReturnType<typeof systemMap>) {
+  const { depth, id } = map.service!;
+  const offer = serviceInfo(x, depth, id);
+  const reason = map.current ? serviceReason(x, id) : "";
+  const past = depth <= x.depth && !map.current;
+  const status = map.current
+    ? "Choose one"
+    : past
+      ? x.services?.[depth]?.picked === id
+        ? "Taken"
+        : "Bypassed"
+      : "Preview";
+  const price = offer.price ? "₠ " + offer.price : "Free";
+  const action = map.current
+    ? btn(
+        "service",
+        reason ||
+          (offer.hardware
+            ? "Fit module"
+            : id === "benchPatch"
+              ? "Choose card"
+              : offer.name),
+        "primary",
+        id,
+        !!reason,
+      ) + btn("service", "Pass", "btn", "leave")
+    : btn("inspectnode", "Return to " + map.returnTitle, "btn", map.returnId);
+  return `<div class="system-route">${map.markup}<article class="route-card map-inspector service-panel" aria-label="Service details">
+    <div class="map-address">${SERVICE_NAMES[depth]} / ${status}</div>
+    <h2 class="window-title">${offer.name}</h2>
+    <div class="service-image">${sprite(offer.hardware ? GEAR_ART : EVENT_ART, offer.art)}</div>
+    <div class="service-quote"><b>${price}</b><span>Balance ₠ ${x.cash}</span></div>
+    <p>${offer.desc}</p>
+    ${
+      map.current
+        ? `<div class="route-comparison service-options">${serviceOffers(
+            x,
+            depth,
+          )
+            .map((key) => {
+              const option = serviceInfo(x, depth, key);
+              return `<button data-a="inspectnode" data-v="service-${depth}-${key}" aria-pressed="${key === id}">${sprite(option.hardware ? GEAR_ART : EVENT_ART, option.art)}<span>${option.name}</span><b>${option.price ? "₠ " + option.price : "Free"}</b></button>`;
+            })
+            .join("")}</div>`
+        : ""
+    }
+    ${!map.current && !past ? "<small>Offers update on arrival based on your rig.</small>" : ""}
+    <div class="map-connect">${action}${btn("mapfocus", "Back to map", "textbtn map-back")}</div>
+  </article></div>${rootBrief(x, x.depth < 5)}`;
+}
 function route() {
   const x = g!;
   const map = systemMap(x, inspectedPartition);
   const { depth, selected: n } = map;
-  const current = depth === x.depth;
+  const current = map.current;
+  if (map.service) return servicePanel(x, map);
   const layer = LAYERS[depth];
   const watch = watchRule(depth, n.id, x.seed);
   const protocol = depth === 5 ? ROOT_PROFILES[rootProfile(x.seed)] : undefined;
   const action = current
     ? btn("route", "Connect to " + n.name, "primary", n.id)
-    : btn(
-        "inspectnode",
-        "Return to " + LAYERS[x.depth],
-        "btn",
-        routeOptions(x)[0].id,
-      );
+    : btn("inspectnode", "Return to " + map.returnTitle, "btn", map.returnId);
   const rewards = n.vault ? vaultOffers(x, depth).map((id) => CARDS[id]) : [];
   return `${x.depth === 0 ? missionBrief() : ""}<div class="system-route">${map.markup}<article class="route-card map-inspector" aria-label="Partition details">
     <div class="map-address">${layer} / ${current ? "Available" : x.path[depth] === n.id ? "Cleared" : depth < x.depth ? "Bypassed" : "Ahead"}</div><h2 class="window-title">${n.name}</h2>
@@ -839,7 +895,7 @@ function clearScreen() {
   <div class="result-stats"><div class="payout"><span>Contract paid</span><b>+₠ ${x.lastPay}</b></div><div><span>Cycles</span><b>${x.cycle}</b></div><div><span>Confirmed pings</span><b>${x.pings} / 3</b></div></div>
   ${archive ? `<section class="archive"><h2>Archive patch</h2>${patchChoices(x, "archivepatch")}</section>` : ""}
   ${loot.length ? `<section class="vault-reward"><h2>Recover one program</h2><div class="draft">${loot.map((id) => artCard(CARDS[id], { act: "salvage" })).join("")}</div></section>` : ""}
-  <div class="actions">${btn("clear", loot.length ? "Leave both programs" : archive ? "Skip archive patch" : "Continue to " + next.name + " →", archive || loot.length ? "btn" : "primary")}</div>`;
+  <div class="actions">${btn("clear", loot.length ? "Leave both programs" : archive ? "Skip archive patch" : "Continue to " + (SERVICE_NAMES[x.depth + 1] ?? next.name) + " →", archive || loot.length ? "btn" : "primary")}</div>`;
 }
 function eventScreen() {
   const x = g!,
@@ -875,6 +931,7 @@ function patchChoices(x: Game, action: string) {
 }
 function shopScreen() {
   const x = g!;
+  if (!x.shop.length && editKind(x) !== "patch") return "";
   return `<aside class="market"><div class="section-title slim"><span class="eyebrow">Rig modules</span><b>₠ ${x.cash}</b></div>${x.shop
     .map((id) => {
       const h = GEAR[id],
@@ -994,7 +1051,7 @@ function artKey() {
   return `<details class="art-key"><summary>Read the card art</summary><div class="art-key-grid">${groups.map((g) => `<figure data-kind="${g.type}"><figcaption><b class="type-key-title" data-kind="${g.type}">${g.type}${typeIcon}</b><small>${g.rule}</small></figcaption><div class="key-examples">${g.ids.map((id) => `<div>${artField(CARDS[id])}<span>${CARDS[id].name}</span></div>`).join("")}</div></figure>`).join("")}</div></details>`;
 }
 function glossary() {
-  return `<div class="manual">${effectKey()}${artKey()}${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. Forecast shows the possible outcomes for this cycle and the odds when a Command rolls on execution. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. The linked slot number appears on their strip. Select Forecast to inspect each card’s effects and any unused slots. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards, spanning at least two types. Drafting a card with a known partner brings an eligible partner into the next library if your deck is missing it. Every cleared layer earns a draft. Add a card or replace a starter. If earlier rewards put you ahead of the current target, you can skip and preload an existing card. Before layers 3, 5 and 6, the compiler offers a free upgrade from up to three cards. You enter Root with at least five acquired copies and three upgraded copies in your program. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
+  return `<div class="manual">${effectKey()}${artKey()}${soundCheck()}<section><h3>One job, six layers</h3><p>Your deck is the program running inside Meridian’s Neural Mesh. Choose one partition in each layer. Visit a relay after Ingress, a merchant after Memory and a workshop before Root. Take one offer or pass at each stop. Feedback from security programs travels through your neural link and adds Strain after Buffer. Open the gate by removing all its locks, or take every Daemon to zero Integrity. A Warden holds the last lock and a Black Pylon holds the last two while above half Integrity. Opening half the gate jams the first online Daemon once per layer. Clear the root partition to win.</p></section><section><h3>One cycle</h3><p>Draw five. Drag a card onto a queue strip or click it to append it. Dropping on a filled strip inserts before it. An empty strip adds the card to the next free position. On touch, drag the artwork or title. If prompted, choose a highlighted target to connect the cable. Fill up to three slots. Queued cards resolve in numbered order, then surviving Daemons act in screen order. Forecast shows the possible outcomes for this cycle and the odds when a Command rolls on execution. To reorder a queued card, drag its strip in the patch panel or its numbered badge in the hand. With a grip focused, use the arrow keys. Each cable connects one program to Execute. A two-slot card has a double-height strip and a heavy cable. It executes once. Use × to remove a card.</p><p>Overload arms a fourth slot. You pay its Strain cost when executing a four-slot queue. Operators need a Command immediately before them. The linked slot number appears on their strip. Select Forecast to inspect each card’s effects and any unused slots. If a target is already offline, the hit is spent.</p></section><section><h3>Trace, pings and Strain</h3><p>Every ${runnerLimits(hangar || !g ? runner : g.runner).trace} partial Trace confirms a ping. The third ping loses the run. Strain reaches its limit at ${runnerLimits(hangar || !g ? runner : g.runner).strain}. Both carry between layers. Unused Mask and Buffer expire each cycle. Starting at cycle 6, every unresolved cycle adds 2 Trace from a Mesh sweep.</p></section><section><h3>Drivers and counters</h3><p>Drivers work immediately. At cycle end, each loses 1 Runtime, including the installation cycle. Remaining Runtime carries to the next layer. At zero the Driver is spent for the run. A Driver can also be drained by a Reaper or Discharge.</p><dl><dt>Buffer / Mask</dt><dd>Block direct damage / incoming reports. Neither absorbs Overload.</dd><dt>Plating / Fault</dt><dd>Plating spends a stack to reduce each direct hit by 1. The next direct hit spends all Fault for bonus damage.</dd><dt>Corruption / Amplify</dt><dd>After Daemons act, Corruption deals its stacks as Integrity damage and decays by 1. Amplify raises a Coil’s damage per hit.</dd><dt>Tagged</dt><dd>Add the accumulated Tags to the next report. An unblocked report spends them.</dd></dl></section><section><h3>Economy and progression</h3><p>Layer pay is 4 e-cash plus 1 per Daemon disabled, up to 2 extra. Some partitions offer bonus pay or link recovery. Some cards and hardware earn more. Routine libraries offer one signature and two shared cards, spanning at least two types. Drafting a card with a known partner brings an eligible partner into the next library if your deck is missing it. Every cleared layer earns a draft. Add a card or replace a starter. If earlier rewards put you ahead of the current target, you can skip and preload an existing card. Before layers 3, 5 and 6, the compiler offers a free upgrade from up to three cards. You enter Root with at least five acquired copies and three upgraded copies in your program. Hardware is available at both. Some service interrupts remove cards. On reinforced partitions, hostile hits and reports have +1 strength, already included in their displayed values. An archive cleared by cycle 3 offers a free patch. Run money resets. Cosmetics, new module choices, and class-specific difficulty ranks stay in your registry.</p></section><section><h3>Keyboard and saving</h3><p>1–6 select a hand card. Use Tab and Enter to target, rearrange, or execute. Escape cancels targeting or closes a panel. Progress saves after actions in this browser. You can leave a run and resume from the runner directory.</p></section></div>`;
 }
 function recentRuns() {
   if (!profile.finished.length) return "";
@@ -1610,6 +1667,16 @@ function action(a: string, v: string, position?: number) {
     case "equip":
       equipRig(x, rigPicks);
       break;
+    case "service":
+      if (v === "benchPatch") {
+        showModal("benchPatch");
+        return;
+      }
+      if (takeService(x, v)) {
+        inspectedPartition = "";
+        tell(x.history.at(-1)!);
+      }
+      break;
     case "route":
       selectRoute(x, v);
       inspectedPartition = "";
@@ -1692,7 +1759,14 @@ function action(a: string, v: string, position?: number) {
       break;
     case "eventpatch":
       closeModal();
-      if (applyEvent(x, "benchPatch", +v)) tell(x.history.at(-1)!);
+      if (
+        x.servicePending
+          ? takeService(x, "benchPatch", +v)
+          : applyEvent(x, "benchPatch", +v)
+      ) {
+        inspectedPartition = "";
+        tell(x.history.at(-1)!);
+      }
       break;
     case "eventcut":
     case "eventruntime":
@@ -1751,6 +1825,14 @@ function action(a: string, v: string, position?: number) {
       ? x.history.at(-1)
       : "",
   );
+  if ((a === "service" || a === "eventpatch") && x.phase === "route") {
+    const port = app.querySelector<HTMLElement>(
+      ".mesh-node.live[aria-pressed=true]",
+    );
+    port?.scrollIntoView({ block: "nearest" });
+    if (keyboardMode) port?.focus();
+    return;
+  }
   if (changedService) {
     const heading = app.querySelector<HTMLElement>(".screen-intro h1");
     heading?.scrollIntoView({ block: "nearest" });

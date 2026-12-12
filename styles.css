@@ -4376,3 +4376,45 @@ body {
 }
 @keyframes register-pulse { from { filter:brightness(2.4); } to { filter:brightness(1); } }
 @keyframes slot-seat { from { scale:1.3; } to { scale:1; } }
+
+/* Six security layers linked by three service stops. */
+.mesh-map { --pitch:clamp(69px,8.35vh,94px); }
+.mesh-node.service-port:not(.visited):not([aria-pressed=true]) {
+  background:linear-gradient(112deg,#183d42,#112633);
+  border-left-color:#61ded5;
+  color:#b5eee9;
+}
+.service-port.live:not([aria-pressed=true]) { box-shadow:inset 0 0 12px #5fe0d222,0 0 8px #f4b74533; }
+.service-port .port-copy small { color:#8feee1; }
+.service-panel .window-title { background-color:#71dfd2; }
+.service-panel .service-image {
+  display:grid;place-items:center;min-height:145px;
+  background:radial-gradient(ellipse,#22707566,transparent 70%),repeating-linear-gradient(0deg,#162536 0 2px,#111c2c 2px 4px);
+}
+.service-image .sprite { width:80%;height:clamp(130px,19vh,220px);object-fit:contain;filter:drop-shadow(0 6px 6px #0007); }
+.service-quote { display:flex;justify-content:space-between;padding:10px 14px;font: .9rem var(--mono);background:#101b28;color:#94e6d9; }
+.service-panel > p,.service-panel > small { margin: 10px 14px; }
+.service-panel > small { color:var(--muted); }
+.track .service-mark { transform:rotate(45deg) scale(.72); }
+.edit-layout:not(:has(.market)) { grid-template-columns: minmax(0,1fr); }
+@media(min-width:761px) {
+  .map-inspector { position:sticky;top:10px; }
+}
+@media(max-width:980px) {
+  .mesh-map { --pitch:88px; }
+  .service-port .port-copy strong { font-size:.8rem;overflow-wrap:anywhere; }
+}
+@media(max-width:420px) {
+  .mesh-map { --pitch:96px; }
+  .service-port .port-copy strong { font-size:.75rem; }
+}
+
+
+.service-options .sprite { width:32px; height:30px; object-fit:contain; }
+.service-options button b { color:#91eee2; }
+.service-panel .map-connect { margin-top:8px; }
+.service-port .port-copy strong { font-size:clamp(.76rem,2cqw,.95rem); }
+@media(min-width:761px) and (max-height:740px) {
+  .service-image .sprite {height:118px;}
+  .service-panel .service-image {min-height:120px;}
+}

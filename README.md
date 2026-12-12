@@ -8,7 +8,9 @@ Open **index.html** in a modern desktop or mobile browser. Keep it alongside **g
 
 Choose a runner and fit the offered equipment. John Runner briefs you on the ferry job as you choose your first partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. Select the forecast to inspect individual instructions in execution order. It shows linked Commands, resource changes, offline targets and unused slots. Clear the gate or disable every Daemon to resolve a layer.
 
-Each of the five stops before Root has a routine library. Choose among one class signature and two shared cards. Install your pick or trade in a starter to keep your program lean. If an event has put you ahead of the acquisition target, you can skip and preload an eligible card into the next hand. Before layers 3, 5 and 6, the patch compiler also offers a free upgrade with a before-and-after comparison for up to three eligible cards. It sells one extra patch for 6 e-cash. The library keeps track of the copies actually in your program and offers catch-up picks if you cut one. Entering Root requires at least five acquired copies and three upgraded copies. A card can count toward both totals. Hardware is available throughout.
+The map has nine stops. Six are combat layers. The relay after Ingress offers free support, the merchant after Memory sells one module, and the workshop before Root offers paid services. Each shows three seeded offers. Take one or pass. Offers lock when you arrive and survive a reload. The merchant replaces the hardware shop in the following library.
+
+Each of the first five battles earns a routine library. Choose among one class signature and two shared cards. Install your pick or trade in a starter to keep your program lean. If an event has put you ahead of the acquisition target, you can skip and preload an eligible card into the next hand. Before layers 3, 5 and 6, the patch compiler also offers a free upgrade with a before-and-after comparison for up to three eligible cards. It sells one extra patch for 6 e-cash. The library keeps track of the copies actually in your program and offers catch-up picks if you cut one. Entering Root requires at least five acquired copies and three upgraded copies. A card can count toward both totals. Hardware is available throughout.
 
 A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
 
@@ -35,7 +37,7 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Spec Ops | 21 | 6 | Breach Rig | The first two direct hits each cycle open 1 lock apiece. The second also grants 1 Mask. Twin Pulse can earn both payouts in one command. |
 | Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
 
-The roster contains 70 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 17 partitions and draws five service interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
+The roster contains 70 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 17 partitions and draws two additional interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
 
 ## Publish on GitHub Pages
 
@@ -86,7 +88,21 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
-### Card and route experiments
+### Nine-stop route and card tuning
+
+Use `node tools/playtest.mjs --seed 91357 --seeds 72 --rank 0 --pool fresh --policy deliberate --fixed-route --paired-decisions --stops live --build scouted --json` and repeat with `--build random`. The control at `dbb73db` used the original six battles. The middle column uses the randomized map with the earlier cards. The final column includes ten card changes. Each cell shows random and scouted wins out of 72 for each pilot.
+
+| Runner | Original | New map | Map and cards |
+| --- | ---: | ---: | ---: |
+| Corpo | 25 / 44 | 20 / 41 | 23 / 42 |
+| Underground | 31 / 46 | 30 / 38 | 30 / 39 |
+| Spec Ops | 46 / 62 | 37 / 65 | 40 / 64 |
+| Biohacker | 34 / 52 | 46 / 59 | 41 / 59 |
+| All runners, 288 per pilot | 136 / 204 | 133 / 203 | 134 / 204 |
+
+The 144 fixed-route Underground gamble seeds starting at 6181 with full die probabilities yielded 97 wins before, 88 on the randomized route and 87 after tuning. The ordinary-route Spec Ops damage pilot won 45/48, 20/24 and 39/48 on seed sets 91357, 48629 and 221701. Its previous totals were 44, 18 and 42. The damage strategy remains strong.
+
+### Earlier card and route experiments
 
 Loaded Cache rerolls the first low roll each cycle. Bad Sector checks for any low roll so far this cycle, including its own original die. It gains 3 Buffer and deals 2 damage to each other Daemon if the check succeeds. Replay checks again. The bonus resets each cycle.
 
@@ -103,7 +119,7 @@ For the map experiment use `--seeds 72 --seed 91357 --policy deliberate --fixed-
 | `--stops replace` · substitute those stops for three interrupts | 168/288 | 245/288 |
 | `--stops limited` · substitute scouting, merchant and workshop | 130/288 | 201/288 |
 
-Recovery offers 3 healing or scrubs 2 partial Trace. The merchant offers three pieces of hardware at regular prices. The clinic heals 4 for ₠4 or reboots a spent Driver for ₠2. The limited route offers a draw or Trace scrub, moves the next hardware purchase into the merchant, and ends with a ₠3 patch or ₠2 reboot. Every variant retains six fights, five acquisitions and three upgrades by Root. The playable map uses the standard route.
+Recovery offers 3 healing or scrubs 2 partial Trace. The merchant offers three pieces of hardware at regular prices. The clinic heals 4 for ₠4 or reboots a spent Driver for ₠2. The limited route offers a draw or Trace scrub, moves the next hardware purchase into the merchant, and ends with a ₠3 patch or ₠2 reboot. Every variant retains six fights, five acquisitions and three upgrades by Root. The playable map now uses the randomized live route described above. These four experiments reflect the earlier card values.
 
 ### Phase Lock and multi-hit programs
 

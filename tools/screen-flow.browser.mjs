@@ -9,7 +9,6 @@ import {
   selectRoute,
   validTargets,
 } from "../src/engine.ts";
-import { EVENTS } from "../src/missions.ts";
 
 const { chromium } = createRequire(import.meta.url)(
   process.env.PLAYWRIGHT_MODULE || "playwright",
@@ -150,18 +149,20 @@ try {
   await p.reload();
   await click(p, "resume");
   await screen(p, "clear");
-  const next = EVENTS.find((e) => e.id === gate.events[0]);
+
   assert.ok(
-    (await p.locator('[data-a="clear"]').innerText()).includes(next.name),
+    (await p.locator('[data-a="clear"]').innerText()).includes("Relay"),
   );
   await click(p, "clear");
-  await screen(p, "event");
+  await screen(p, "route");
   assert.equal(
     (await state(p)).cash,
     expected.cash,
     "reloading or continuing cannot pay twice",
   );
-  assert.equal((await state(p)).eventId, next.id);
+  assert.ok((await state(p)).servicePending);
+  await click(p, "service");
+  assert.ok(!(await state(p)).servicePending);
   await p.close();
 
   // Hardware reacts to committed actions only. An instant queue keeps its
@@ -452,7 +453,8 @@ try {
       .getAttribute("data-v"),
   );
   await click(archive, "archivepatch");
-  await screen(archive, "event");
+  await screen(archive, "route");
+  assert.ok((await state(archive)).servicePending);
   assert.ok((await state(archive)).deck.find((c) => c.uid === uid).up);
   await archive.close();
 
@@ -486,7 +488,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Verified normal victory dwell, persistent payout, named interrupt, mobile archive, Escape, reduced motion, Instant and both run-loss results.",
+    "Verified normal victory dwell, persistent payout, relay arrival, mobile archive, Escape, reduced motion, Instant and both run-loss results.",
   );
 } finally {
   await browser.close();

@@ -47,6 +47,10 @@ import {
   overloadCost,
   usedSlots,
   takeClear,
+  takeService,
+  serviceOffers,
+  serviceReason,
+  stopIndex,
   vaultOffers,
   buyHardware,
   buyPatch,
@@ -64,6 +68,50 @@ import {
   resumeRefit,
 } from "../src/engine.ts";
 
+test("service offers survive reload, consume one choice, and cannot be bypassed by selecting combat", () => {
+  for (const depth of [1, 3, 5]) {
+    const variants = new Set();
+    for (let seed = 91357; seed < 91357 + 20 * 1699; seed += 1699) {
+      const g = createGame("corpo", seed);
+      g.depth = depth - 1;
+      g.nodeId = routeOptions(g)[0].id;
+      g.phase = "clear";
+      g.cash = 20;
+      g.trace = 2;
+      const rng = g.rng;
+      assert.ok(takeClear(g, null));
+      assert.equal(stopIndex(g), { 1: 1, 3: 4, 5: 7 }[depth]);
+      assert.equal(selectRoute(g, routeOptions(g)[0].id), false);
+      const offers = serviceOffers(g, depth);
+      assert.equal(new Set(offers).size, 3);
+      variants.add([...offers].sort().join());
+      assert.equal(g.rng, rng);
+      assert.equal(takeService(g, "unknown"), false);
+      for (const id of offers) {
+        const saved = JSON.parse(JSON.stringify(g));
+        assert.deepEqual(serviceOffers(saved, depth), offers);
+        assert.equal(serviceReason(saved, id), "");
+        if (depth > 1) {
+          const broke = { ...saved, cash: 0 };
+          assert.equal(takeService(broke, id), false);
+          assert.ok(broke.servicePending);
+        }
+        if (id === "benchPatch")
+          assert.equal(takeService(saved, id, -1), false);
+        assert.ok(takeService(saved, id, patchOffer(saved)[0].uid));
+        assert.equal(takeService(saved, id), false);
+        assert.equal(takeService(saved, "leave"), false);
+        assert.equal(stopIndex(saved), stopIndex(g) + 1);
+        assert.equal(saved.cash === 20, depth === 1);
+        if (id.startsWith("gear-")) assert.ok(saved.gear.includes(id.slice(5)));
+        assert.ok(selectRoute(saved, routeOptions(saved)[0].id));
+        if (depth === 3) assert.deepEqual(saved.shop, []);
+      }
+    }
+    assert.ok(variants.size > 1);
+  }
+});
+
 test("each runner can reach Root with five new copies and three free upgrades in a ten-card deck", () => {
   for (const runner of Object.keys(RUNNERS)) {
     let g = createGame(runner, 8071);
@@ -73,8 +121,8 @@ test("each runner can reach Root with five new copies and three free upgrades in
       g.phase = "clear";
       g.lastArchive = false;
       assert.equal(takeClear(g, null), true);
-      assert.equal(g.phase, "event");
-      g.phase = "route";
+      if (g.servicePending) assert.ok(takeService(g, "leave"));
+      else assert.ok(applyEvent(g, "leave"));
       assert.equal(selectRoute(g, routeOptions(g)[0].id), true);
       assert.equal(editKind(g), "draft");
       assert.equal(requiredPick(g), true);
@@ -1096,7 +1144,7 @@ test("Corpo shots count actual executions across copies and replays and reset on
   execute(g, (state, e) => {
     if (e.kind === "card") hits.push(state.foes[0].hp);
   });
-  assert.deepEqual(hits, [28, 26, 20]);
+  assert.deepEqual(hits, [28, 26, 21]);
   assert.equal(g.revolverShots, 3);
   assert.deepEqual(g, plan.final);
   const resume = JSON.parse(JSON.stringify(g));
@@ -1513,7 +1561,7 @@ test("a Driver carries remaining Runtime across node edits, burns out once, and 
   assert.equal(g.phase, "clear");
   assert.equal(g.drivers[0].time, 2);
   takeClear(g);
-  g.phase = "route";
+  assert.ok(takeService(g, "leave"));
   selectRoute(g, NODES[g.depth][0].id);
   applyEdit(g, "pass");
   assert.ok(!g.hand.includes(100));
@@ -1748,8 +1796,8 @@ test("Ghost Field checks the relay before firing and singles out active interloc
       // tripped when Ghost Field fires empowers this Command.
       assert.deepEqual(snapshot, [
         4 + Number(up),
-        gateFirst ? 14 : 17,
-        gateFirst ? 15 : 18,
+        gateFirst ? 15 : 17,
+        gateFirst ? 16 : 18,
         8,
         17,
       ]);
@@ -1892,14 +1940,15 @@ test("partition scans match the empty opening cycle and leave the live state unc
       }
     }
 });
-test("combining a routine clear with its interrupt immediately awards First Contact", () => {
+test("combining a routine clear with its relay immediately awards First Contact", () => {
   const p = emptyProfile(),
     g = createGame("corpo", 7);
   selectRoute(g, routeOptions(g)[0].id);
   g.gate = 0;
   execute(g);
   takeClear(g, null);
-  assert.equal(g.phase, "event");
+  assert.equal(g.phase, "route");
+  assert.ok(g.servicePending);
   checkProfile(p, g);
   assert.ok(p.goals.includes("firstClear"));
 });
@@ -1982,7 +2031,7 @@ test("Ghost Beat follows the preceding target and Sideband pays for its position
     assert.deepEqual(beats, [
       [19, 20, 0],
       [19 - splash, 20 - splash, 0],
-      [19 - splash, 20 - splash - linkedDamage, 2],
+      [19 - splash, 20 - splash - linkedDamage, 1],
     ]);
 
     const other = battle(["crack", "ghostbeat", "sideband"], "underground");

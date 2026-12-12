@@ -93,6 +93,8 @@ export interface Game {
   log: string[];
   last: string[];
   path: string[];
+  servicePending?: boolean;
+  services?: Record<number, { offers: string[]; picked?: string }>;
   history: string[];
   events: string[];
   eventId: string;
@@ -343,6 +345,9 @@ export function buyHardware(g: Game, id: string) {
     g.cash < GEAR[id].price
   )
     return false;
+  return fitHardware(g, id);
+}
+function fitHardware(g: Game, id: string) {
   g.cash -= GEAR[id].price;
   g.gear.push(id);
   g.history.push("Bought " + GEAR[id].name);
@@ -445,7 +450,11 @@ export function replacementChoices(g: Game) {
   );
 }
 export function selectRoute(g: Game, id: string) {
-  if (g.phase !== "route" || !routeOptions(g).some((n) => n.id === id))
+  if (
+    g.phase !== "route" ||
+    g.servicePending ||
+    !routeOptions(g).some((n) => n.id === id)
+  )
     return false;
   g.nodeId = id;
   if (g.depth === 0) enterNode(g);
@@ -455,6 +464,7 @@ export function selectRoute(g: Game, id: string) {
       g,
       g.fieldPool.filter((id) => !has(g, id)),
     ).slice(0, 2);
+    if (g.depth === 3 && g.services?.[3]) g.shop = [];
     g.paidPatch = false;
     g.phase = "edit";
   }
@@ -1277,7 +1287,7 @@ function cmd(
       const cursor = g.revolverShots ?? 0;
       g.revolverShots = cursor + (f && f.fault > 0 ? 3 - (cursor % 3) : 1);
       const charged = g.revolverShots % 3 === 0;
-      hit(g, f, (charged ? 5 : 2) + u, charged);
+      hit(g, f, charged ? 5 : 2 + u, charged);
       break;
     }
     case "pawnadvance":
@@ -1317,7 +1327,7 @@ function cmd(
       const d = g.drivers[0];
       if (d) {
         expire(g, d, 1);
-        open(g, 2 + u);
+        open(g, 3 + u);
       } else open(g, 1);
       break;
     }
@@ -1349,7 +1359,7 @@ function cmd(
     case "sideband": {
       const linked = previous && CARDS[previous.id].kind === "Operator";
       hit(g, f, cardRoll(g, c)! + (linked ? 2 : 0));
-      if (linked) g.mask += 2;
+      if (linked) g.mask++;
       break;
     }
     case "salvage":
@@ -1358,7 +1368,7 @@ function cmd(
       break;
     case "smoke": {
       const relayTripped = g.nodeFlags.includes("gateJam");
-      for (const a of alive(g)) hit(g, a, relayTripped && interlock(a) ? 4 : 1);
+      for (const a of alive(g)) hit(g, a, relayTripped && interlock(a) ? 3 : 1);
       g.mask += 3 + u;
       break;
     }
@@ -1405,7 +1415,7 @@ function cmd(
       else g.buffer += (g.flags.includes("earlierFoe") ? 4 : 2) + u;
       break;
     case "biopsy":
-      if (f) corrupt(g, f, (g.strain >= 5 ? 3 : 1) + u);
+      if (f) corrupt(g, f, (g.strain >= 6 ? 3 : 1) + u);
       break;
     case "sutures":
       g.buffer += 2 + u;
@@ -1429,7 +1439,7 @@ function cmd(
       hit(g, f, 2 + u);
       break;
     case "brace":
-      g.buffer += 2 + 2 * u;
+      g.buffer += 3 + 2 * u;
       break;
     case "mask":
       g.mask += 2 + 2 * u;
@@ -1453,7 +1463,7 @@ function cmd(
       hit(g, f, 2 + u);
       break;
     case "spore":
-      if (f) corrupt(g, f, 2 + u);
+      if (f) corrupt(g, f, 2 + (f.rot ? 0 : u));
       break;
     case "culture": {
       const dirty = !!f && f.rot > 0;
@@ -1475,7 +1485,7 @@ function cmd(
       hit(g, f, 1 + u);
       break;
     case "echo":
-      open(g, previous && CARDS[previous.id].kind === "Operator" ? 2 + u : 1);
+      open(g, previous && CARDS[previous.id].kind === "Operator" ? 3 : 1 + u);
       break;
     case "forkshot":
       for (const a of alive(g)) hit(g, a, 2 + u);
@@ -1879,6 +1889,100 @@ export function preview(g: Game, sampleFace?: () => number) {
   execute(out, undefined, sampleFace);
   return out;
 }
+export const SERVICE_NAMES: Record<number, string> = {
+  1: "Relay",
+  3: "Merchant",
+  5: "Workshop",
+};
+export const COMBAT_STOPS = [0, 2, 3, 5, 6, 8];
+export function stopIndex(g: Game) {
+  return COMBAT_STOPS[g.depth] - Number(!!g.servicePending);
+}
+export function serviceOffers(g: Game, depth: number) {
+  const saved = g.services?.[depth];
+  if (saved) return saved.offers;
+  const local = { rng: (g.seed ^ Math.imul(depth, 0x9e3779b9)) >>> 0 };
+  if (depth === 1)
+    return shuffled(local, ["scout", "scrub", "buffer", "quiet"]).slice(0, 3);
+  if (depth === 3) {
+    const stock = shuffled(
+      local,
+      g.fieldPool.filter((id) => !has(g, id)),
+    );
+    return [
+      ...stock.map((id) => "gear-" + id),
+      ...shuffled(local, ["mapping", "quiet", "buffer"]),
+    ].slice(0, 3);
+  }
+  if (depth === 5) {
+    const options = shuffled(local, ["mapping", "quiet", "buffer", "scout"]);
+    return [
+      "benchPatch",
+      ...(g.spent.length ? ["reboot"] : []),
+      ...options,
+    ].slice(0, 3);
+  }
+  return [];
+}
+export function serviceInfo(g: Game, depth: number, id: string) {
+  if (id.startsWith("gear-")) {
+    const key = id.slice(5);
+    const h = GEAR[key];
+    return {
+      name: h.name,
+      desc: h.desc,
+      price: h.price,
+      art: key,
+      hardware: true,
+    };
+  }
+  const event = EVENTS.find((e) => e.choices.some((c) => c.op === id))!;
+  const choice = event.choices.find((c) => c.op === id)!;
+  const price =
+    depth === 1 ? 0 : ["benchPatch", "mapping"].includes(id) ? 3 : 2;
+  const driver =
+    id === "reboot" && g.spent.length ? card(g, g.spent.at(-1)!) : undefined;
+  return {
+    name: choice.title,
+    desc: driver
+      ? "Return " + CARDS[driver.id].name + " to your deck."
+      : choice.detail,
+    price,
+    art: event.id,
+    hardware: false,
+  };
+}
+export function serviceReason(g: Game, id: string) {
+  if (
+    !g.servicePending ||
+    g.phase !== "route" ||
+    !g.services?.[g.depth]?.offers.includes(id)
+  )
+    return "Unavailable";
+  const info = serviceInfo(g, g.depth, id);
+  if (g.cash < info.price) return "Need ₠" + info.price;
+  if (info.hardware) return has(g, info.art) ? "Already fitted" : "";
+  if (id === "scrub" && !g.trace) return "No partial Trace";
+  return eventReason(g, id);
+}
+export function takeService(g: Game, id: string, uid?: number) {
+  const stop = g.services?.[g.depth];
+  if (!stop || !g.servicePending || g.phase !== "route" || stop.picked)
+    return false;
+  if (id === "leave") g.history.push("Skipped " + SERVICE_NAMES[g.depth]);
+  else {
+    if (serviceReason(g, id)) return false;
+    const info = serviceInfo(g, g.depth, id);
+    if (info.hardware) fitHardware(g, info.art);
+    else {
+      if (!resolveEvent(g, id, info.name, uid)) return false;
+      if (["scout", "quiet", "buffer"].includes(id)) g.cash -= info.price;
+    }
+  }
+  stop.picked = id;
+  delete g.servicePending;
+  return true;
+}
 export function takeClear(g: Game, patchUid?: number | null, salvage?: string) {
   if (g.phase !== "clear") return false;
   if (salvage && (!node(g).vault || !vaultOffers(g, g.depth).includes(salvage)))
@@ -1902,6 +2006,12 @@ export function takeClear(g: Game, patchUid?: number | null, salvage?: string) {
   g.refit = { step: "draft" };
   if (g.depth === NODES.length - 1) g.freePatches++;
   g.phase = "event";
+  if (SERVICE_NAMES[g.depth]) {
+    const offers = serviceOffers(g, g.depth);
+    (g.services ??= {})[g.depth] = { offers };
+    g.servicePending = true;
+    g.phase = "route";
+  }
   return true;
 }
 export function eventReason(g: Game, op: string): string {
@@ -2001,7 +2111,9 @@ export function applyEvent(g: Game, op: string, uid?: number) {
     eventReason(g, op)
   )
     return false;
-  let desc = ev.choices.find((c) => c.op === op)!.title;
+  return resolveEvent(g, op, ev.choices.find((c) => c.op === op)!.title, uid);
+}
+function resolveEvent(g: Game, op: string, desc: string, uid?: number) {
   switch (op) {
     case "benchPatch": {
       const c = patchOffer(g).find((c) => c.uid === uid);

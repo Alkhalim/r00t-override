@@ -77,6 +77,15 @@ try {
   for (let step = 0; step < 125; step++) {
     g = await state(p);
     if (g.phase === "won" || g.phase === "lost") break;
+    if (g.servicePending) {
+      const available = p
+        .locator(".service-panel [data-a=service]:enabled")
+        .first();
+      await available.click();
+      result.clicks++;
+      if (await sel("eventpatch").count()) await click("eventpatch");
+      continue;
+    }
     if (g.phase === "route") {
       if (process.argv.includes("--vaults")) {
         const vault = p.locator(".mesh-node.vault.live").first();

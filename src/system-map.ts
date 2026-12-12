@@ -1,22 +1,64 @@
-import { openingScan, partitionsAt, type Game } from "./engine.ts";
+import {
+  openingScan,
+  partitionsAt,
+  serviceInfo,
+  serviceOffers,
+  stopIndex,
+  COMBAT_STOPS,
+  SERVICE_NAMES,
+  type Game,
+} from "./engine.ts";
+import { EVENT_ART, GEAR_ART } from "./mesh-art.ts";
 import { FOES } from "./content.ts";
 import { DAEMON_ART } from "./daemon-emitters.ts";
-import { LAYERS } from "./missions.ts";
+import { LAYERS, type NodeDef } from "./missions.ts";
 
 // Each layer shares a routing bus. Every partition can connect to either
 // ordinary partition in the next layer, or to the optional vault there.
 export function systemMap(g: Game, inspecting: string) {
-  const rows = LAYERS.map((_, depth) => partitionsAt(g.seed, depth));
+  const rows: NodeDef[][] = [];
+  const titles: string[] = [];
+  const path: (string | undefined)[] = [];
+  const services = new Map<string, { depth: number; id: string }>();
+  const current = stopIndex(g);
+  LAYERS.forEach((name, depth) => {
+    if (SERVICE_NAMES[depth]) {
+      titles.push(SERVICE_NAMES[depth]);
+      const picked = g.services?.[depth]?.picked;
+      path.push(picked ? "service-" + depth + "-" + picked : undefined);
+      rows.push(
+        serviceOffers(g, depth).map((id) => {
+          const key = "service-" + depth + "-" + id;
+          services.set(key, { depth, id });
+          return {
+            id: key,
+            name: serviceInfo(g, depth, id).name,
+            place: "",
+            brief: "",
+            gate: 0,
+            foes: [],
+          };
+        }),
+      );
+    }
+    rows.push(partitionsAt(g.seed, depth));
+    titles.push(name);
+    path.push(g.path[depth]);
+  });
   const selectedDepth = rows.findIndex((row) =>
     row.some((n) => n.id === inspecting),
   );
-  const depth = selectedDepth < 0 ? g.depth : selectedDepth;
+  const index = selectedDepth < 0 ? current : selectedDepth;
   const selected =
-    rows[depth].find((n) => n.id === inspecting) ?? rows[depth][0];
-  const openings = rows[g.depth].map((node) => ({
-    node,
-    scan: openingScan(g, node.id),
-  }));
+    rows[index].find((n) => n.id === inspecting) ?? rows[index][0];
+  const service = services.get(selected.id);
+  const depth = service?.depth ?? COMBAT_STOPS.indexOf(index);
+  const openings = g.servicePending
+    ? []
+    : rows[current].map((node) => ({
+        node,
+        scan: openingScan(g, node.id),
+      }));
   const traces: string[] = [];
   const sockets: string[] = [];
   const labels: string[] = [];
@@ -27,14 +69,14 @@ export function systemMap(g: Game, inspecting: string) {
     traces.push('<path class="' + state + '" d="' + path + '"/>');
   rows.forEach((row, i) => {
     const cy = i * 100 + 50;
-    const state = i < g.depth ? "visited" : i === g.depth ? "live" : "future";
+    const state = i < current ? "visited" : i === current ? "live" : "future";
     labels.push(
       '<div class="mesh-layer ' +
         state +
         '"><small>' +
         String(i + 1).padStart(2, "0") +
         "</small><b>" +
-        LAYERS[i] +
+        titles[i] +
         "</b></div>",
     );
     const busY = i * 100;
@@ -49,23 +91,23 @@ export function systemMap(g: Game, inspecting: string) {
       );
     };
     const lastPort = i
-      ? previous[rows[i - 1].findIndex((n) => n.id === g.path[i - 1])]
+      ? previous[rows[i - 1].findIndex((n) => n.id === path[i - 1])]
       : 50;
-    if (i === g.depth && i > 0 && lastPort !== undefined)
+    if (i === current && i > 0 && lastPort !== undefined)
       branch(lastPort, busY, -1, "live");
     row.forEach((n, j) => {
       const x = positions[j];
-      const visited = g.path[i] === n.id;
+      const visited = path[i] === n.id;
       const active = n.id === selected.id;
-      const input = visited ? "visited" : i === g.depth ? "live" : "future";
+      const input = visited ? "visited" : i === current ? "live" : "future";
       branch(x, busY, 1, input);
       if (i < rows.length - 1)
         branch(x, busY + 100, -1, visited ? "visited" : "future");
       const status = visited
         ? "Cleared"
-        : i === g.depth
+        : i === current
           ? "Available"
-          : i < g.depth
+          : i < current
             ? "Bypassed"
             : "Ahead";
       const locks = n.gate + Number(g.rank > 0);
@@ -83,15 +125,30 @@ export function systemMap(g: Game, inspecting: string) {
       const scanText = scan
         ? ` · On pass: ${scan.strain} Strain, ${scan.trace} Trace`
         : "";
-      const info = `${LAYERS[i]}, ${n.name}, ${status}, ${locks} locks · ${defenders}${scanText}`;
+      const stop = services.get(n.id);
+      const offer = stop && serviceInfo(g, stop.depth, stop.id);
+      const price = offer?.price ? "₠ " + offer.price : "Free";
+      const info = `${titles[i]}, ${n.name}, ${status}, ${offer ? price : locks + " locks · " + defenders + scanText}`;
+      const art = offer
+        ? (offer.hardware ? GEAR_ART : EVENT_ART) + "/" + offer.art
+        : DAEMON_ART + "/" + n.foes[0];
       sockets.push(
-        `<button type="button" class="mesh-node ${input} ${n.vault ? "vault" : ""} ${i < g.depth && !visited ? "bypassed" : ""}" data-a="inspectnode" data-v="${n.id}" aria-pressed="${active}" aria-label="${info} ${reward}" title="${info}" style="--x:${x}%;--y:${cy / 6}%;--node-width:${row.length === 3 ? 31 : 43}%">
-          <img alt="" src="./art/${DAEMON_ART}/${n.foes[0]}.webp">
-          <span class="port-copy"><strong>${n.name}</strong><small>${visited ? "✓ Cleared" : `<span>${locks} locks</span> <em>${reward}</em>`}</small></span>
+        `<button type="button" class="mesh-node ${input} ${offer ? "service-port" : ""} ${n.vault ? "vault" : ""} ${i < current && !visited ? "bypassed" : ""}" data-a="inspectnode" data-v="${n.id}" aria-pressed="${active}" aria-label="${info} ${reward}" title="${info}" style="--x:${x}%;--y:${cy / rows.length}%;--node-width:${row.length === 3 ? 31 : 43}%">
+          <img alt="" src="./art/${art}.webp">
+          <span class="port-copy"><strong>${n.name}</strong><small>${visited ? "✓ Cleared" : offer ? price : `<span>${locks} locks</span> <em>${reward}</em>`}</small></span>
         </button>`,
       );
     });
   });
-  const markup = `<section class="mesh-map" aria-label="Meridian system architecture"><header><b>Meridian Mesh</b><span class="mesh-legend"><span>◇ Bonus card</span><span><i></i> Layer ${g.depth + 1} / ${rows.length}</span></span></header><div class="mesh-layout"><div class="mesh-layers">${labels.join("")}</div><div class="mesh-fabric"><svg aria-hidden="true" viewBox="0 0 100 600" preserveAspectRatio="none">${traces.join("")}</svg>${sockets.join("")}</div></div></section>`;
-  return { markup, depth, selected, openings };
+  const markup = `<section class="mesh-map" aria-label="Meridian system architecture"><header><b>Meridian Mesh</b><span class="mesh-legend"><span>◇ Bonus card</span><span><i></i> Stop ${current + 1} / ${rows.length}</span></span></header><div class="mesh-layout"><div class="mesh-layers">${labels.join("")}</div><div class="mesh-fabric"><svg aria-hidden="true" viewBox="0 0 100 900" preserveAspectRatio="none">${traces.join("")}</svg>${sockets.join("")}</div></div></section>`;
+  return {
+    markup,
+    depth,
+    selected,
+    openings,
+    service,
+    current: index === current,
+    returnId: rows[current][0].id,
+    returnTitle: titles[current],
+  };
 }

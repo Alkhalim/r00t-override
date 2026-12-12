@@ -199,13 +199,42 @@ try {
     await p.locator('#app[data-screen="' + g.phase + '"]').waitFor();
   }
   {
+    const service = createGame("specops", 91357);
+    service.depth = 2;
+    service.nodeId = routeOptions(service)[0].id;
+    service.phase = "clear";
+    service.cash = 30;
+    await resume(service);
+    await hit(p, "clear");
+    const merchant = p.locator(".service-options button");
+    await merchant.first().waitFor();
+    assert.equal(await merchant.count(), 3);
+    const stock = await merchant.allTextContents();
+    await p.reload();
+    await hit(p, "resume");
+    assert.deepEqual(await merchant.allTextContents(), stock);
+    await merchant.nth(1).click();
+    const buy = p.locator('.service-panel [data-a="service"].primary');
+    const choice = await buy.getAttribute("data-v");
+    await buy.click();
+    const purchased = await p.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k)),
+      save,
+    );
+    assert.equal(purchased.services[3].picked, choice);
+    assert.equal(purchased.cash, 30 - GEAR[choice.slice(5)].price);
+    assert.equal(await p.locator(".service-panel").count(), 0);
+    assert.equal(await p.locator(".mesh-node.live").count(), 3);
+  }
+  {
     const g = createGame("underground", 91357);
     g.depth = 3;
     g.path = [0, 1, 2].map((depth) => routeOptions({ ...g, depth })[0].id);
     await resume(g);
     const map = p.locator(".mesh-map");
     const sockets = map.locator(".mesh-node");
-    assert.equal(await sockets.count(), 13);
+    assert.equal(await sockets.count(), 22);
+    assert.equal(await map.locator(".service-port").count(), 9);
     assert.equal(await map.locator(".mesh-node.visited").count(), 3);
     assert.equal(await map.locator(".mesh-node.live").count(), 3);
     const saved = () =>
