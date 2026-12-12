@@ -86,6 +86,25 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
+### Card and route experiments
+
+Loaded Cache rerolls the first low roll each cycle. Bad Sector checks for any low roll so far this cycle, including its own original die. It gains 3 Buffer and deals 2 damage to each other Daemon if the check succeeds. Replay checks again. The bonus resets each cycle.
+
+On 144 fixed routes starting at 6181 with `--runner underground --build gamble --policy deliberate --paired-decisions --fixed-route --exact-rolls`, the original charge system at `4dc7f9b` won 86 runs. Rerolls and Buffer alone won 82. The revised combo won 97. The faster midpoint pilot on 120 ordinary routes starting at 91357 went from 76 to 68 wins. Gamble results depend on how the pilot accounts for low rolls.
+
+For the opening-hand experiment run `node tools/playtest.mjs --runner all --seed 91357 --seeds 48 --policy deliberate --build random --fixed-route --paired-decisions --audit-cards --json`. Repeat at 221701 and with `--patched-audit` for upgraded copies. On layers four and six each eligible card replaces the same hand slot in a copy of the encounter. The control keeps the original card, including its upgrade. These results measure the immediate fight. Economy, deck synergy, and remaining Driver runtime can matter much more over a whole run.
+
+For the map experiment use `--seeds 72 --seed 91357 --policy deliberate --fixed-route --paired-decisions` with `--build random` or `--build scouted`. The simulator places three service stops after fights one, three and five. Each cell covers 72 runs per class across all four classes.
+
+| Simulator option | Random wins | Scouted wins |
+| --- | ---: | ---: |
+| `--stops standard` · original six fights and five interrupts | 136/288 | 204/288 |
+| `--stops extra` · add recovery, merchant and clinic | 160/288 | 238/288 |
+| `--stops replace` · substitute those stops for three interrupts | 168/288 | 245/288 |
+| `--stops limited` · substitute scouting, merchant and workshop | 130/288 | 201/288 |
+
+Recovery offers 3 healing or scrubs 2 partial Trace. The merchant offers three pieces of hardware at regular prices. The clinic heals 4 for ₠4 or reboots a spent Driver for ₠2. The limited route offers a draw or Trace scrub, moves the next hardware purchase into the merchant, and ends with a ₠3 patch or ₠2 reboot. Every variant retains six fights, five acquisitions and three upgrades by Root. The playable map uses the standard route.
+
 ### Phase Lock and multi-hit programs
 
 Each active Phase Lock adds one damage to the first direct hit from each queued card. Twin Pulse and Fork Signal each get one boost per copy. A separately queued Replay earns its own boost. A hit absorbed by Plating or Buffer uses the boost.
@@ -244,11 +263,11 @@ node tools/playtest.mjs --seed 48629 --seeds 64 --rank 0 --fixed-route --policy 
 
 Add `--no-overload` to cap a forecast planner at three slots.
 
-## Underground gamble and lock drafts
+## Historical Underground gamble and lock drafts
 
 These are paired rank-zero runs on 96 seeds starting at 6181, spaced 1699 apart. Each pair gets the same route, starting hardware and pilot decision stream for each cycle. Both pilots evaluate the full distribution of execution dice, can overload, and can pass off-plan offers. Shop prices, drops, Driver expiry and enemy actions follow the live rules.
 
-Loaded Cache banks one **Fork charge** when it actually rerolls a minimum. The next Bad Sector that targets a group hits its primary target normally and each other live Daemon for 3. Buffer, Plating and Fault apply per target. A lone target preserves the charge across cycles, layers and Driver expiry. The HUD shows a banked charge and Forecast shows the chance of firing it.
+This earlier version stored one Fork charge on a reroll. The next Bad Sector against a group spent it for 3 damage to each secondary target. The current rules appear under Card and route experiments.
 
 | Draft and combat priority | Wins before → after | Gate clears | Daemon clears | Daemons disabled per run |
 | --- | ---: | ---: | ---: | ---: |

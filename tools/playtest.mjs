@@ -61,6 +61,9 @@ const poolOption = option("--pool", "fresh");
 const shopOption = option("--shop", "mixed");
 const preferredGear = option("--prefer-gear", "");
 const tactic = option("--tactic", "balanced");
+const stops = option("--stops", "standard");
+if (!["standard", "replace", "extra", "limited"].includes(stops))
+  throw Error("Use --stops standard|replace|extra|limited");
 const forecastSlotLimit = args.includes("--no-overload") ? 3 : 4;
 if (
   !Number.isInteger(seeds) ||
@@ -287,6 +290,7 @@ function chooseRig(g, rank, random, stats) {
 }
 function shop(g, random, stats) {
   if (shopOption === "closed") return;
+  if (stops === "limited" && g.depth === 3) return;
   const purchased = [];
   // Sometimes save for an unaffordable favourite instead of buying a marginal piece.
   const affordable = g.shop.filter(
@@ -491,6 +495,67 @@ function encounter(g, random, stats) {
   if (!applyEvent(g, choice.op, target))
     throw Error("Rejected event " + choice.op);
   bump(stats.events, choice.op);
+}
+// A nine-stop route still has six fights. Separate service randomness keeps
+// the shop stock from advancing the combat and reward streams.
+function serviceStop(g, stats) {
+  const counts = (stats.services ??= {});
+  const random = die(g.seed ^ Math.imul(g.depth, 0x9e3779b9));
+  if (g.depth === 3) {
+    const stock = noiseSort(
+      g.fieldPool.filter((id) => !g.gear.includes(id)),
+      () => 0,
+      random,
+      1,
+    ).slice(0, 3);
+    const pick = noiseSort(
+      stock.filter((id) => GEAR[id].price <= g.cash),
+      (id) => gearValue(g, id),
+      random,
+      1.8,
+    )[0];
+    if (pick && shopOption !== "closed") {
+      const previous = g.shop;
+      g.phase = "edit";
+      g.shop = stock;
+      if (!buyHardware(g, pick)) throw Error("Invalid merchant purchase");
+      g.shop = previous;
+      stats.spend += GEAR[pick].price;
+      bump(stats.purchases, pick);
+      bump(counts, "hardware");
+    } else bump(counts, "passedMerchant");
+    g.phase = "route";
+    return;
+  }
+  const choices =
+    stops === "limited"
+      ? g.depth === 1
+        ? ["scrub", "scout"]
+        : ["benchPatch", "reboot"]
+      : g.depth === 1
+        ? ["heal3", "scrub"]
+        : ["clinic", "reboot"];
+  const available = choices.filter((op) => !eventReason(g, op));
+  const score = (op) => {
+    if (op === "scout") return 1;
+    if (op === "benchPatch") return 1.5;
+    if (op === "scrub") return Math.min(2, g.trace);
+    if (op === "reboot") return 2;
+    return Math.min(g.strain, op === "clinic" ? 4 : 3);
+  };
+  const pick = available.sort((a, b) => score(b) - score(a))[0];
+  if (!pick || !score(pick)) {
+    bump(counts, "passedContact");
+    g.phase = "route";
+    return;
+  }
+  const previous = g.eventId;
+  g.eventId = EVENTS.find((e) => e.choices.some((c) => c.op === pick)).id;
+  g.phase = "event";
+  const target = pick === "benchPatch" ? patchOffer(g)[0].uid : undefined;
+  if (!applyEvent(g, pick, target)) throw Error("Invalid contact choice");
+  g.eventId = previous;
+  bump(counts, pick);
 }
 function route(g, random, stats) {
   const options = routeOptions(g).filter(
@@ -776,7 +841,7 @@ function recordCycle(g, stats, layer, detail) {
         if (roll.id === "badsector") detail.sectorRolls++;
         if (roll.lowBonus) detail.bonuses++;
         if (roll.reroll) detail.rerolls++;
-        if (roll.splash) detail.chargedHits++;
+        if (roll.splash) detail.splashHits++;
       }
     }
     if (e.kind === "card") bump(stats.resolvedCards, card(g, e.uid).id);
@@ -815,6 +880,52 @@ function recordCycle(g, stats, layer, detail) {
     lastMask = g.mask;
     lastBuffer = g.buffer;
   });
+}
+// Swap one opening hand slot on cloned boards. Each candidate gets the
+// same decision stream and draw pile, including the unmodified control.
+function compareCards(g, kind, stats) {
+  const index = g.seed % g.hand.length;
+  const uid = g.hand[index];
+  const pool = Object.values(CARDS).filter(
+    (c) => !EXCLUSIVE[c.id] || EXCLUSIVE[c.id] === g.runner,
+  );
+  const results = (stats.cardAudit ??= {});
+  const group = (results[g.depth + 1] ??= {});
+  for (const candidate of [null, ...pool]) {
+    const fork = structuredClone(g);
+    if (candidate) {
+      const copy = card(fork, uid);
+      copy.id = candidate.id;
+      copy.up = args.includes("--patched-audit");
+    }
+    const random = die(g.seed ^ 0x7d1b32a9);
+    const usage = { cards: emptyCounts(), uses: emptyCounts() };
+    let played = false;
+    while (fork.phase === "fight") {
+      plan(fork, kind, random, usage);
+      execute(fork, (_, beat) => {
+        if (beat.kind === "card" && beat.uid === uid) played = true;
+      });
+    }
+    const key = candidate?.id ?? "control";
+    const row = (group[key] ??= {
+      runs: 0,
+      wins: 0,
+      played: 0,
+      turns: 0,
+      strain: 0,
+      trace: 0,
+    });
+    row.runs++;
+    row.wins += Number(fork.phase !== "lost");
+    row.played += Number(played);
+    row.turns += fork.turns - g.turns;
+    row.strain += fork.strain - g.strain;
+    row.trace +=
+      fork.trace -
+      g.trace +
+      (fork.pings - g.pings) * runnerLimits(g.runner).trace;
+  }
 }
 function runBatch(runner, kind, rank) {
   const stats = {
@@ -872,7 +983,7 @@ function runBatch(runner, kind, rank) {
           sectorRolls: 0,
           bonuses: 0,
           rerolls: 0,
-          chargedHits: 0,
+          splashHits: 0,
         }
       : undefined;
     let safety = 0;
@@ -919,8 +1030,11 @@ function runBatch(runner, kind, rank) {
           : random;
         route(g, routeRandom, stats);
       } else if (g.phase === "edit") edit(g, random, stats, kind);
-      else if (g.phase === "event") encounter(g, random, stats);
-      else if (g.phase === "clear") {
+      else if (g.phase === "event") {
+        const stop = stops !== "standard" && [1, 3, 5].includes(g.depth);
+        if (!stop || stops === "extra") encounter(g, random, stats);
+        if (stop) serviceStop(g, stats);
+      } else if (g.phase === "clear") {
         const salvage =
           node(g).vault && buildPolicy !== "none"
             ? noiseSort(
@@ -934,6 +1048,12 @@ function runBatch(runner, kind, rank) {
           throw Error("Rejected clearance");
         if (salvage) bump(stats.edits, "vault");
       } else if (g.phase === "fight") {
+        if (
+          args.includes("--audit-cards") &&
+          g.cycle === 1 &&
+          [3, 5].includes(g.depth)
+        )
+          compareCards(g, kind, stats);
         if (g.depth === NODES.length - 1 && g.cycle === 1) {
           const b = stats.rootBuilds,
             c = deckGrowth(g);
@@ -979,6 +1099,7 @@ function runBatch(runner, kind, rank) {
     if (detail)
       details.push({
         ...detail,
+        chargedHits: detail.splashHits, // Legacy JSON field for earlier reports.
         won: g.phase === "won",
         turns: g.turns,
         route: [...g.path],
@@ -1053,6 +1174,7 @@ if (
           initialSeed,
           seedStep: 1699,
           buildPolicy,
+          stops,
           poolOption,
           shopOption,
           tactic,

@@ -2,7 +2,7 @@ import type { Effect } from "./effect-art.ts";
 import {
   CARDS,
   CARD_ROLLS,
-  CACHE_DAMAGE,
+  SECTOR_SPLASH,
   RUNNERS,
   FOES,
   EXCLUSIVE,
@@ -118,7 +118,6 @@ export interface Game {
   archives: number;
   nodeFlags: string[];
   revolverShots?: number;
-  cacheCharged?: boolean;
   gear: string[];
   /** Actual contributions on entry or in the most recently resolved queue. */
   gearEffects?: GearEffect[];
@@ -1192,7 +1191,6 @@ export type RollReceipt = {
   reroll?: { from: number; driverUid: number };
   lowBonus?: number;
   splash?: number;
-  bankedCharge?: boolean;
 };
 export function rollText(roll: RollReceipt) {
   return (
@@ -1204,12 +1202,12 @@ export function rollText(roll: RollReceipt) {
     CARD_ROLLS[roll.id]!.unit +
     (roll.reroll ? " (Loaded Cache)" : "") +
     (roll.lowBonus ? " · +" + roll.lowBonus + " Buffer" : "") +
-    rollChargeText(roll)
+    splashText(roll)
   );
 }
-export function rollChargeText(roll: RollReceipt) {
+export function splashText(roll: RollReceipt) {
   if (roll.splash) return " · " + roll.splash + " damage to each other Daemon";
-  return roll.bankedCharge ? " · Fork charge banked" : "";
+  return "";
 }
 function resolveRoll(
   g: Game,
@@ -1232,25 +1230,18 @@ function resolveRoll(
     if (cache && once(g, "cacheReroll")) {
       roll.reroll = { from: roll.value, driverUid: cache.uid };
       roll.value = draw();
-      if (!g.cacheCharged) roll.bankedCharge = true;
-      g.cacheCharged = true;
     }
   }
   if (c.id === "badsector" && g.flags.includes("lowRoll")) {
     roll.lowBonus = 3;
     g.buffer += roll.lowBonus;
-  }
-  if (c.id === "badsector" && g.cacheCharged && alive(g).length > 1) {
-    g.cacheCharged = false;
-    roll.splash = CACHE_DAMAGE;
-    delete roll.bankedCharge;
+    if (alive(g).length > 1) roll.splash = SECTOR_SPLASH;
   }
   if (cache && roll.reroll) {
     driverFired(g, cache, "replay", 1, {
       reroll: {
         from: min,
         to: roll.value,
-        fork: roll.splash ? "spent" : roll.bankedCharge ? "banked" : "full",
       },
     });
   }
@@ -1551,7 +1542,7 @@ export type DriverPulse = Card & {
   stage: "entry" | "play" | "refresh";
   plating?: boolean;
   foe?: number;
-  reroll?: { from: number; to: number; fork: "banked" | "spent" | "full" };
+  reroll?: { from: number; to: number };
 };
 function driverFired(
   g: Game,

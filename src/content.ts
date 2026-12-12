@@ -1,5 +1,5 @@
 export type RunnerId = "corpo" | "underground" | "specops" | "biohacker";
-export const CACHE_DAMAGE = 3;
+export const SECTOR_SPLASH = 2;
 export type CardKind = "Command" | "Operator" | "Driver";
 export type Target = "hybrid" | "foe" | "self" | "gate" | "driver";
 export type Mark =
@@ -762,8 +762,8 @@ define(
   1,
   "self",
   "driver",
-  "Reroll the first low roll each cycle to bank a Fork charge for Bad Sector. Holds 1.",
-  "Reroll the first low roll each cycle to bank a Fork charge for Bad Sector. Holds 1.",
+  "Reroll the first low roll each cycle.",
+  "Reroll the first low roll each cycle.",
   "Underground",
   "field",
   3,
@@ -775,8 +775,8 @@ define(
   1,
   "foe",
   "attack",
-  `Roll 1–3 damage. A low roll this cycle grants 3 Buffer. Spend a Fork charge to hit each other Daemon for ${CACHE_DAMAGE}.`,
-  `Roll 2–4 damage. A low roll this cycle grants 3 Buffer. Spend a Fork charge to hit each other Daemon for ${CACHE_DAMAGE}.`,
+  `Roll 1–3 damage. If this cycle had a low roll, gain 3 Buffer and hit each other Daemon for ${SECTOR_SPLASH}.`,
+  `Roll 2–4 damage. If this cycle had a low roll, gain 3 Buffer and hit each other Daemon for ${SECTOR_SPLASH}.`,
   "Underground",
 );
 define(

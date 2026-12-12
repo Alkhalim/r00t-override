@@ -320,7 +320,7 @@ try {
   const gamble = createGame("underground", 731);
   selectRoute(gamble, "bell-buoy");
   gamble.foes[0].hp = gamble.foes[0].max = 3;
-  gamble.foes.push({ ...gamble.foes[0], uid: gamble.nextId++ });
+  gamble.foes.push({ ...gamble.foes[0], uid: gamble.nextId++, hp: 2 });
   const sector = gamble.deck.find((c) => c.id === "badsector");
   const cache = { uid: gamble.nextId++, id: "loadedcache", up: false };
   gamble.deck.push(cache);
@@ -370,12 +370,12 @@ try {
     .locator(`[data-resident="${cache.uid}"] [data-lit="replay"]`)
     .waitFor({ state: "attached" });
   const finalRoll =
-    "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · 3 damage to each other Daemon";
+    "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · 2 damage to each other Daemon";
   await combo.locator(".roll-reveal", { hasText: finalRoll }).waitFor();
   assert.equal(await combo.locator(".roll-value").innerText(), "1 → 3 damage");
   assert.equal(
     await combo.locator(".driver-fired .driver-value").textContent(),
-    "1 → 3 · Fork spent",
+    "1 → 3",
   );
   assert.equal(await combo.locator(".roll-bonus").innerText(), "+3 Buffer");
   await combo
@@ -385,7 +385,7 @@ try {
   await screen(combo, "clear");
   assert.match(
     await combo.locator(".driver-summary").innerText(),
-    /Loaded Cache.*1 → 3 · Fork spent/s,
+    /Loaded Cache.*1 → 3/s,
   );
   const comboSounds = await combo.evaluate(() =>
     window.cues.filter((name) =>

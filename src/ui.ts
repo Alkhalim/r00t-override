@@ -365,9 +365,6 @@ function battleStats(possible: Game[]) {
     resource("mask", "Mask") +
     resource("cash", "E-cash") +
     resource("tags", "Tags") +
-    (g!.runner === "underground"
-      ? `<span class="fork-charge" ${g!.cacheCharged ? "" : "hidden"}>Fork charge</span>`
-      : "") +
     "</div></section>"
   );
 }

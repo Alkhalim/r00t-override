@@ -877,7 +877,7 @@ test("Loaded Cache spends one shared retry per cycle and the original low still 
       effect: "replay",
       amount: 1,
       stage: "play",
-      reroll: { from: 1, to: 3, fork: "banked" },
+      reroll: { from: 1, to: 3 },
     },
   ]);
   assert.deepEqual([first.value, first.lowBonus, first.buffer], [3, 3, 3]);
@@ -885,7 +885,7 @@ test("Loaded Cache spends one shared retry per cycle and the original low still 
   assert.equal(replay.reroll, undefined);
   assert.ok(
     g.log.includes(
-      "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · Fork charge banked.",
+      "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer.",
     ),
   );
   assert.equal(g.cycle, 2);
@@ -936,7 +936,7 @@ test("a visible minimum and an already-paid Counterfeit leave the reroll and bon
   assert.equal(hit.buffer, 0);
 });
 
-test("a cash reroll charges one Bad Sector splash and each secondary target defends separately", () => {
+test("a low roll empowers Bad Sector and its Replay and each secondary target defends separately", () => {
   const g = battle(["counterfeit", "badsector", "repeat"], "underground");
   const first = g.foes[0];
   first.hp = first.max = 20;
@@ -948,35 +948,27 @@ test("a cash reroll charges one Bad Sector splash and each secondary target defe
   queue(g, 1, first.uid);
   queue(g, 2);
   const [cash, hit, replay] = executeWithFaces(g, [0, 0, 1, 1]);
-  assert.equal(cash.bankedCharge, true);
-  assert.equal(hit.splash, 3);
-  assert.equal(replay.splash, undefined);
-  assert.equal(g.cacheCharged, false);
+  assert.ok(cash.reroll);
+  assert.equal(hit.splash, 2);
+  assert.equal(replay.splash, 2);
   assert.equal(first.hp, 16);
-  assert.equal(plated.hp, 18);
-  assert.equal(shielded.hp, 20);
+  assert.equal(plated.hp, 17);
+  assert.equal(shielded.hp, 19);
 });
 
-test("a lone Daemon preserves the charge through Driver expiry and a saved run", () => {
+test("the low roll expires next cycle even after saving", () => {
   const g = battle(["badsector"], "underground");
   g.drivers = [{ uid: 700, id: "loadedcache", time: 1, up: false }];
   queue(g, 0, g.foes[0].uid);
   const [solo] = executeWithFaces(g, [0, 1]);
   assert.equal(solo.splash, undefined);
-  assert.equal(g.cacheCharged, true);
   assert.equal(g.drivers.length, 0);
   const saved = JSON.parse(JSON.stringify(g));
   saved.foes.push({ ...saved.foes[0], uid: saved.nextId++, hp: 3 });
   queue(saved, 0, saved.foes[0].uid);
-  assert.ok(
-    queueForecast(saved).steps[0].changes.includes(
-      "100% to hit each other Daemon",
-    ),
-  );
-  const [spent] = executeWithFaces(saved, [2]);
-  assert.equal(spent.splash, 3);
-  assert.equal(saved.foes[1].hp, 0);
-  assert.equal(saved.cacheCharged, false);
+  const [normal] = executeWithFaces(saved, [2]);
+  assert.equal(normal.splash, undefined);
+  assert.equal(saved.foes[1].hp, 3);
 });
 
 test("forecast weights the conditional reroll and original-low payoff without consuming either", () => {

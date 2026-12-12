@@ -45,8 +45,8 @@ function totals(pulses: DriverPulse[]) {
 
 function value(p: DriverPulse) {
   if (p.reroll) {
-    const { from, to, fork } = p.reroll;
-    return `${from} → ${to}${fork === "banked" ? " · +1 Fork" : fork === "spent" ? " · Fork spent" : ""}`;
+    const { from, to } = p.reroll;
+    return `${from} → ${to}`;
   }
   const label = p.plating ? "Plating" : names[p.effect];
   return (p.amount > 0 ? "+" : "−") + Math.abs(p.amount) + " " + label;

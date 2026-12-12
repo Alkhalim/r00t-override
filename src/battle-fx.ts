@@ -14,7 +14,7 @@ import {
   execute,
   runnerLimits,
   rollText,
-  rollChargeText,
+  splashText,
 } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
 import { cue, type Sound } from "./audio.ts";
@@ -229,13 +229,11 @@ export async function playBattle(app: HTMLElement, g: Game) {
           bonus.textContent = "+" + roll.lowBonus + " Buffer";
           receipt.append(" · ", bonus);
         }
-        if (roll.bankedCharge || roll.splash) {
+        if (roll.splash) {
           const charge = document.createElement("span");
           charge.className = "roll-charge";
-          charge.textContent = rollChargeText(roll);
+          charge.textContent = splashText(roll);
           receipt.append(charge);
-          const indicator = get(".fork-charge");
-          if (indicator) indicator.hidden = !roll.bankedCharge;
         }
         if (hand) {
           hand.textContent = "Rolled " + roll.value;

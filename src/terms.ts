@@ -4,8 +4,6 @@ import { CARDS } from "./content.ts";
 const definitions = {
   Watchdog:
     "A layer countermeasure. It checks actual locks opened and Integrity damage dealt across the entire cycle, including Corruption. Meeting either threshold cancels its pulse. Its check follows the Daemons and Corruption.",
-  "Fork charge":
-    "Loaded Cache banks one on a reroll. The next Bad Sector against a group spends it, even on Replay. Against one Daemon it stays banked. It carries across layers and survives Driver expiry.",
   "Low roll":
     "Rolling the minimum when a Command fires. It counts for the rest of the cycle, even if Loaded Cache rerolls it. Dice revealed in hand are already fixed.",
   Roll: "A single value is fixed for this cycle. A range marked On execution rolls when the Command fires and rolls again on Replay. Each face is equally likely.",
@@ -134,7 +132,6 @@ const pigments: Partial<Record<Term, Effect>> = {
   Runtime: "runtime",
   Replay: "replay",
   "Low roll": "replay",
-  "Fork charge": "damage",
   Jam: "jam",
 };
 const pattern = new RegExp(
