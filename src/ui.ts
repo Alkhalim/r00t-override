@@ -297,7 +297,8 @@ function intro() {
   const portraits = (Object.keys(RUNNERS) as RunnerId[])
     .map((id) => {
       const x = RUNNERS[id];
-      return `<button data-a="runner" data-v="${id}" type="button" aria-pressed="${runner === id}" class="dossier ${runner === id ? "active" : ""}" style="--class:${color(id)}"><div class="window-title"><strong>${x.name}</strong>${runner === id ? '<i class="selection-dot" aria-label="Selected"></i>' : ""}</div><div class="portrait"><img class="sprite" alt="" src="./art/${x.portrait}.webp"></div><div class="dossier-caption">${x.role}</div></button>`;
+      return `<button data-a="runner" data-v="${id}" type="button" aria-pressed="${runner === id}" class="dossier ${runner === id ? "active" : ""}" style="--class:${color(id)}"><div class="window-title"><strong>${x.name}</strong>${runner === id ? '<i class="selection-dot" aria-label="Selected"></i>' : ""}</div><div class="portrait"><img class="sprite" alt="" src="./art/${x.portrait}.webp"></div><div class="dossier-caption">${x.role}</div>
+        <div class="runner-limits"><span>Strain <b>${x.limits.strain}</b></span><span>Trace / ping <b>${x.limits.trace}</b></span></div></button>`;
     })
     .join("");
   const ranks = DIFFICULTIES.map((d, i) =>
@@ -315,7 +316,7 @@ function intro() {
   return `<div class="wrap lobby">
  ${g ? `<div class="resume"><div><b>${finished ? (g.phase === "won" ? "Registry restored" : "Connection lost") : "Run in progress"}</b><span>${RUNNERS[g.runner].name} · Layer ${g.depth + 1}/6 · ${DIFFICULTIES[g.rank].name}</span></div>${btn("resume", finished ? "View run result" : "Resume run", finished ? "btn" : "primary")}</div>` : ""}
  <div class="dossier-grid" aria-label="Select your runner">${portraits}</div>
- <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite(GEAR_ART, LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><small class="base-stats">Strain limit <b>${r.limits.strain}</b> · Trace per ping <b>${r.limits.trace}</b></small><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
+ <section class="launch-panel" style="--class:${color(runner)}"><div class="launch-icon">${sprite(GEAR_ART, LOADOUTS[runner].fixed[0] || "folder")}</div><div class="launch-desc">${runner === "corpo" ? "<small>Marseille, France</small>" : ""}<h3>${r.name} rig</h3><p>${escape(kitLabel(runner))}</p><small>${LOADOUTS[runner].fixed.map((id) => GEAR[id].desc).join(" ") || "A fresh selection of modules every run."}</small></div><div class="launch-actions"><span class="eyebrow">Security level</span><div class="ranks">${ranks}</div><div class="launch-buttons">${btn("starter", "View deck", "btn")}${btn("start", "Configure rig", "primary")}</div></div></section></div>`;
 }
 function resource(key: "buffer" | "mask" | "tags" | "cash", name: string) {
   return `<span class="rig-stat" data-res="${key}" ${key === "tags" && !g!.tags ? "hidden" : ""}>${name} <b class="live-value">${g![key]}</b></span>`;
@@ -446,12 +447,20 @@ function route() {
   const rewards = n.vault ? vaultOffers(x, depth).map((id) => CARDS[id]) : [];
   return `${x.depth === 0 ? missionBrief() : ""}<div class="system-route">${map.markup}<article class="route-card map-inspector" aria-label="Partition details">
     <div class="map-address">${layer} / ${current ? "Available" : x.path[depth] === n.id ? "Cleared" : depth < x.depth ? "Bypassed" : "Ahead"}</div><h2 class="window-title">${n.name}</h2>
-    <div class="route-art" style="background-image:url(./art/surfaces/${layer.toLowerCase()}.svg)">${n.foes.map((id) => `<figure>${daemonArt(id)}<figcaption>${FOES[id].name}</figcaption></figure>`).join("")}</div>
+    <div class="route-art" style="background-image:url(./art/surfaces/${layer.toLowerCase()}.svg)">${n.foes.map((id) => `<figure>${daemonArt(id)}<figcaption>${FOES[id].name}<small>${FOES[id].hp + x.rank} Integrity</small></figcaption></figure>`).join("")}</div>
     <div class="tags">${chip(n.gate + (x.rank ? 1 : 0) + " locks")}${n.hazard ? chip("Archive patch", "gold") : ""}${reinforced(depth, n) ? chip("Reinforced ICE", "gold") : ""}${n.bonus ? chip(n.bonus === "bounty" ? "₠ +3 bounty" : "Recover 2 Strain", "lime") : ""}</div>
     ${rewards.length ? `<details class="map-loot"><summary><b>Recover one</b>${rewards.map((d) => d.name).join(" or ")}</summary>${rewards.map((d) => `<p><b>${d.name}</b> · ${typeLabel(d)} · ${d.cost} ${d.cost === 1 ? "slot" : "slots"}<br>${d.text}</p>`).join("")}</details>` : ""}
     ${watch ? `<p class="map-watch"><b>Watchdog</b>${watch}</p>` : ""}
     ${protocol && x.depth < 4 ? `<p class="map-watch"><b>${protocol.name}</b>${protocol.rule} ${protocol.response}</p>` : ""}
-    ${current ? scanLine(x, n.id) : ""}
+    ${
+      current
+        ? `<div class="route-comparison"><small>Opening cycle · empty queue</small>${map.openings
+            .map(({ node: option, scan }) => {
+              return `<button data-a="inspectnode" data-v="${option.id}" aria-pressed="${option.id === n.id}"><span>${option.name}</span><b>${scan.strain} Strain</b><b>${scan.trace} Trace</b>${scan.lost ? "<strong>Link lost</strong>" : ""}</button>`;
+            })
+            .join("")}</div>`
+        : ""
+    }
     <details class="briefing"><summary>${n.place}</summary><p>${n.brief}</p>${n.foes.map((id) => `<p><b>${FOES[id].name}</b> · ${FOES[id].about}</p>`).join("")}</details>
     <div class="map-connect">${action}${btn("mapfocus", "Back to map", "textbtn map-back")}</div></article></div>${rootBrief(x, x.depth < 5)}`;
 }
@@ -1617,7 +1626,7 @@ function action(a: string, v: string, position?: number) {
       if (keyboardMode)
         app
           .querySelector<HTMLElement>('.mesh-node[aria-pressed="true"]')
-          ?.focus({ preventScroll: true });
+          ?.focus();
       else if (matchMedia("(max-width: 760px)").matches)
         app
           .querySelector(".map-inspector")
@@ -1790,6 +1799,33 @@ document.addEventListener("click", (event) => {
   else if ((event.target as Element).classList.contains("scrim")) closeModal();
 });
 document.addEventListener("keydown", (event) => {
+  if (
+    !modal &&
+    g?.phase === "route" &&
+    event.target instanceof HTMLElement &&
+    event.target.matches(".mesh-node") &&
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+  ) {
+    const port = event.target;
+    const nodes = Array.from(app.querySelectorAll<HTMLElement>(".mesh-node"));
+    const row = nodes.filter((n) => n.offsetTop === port.offsetTop);
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+    const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    const next = horizontal
+      ? row[row.indexOf(port) + step]
+      : nodes
+          .filter((n) => (n.offsetTop - port.offsetTop) * step > 0)
+          .sort(
+            (a, b) =>
+              step * (a.offsetTop - b.offsetTop) ||
+              Math.abs(a.offsetLeft - port.offsetLeft) -
+                Math.abs(b.offsetLeft - port.offsetLeft),
+          )[0];
+    event.preventDefault();
+    if (next) action("inspectnode", next.dataset.v!);
+    return;
+  }
   if (event.key === "Escape") {
     if (playing) {
       skipAnimation();

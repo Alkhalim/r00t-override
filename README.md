@@ -86,6 +86,21 @@ node tools/playtest.mjs --seed 32647 --seeds 80 --rank 0 --pool fresh --policy b
 
 Use `--rank 1` or `--rank 2` for higher security and `--pool all` for unlocked hardware. `--build signature`, `--build patch`, and `--shop closed` isolate particular deckbuilding or economy choices. Simulation measures decisions and cycles. The end-of-run screen records active browser time for human pacing tests.
 
+### Phase Lock and multi-hit programs
+
+Each active Phase Lock adds one damage to the first direct hit from each queued card. Twin Pulse and Fork Signal each get one boost per copy. A separately queued Replay earns its own boost. A hit absorbed by Plating or Buffer uses the boost.
+
+The Perimeter pilot used deliberate combat, balanced targeting, fresh equipment and ordinary routes. The baseline was `81c892d`. The control disabled Phase Lock's damage while keeping the card in the pool. All other rules, including Breach Rig, were identical.
+
+| Draft | 91357 (48 runs) | 48629 (24 runs) | 221701 (48 runs) |
+| --- | ---: | ---: | ---: |
+| Damage, old → new | 45 → 44 | 19 → 18 | 44 → 42 |
+| Damage, bonus disabled | 39 | 22 | 42 |
+| Locks, old → new | 39 → 38 | 17 → 19 | 38 → 38 |
+| Random, old → new | 26 → 27 | 13 → 13 | 28 → 28 |
+
+The damage pilot opened the Root gate in 73 of its 104 revised wins. It disabled all Daemons in 31. The pilot replans as combat changes, so individual seeds can improve when an effect is weakened. A cap of one boost per cycle produced 103 damage wins and 72 random wins. The per-card cap preserved separate attacks and held random wins to 68.
+
 ### Spec Ops lock payoffs
 
 On the second Perimeter sample at `b3bd588`, random and lock drafts shared ten wins. Random alone won three seeds and locks alone won two. The lock pilot ended 23 of its 24 runs without Phase Lock, the Driver that adds damage to each direct hit. Random decks kept it in 19 runs. Ten of the lock deck's twelve losses came from Strain. It cleared the Shell Root in three of nine visits. On five of the six Shell losses, the Black Pylon still held two locks at defeat.

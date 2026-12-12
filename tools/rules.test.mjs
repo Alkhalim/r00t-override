@@ -536,10 +536,27 @@ test("each damage Driver gets only its own share of Plating, Buffer and remainin
     [
       ["buffer", -1],
       ["damage", 1],
-      ["damage", 1],
-      ["damage", 1],
     ],
   );
+  assert.equal(repeat.foes[0].hp, 24);
+});
+
+test("Phase Lock boosts only the first target of a sweep, then resets for Replay", () => {
+  const g = battle(["forkshot", "repeat"], "specops");
+  g.drivers = [{ uid: 700, id: "rangefinder", up: true, time: 3 }];
+  const first = g.foes[0];
+  first.hp = first.max = 30;
+  g.foes.push({ ...first, uid: first.uid + 1 });
+  queue(g, 0);
+  queue(g, 1);
+  const forecast = queueForecast(g);
+  assert.deepEqual(forecast.triggers["d-700"].slots, [100, 101]);
+  execute(g);
+  assert.deepEqual(
+    g.foes.map((f) => f.hp),
+    [24, 26],
+  );
+  assert.deepEqual(g, forecast.final);
 });
 
 test("no Driver credit for a held lock, unused healing or a second copy with nothing to remove", () => {

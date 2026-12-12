@@ -123,6 +123,7 @@ export interface Game {
   /** Actual contributions on entry or in the most recently resolved queue. */
   gearEffects?: GearEffect[];
   driverEffects?: DriverPulse[];
+  phaseBoostSpent?: boolean;
   fieldPool: string[];
   kitOffers: string[];
   shop: string[];
@@ -821,7 +822,10 @@ function hit(
     f.fault += 2;
     gearFired(g, "lens", "fault", 2);
   }
-  const phaseLocks = g.drivers.filter((d) => d.id === "rangefinder");
+  const phaseLocks = g.phaseBoostSpent
+    ? []
+    : g.drivers.filter((d) => d.id === "rangefinder");
+  if (phaseLocks.length) g.phaseBoostSpent = true;
   const base = n,
     beforeBonus = base + f.fault;
   const plating = f.plate,
@@ -1721,6 +1725,8 @@ function resolveCycle(
         for (const d of ds.slice(0, count)) driverFired(g, d, "locks", -1);
       }
     } else log(g, d.name + " had no preceding Command.");
+    // A replay occupies its own queue entry. All hits within one entry share the boost.
+    delete g.phaseBoostSpent;
     const changes = g.foes.flatMap((f, i) =>
       f.hp < beforeHP[i]
         ? [FOES[f.id].name + " −" + (beforeHP[i] - f.hp) + " INT"]

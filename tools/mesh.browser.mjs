@@ -217,6 +217,12 @@ try {
     await p.setViewportSize({ width: 1320, height: 840 });
     const port = map.locator('[data-v="snapshot-vault"]');
     await port.focus();
+    await p.keyboard.press("ArrowLeft");
+    assert.equal(await port.getAttribute("aria-pressed"), "false");
+    assert.equal(await p.locator(".route-comparison button").count(), 3);
+    await p.keyboard.press("ArrowRight");
+    assert.equal(await port.getAttribute("aria-pressed"), "true");
+    assert.deepEqual((await saved()).path, untouched.path);
     await p.keyboard.press("Enter");
     assert.match(
       await p.locator(".map-inspector .window-title").innerText(),
