@@ -1,5 +1,6 @@
+import { prepareMovie } from "./tools/mv/movie.mjs";
 import { cpSync, copyFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL(".", import.meta.url));
 
@@ -20,6 +21,7 @@ export default {
   plugins: [
     {
       name: "playable-static-shell",
+      configResolved() { prepareMovie(); },
       transformIndexHtml: {
         order: "pre",
         handler(html, ctx) {
@@ -37,6 +39,9 @@ export default {
           copyFileSync(resolve(root, name), resolve(root, "dist", name));
         cpSync(resolve(root, "art"), resolve(root, "dist/art"), {
           recursive: true,
+          // Ship the playable assets and licenses, leaving the art direction in source.
+          filter: (file) => !file.endsWith(".md") &&
+            !["briefs.txt", "ferry.webp", "orchestra.js"].includes(basename(file)),
         });
       },
     },

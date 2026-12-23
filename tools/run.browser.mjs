@@ -65,6 +65,15 @@ try {
     await sel(a, v).click();
     result.clicks++;
   };
+  // The simulator benchmarks all classes, independent of career progress.
+  if (!await sel("runner",runner).count()) {
+    await p.evaluate(()=>{
+      const key="drossfront.root.profile.1", profile=JSON.parse(localStorage.getItem(key));
+      profile.legacyClasses=["corpo","underground","specops","biohacker"];
+      localStorage.setItem(key,JSON.stringify(profile));
+    });
+    await p.reload();
+  }
   await click("runner", runner);
   const begin = Date.now();
   await click("start");
@@ -123,6 +132,9 @@ try {
       const op = supported.find(
         (x) => e.choices.some((c) => c.op === x) && !eventReason(g, x),
       );
+      const choice = sel("event",op);
+      if (!await choice.isVisible())
+        await choice.locator("..").locator("..").locator("summary").click();
       await click("event", op);
       continue;
     }
@@ -137,11 +149,14 @@ try {
         );
         g = changed;
       }
+      const market = await sel("market").count();
+      if (market) await click("market");
       const gear = p.locator("[data-a=buygear]:enabled");
       if (await gear.count()) {
         await gear.first().click();
         result.clicks++;
       }
+      if (market) await click("close");
       if (process.argv.includes("--build")) {
         const { op, uid, id } = chooseEdit(await state(p), random);
         if (op === "install" || op === "replace") {
@@ -195,6 +210,11 @@ try {
       g.turns,
       { timeout: 35000 },
     );
+    const nextUnlock=p.locator("dialog.decryption button.primary");
+    while (await nextUnlock.isVisible()) {
+      await nextUnlock.click();
+      result.clicks++;
+    }
     const n = await state(p);
     // The player owns the handoff from the result to the next service.
     if (expected.phase === "clear" || expected.phase === "won") {

@@ -18,7 +18,7 @@ const browser = await chromium.launch({
   headless: true,
 });
 const save = "drossfront.root.run.2";
-const url = new URL("../index.html", import.meta.url).href;
+const url = process.env.RUN_URL || new URL("../index.html", import.meta.url).href;
 const errors = [];
 const screen = (p, phase) =>
   p.locator(`#app[data-screen="${phase}"]`).waitFor();
@@ -56,6 +56,7 @@ async function load(
     pace = 0,
     mobile = false,
     fallback = false,
+    character = 0,
   } = {},
 ) {
   const p = await browser.newPage({
@@ -64,11 +65,18 @@ async function load(
       ? { width: 390, height: 844 }
       : { width: 1180, height: 800 },
   });
+  await p.addLocatorHandler(p.locator("dialog.foil-award"),async panel=>{
+    while (await panel.isVisible()) await panel.locator("button.primary").click();
+  });
   p.on("pageerror", (e) => errors.push(e.message));
   await p.addInitScript(
-    ({ g, pace, save, fallback }) => {
+    ({ g, pace, save, fallback, character }) => {
       if (!sessionStorage.getItem("seeded")) {
         localStorage.setItem(save, JSON.stringify(g));
+        if (character) localStorage.setItem("drossfront.root.profile.1",JSON.stringify({
+          version:1, goals:[], wins:{}, finished:[], skin:"stock", credits:0,
+          layers:{[g.runner]:30}, outfits:{[g.runner]:character}
+        }));
         localStorage.setItem("r00t.pace", String(pace));
         sessionStorage.setItem("seeded", "1");
       }
@@ -87,7 +95,7 @@ async function load(
         if (document.querySelector(".board-verdict")) window.stampSeen = true;
       }).observe(document, { childList: true, subtree: true });
     },
-    { g, pace, save, fallback },
+    { g, pace, save, fallback, character },
   );
   await p.goto(url);
   await click(p, "resume");
@@ -99,6 +107,22 @@ async function capture(p, name) {
     await p.screenshot({ path: join(process.env.SCREENSHOTS, name + ".png") });
 }
 try {
+  const mix = encounter("offline");
+  mix.foes[0].hp = mix.foes[0].max = 18;
+  for (const id of ["splice","residue"]) {
+    const c = {uid:mix.nextId++,id,up:false};
+    mix.deck.push(c);
+    mix.hand.push(c.uid);
+    assert.ok(enqueue(mix,c.uid,validTargets(mix,c)[0]));
+  }
+  const mixer = await load(mix, {pace:1});
+  await click(mixer,"execute");
+  await mixer.waitForFunction(()=>window.cues.includes("install.ogg"),null,{timeout:9000});
+  const sounds = await mixer.evaluate(()=>window.cues);
+  for(const name of ["dispatch","impact","link","mask","shield","resident","install"])
+    assert.ok(sounds.includes(name+".ogg"),name+" missing from "+sounds.join(", "));
+  await mixer.close();
+
   const gate = encounter("gate");
   gate.gear = ["credit", "archivekey", "bandage"];
   gate.drivers = [{ uid: 702, id: "castlerook", time: 1, up: true }];
@@ -127,6 +151,8 @@ try {
   );
   assert.equal(await stamp.locator("strong").innerText(), "Exit gate opened");
   assert.equal((await state(p)).cash, expected.cash);
+  assert.ok(await p.evaluate(() => window.cues.includes("unlock.ogg")));
+  assert.ok(await p.evaluate(() => window.cues.includes("dice.ogg")));
   await capture(p, "gate");
   await screen(p, "clear");
   assert.equal(await p.locator(".gear-payout .gear-bonus").count(), 3);
@@ -233,8 +259,8 @@ try {
       .waitFor({ timeout: 4000 });
     assert.equal(await view.locator(".gear-slot.triggered").count(), 2);
     const notice = await view.locator(".gear-notice").textContent();
-    assert.match(notice, /Breach Rig−1 lock.*Survey Lens\+2 Fault/);
-    assert.doesNotMatch(notice, /Mask/);
+    assert.match(notice, /Breach Rig\+1 Buffer.*Survey Lens\+2 Fault/);
+    assert.doesNotMatch(notice, /lock|Mask/);
     assert.ok(
       await view.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -318,6 +344,112 @@ try {
   );
   await fast.close();
 
+  const chess = createGame("corpo", 731);
+  selectRoute(chess, "bell-buoy");
+  const lead = chess.foes[0];
+  Object.assign(lead, { hp: 20, max: 20, buffer: 0, plate: 0 });
+  chess.foes.push({ ...lead, uid: chess.nextId++, buffer: 1 });
+  const pieces = ["proxyrevolver", "knightfork", "chessblade"].map(id => ({
+    id, uid: chess.nextId++, up: false,
+  }));
+  chess.deck.push(...pieces);
+  chess.hand = pieces.map(c => c.uid);
+  for (const piece of pieces)
+    assert.ok(enqueue(chess, piece.uid, piece.id === "knightfork" ? "self" : lead.uid));
+  const game = await load(chess);
+  assert.deepEqual(await game.locator(".foe-damage").allTextContents(), ["9 damage", "3 damage"]);
+  await click(game, "planview");
+  const moves = await game.locator(".plan-list li").allTextContents();
+  assert.match(moves[1], /Sentry #1 Fault [+]2.*Sentry #2 Fault [+]2/);
+  assert.match(moves[2], /Sentry #1 7 damage.*consumed 2 Fault.*Sentry #2 3 damage.*consumed 1 Fault/);
+  await click(game, "close");
+  await click(game, "execute");
+  const marks = game.locator('.foe [data-foe-stat="fault"]:visible');
+  await marks.nth(1).waitFor({ timeout: 8000 });
+  assert.deepEqual(await marks.allTextContents(), ["Fault 2", "Fault 2"]);
+  await capture(game, "fork");
+  await game.locator('.foe .fx-float', { hasText: '2 Fault spent' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(await marks.allTextContents(), ["Fault 1"]);
+  await game.locator('.foe .live-hp', { hasText: /^11$/ }).waitFor();
+  assert.deepEqual(await game.locator(".foe .live-hp").allTextContents(), ["11", "17"]);
+  await capture(game, "sweep");
+  await game.close();
+
+  // A queued heal and a second Ping should change the alarm only on resolution.
+  const alert = createGame("corpo", 731);
+  selectRoute(alert, "bell-buoy");
+  Object.assign(alert, { gear: [], strain: 15, trace: 7, pings: 1, mask: 0 });
+  alert.foes[0].id = "uplink";
+  const graft = { uid: alert.nextId++, id: "graft", up: false };
+  alert.deck.push(graft);
+  alert.hand = [graft.uid];
+  assert.ok(enqueue(alert, graft.uid, "self"));
+  for (const options of [{}, { mobile: true, reducedMotion: "reduce" }, { pace: 2 }]) {
+    const view = await load(alert, options);
+    const strain = view.locator('.topbar [data-res="strain"]');
+    const pings = view.locator('.topbar [data-res="pings"]');
+    assert.equal(await strain.getAttribute("data-risk"), "last");
+    assert.equal(await pings.getAttribute("data-risk"), "warning");
+    assert.equal(await strain.evaluate(el => getComputedStyle(el, "::after").animationName),
+      "none");
+    await strain.locator(".term").hover();
+    assert.match(await view.locator("#rule-tip").innerText(), /Link failure in 2 Strain/);
+    const rects = () => view.locator(".battle-stats [data-res]").evaluateAll(els =>
+      els.map(el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }));
+    const before = await rects();
+    await click(view, "execute");
+    await view.locator('.topbar [data-res="pings"][data-risk="critical"]').waitFor({ timeout: 5000 });
+    await view.locator("#app:not(.running)").waitFor();
+    assert.equal(await strain.getAttribute("data-risk"), "warning");
+    assert.equal(await view.locator('.topbar [data-res="trace"]').getAttribute("data-risk"), "critical");
+    assert.equal(await pings.locator(".pips .lit").count(), 2);
+    assert.deepEqual(await rects(), before);
+    await view.close();
+  }
+
+  const surge = createGame("corpo", 731);
+  selectRoute(surge, "bell-buoy");
+  surge.gear = [];
+  const limiter = { uid: surge.nextId++, id: "limiter", up: true };
+  surge.deck.push(limiter);
+  surge.drivers = [{ ...limiter, time: 3 }];
+  surge.over = true;
+  surge.hand = ["brace", "mask", "brace", "mask"].map(id => {
+    const uid = surge.nextId++;
+    surge.deck.push({ id, uid, up: false });
+    return uid;
+  });
+  for (const uid of surge.hand) assert.ok(enqueue(surge, uid, "self"));
+  const discounted = await load(surge, { pace: 2 });
+  const rig = discounted.locator(`[data-resident="${limiter.uid}"]`);
+  assert.match(await rig.getAttribute("data-plan-note"), /−1 Charge.*−1 Strain cost/s);
+  assert.match(await rig.textContent(), /3 Charges/);
+  await click(discounted, "execute");
+  await discounted.locator('[data-driver="limiter"][data-time="2"]').waitFor();
+  assert.match(await rig.textContent(), /−1 Strain cost.*2 Charges/s);
+  assert.equal((await state(discounted)).strain, 1);
+  await discounted.close();
+
+  const corpo = createGame("corpo", 731);
+  selectRoute(corpo, "bell-buoy");
+  corpo.foes[0].id = "uplink";
+  corpo.gear = [];
+  corpo.trace = 2;
+  corpo.mask = 2;
+  const air = { uid: corpo.nextId++, id: "deadair", up: true };
+  corpo.deck.push(air);
+  corpo.hand = [air.uid];
+  assert.ok(enqueue(corpo, air.uid, "self"));
+  const masked = await load(corpo, { pace: 2 });
+  const queuedAir = masked.locator('[data-install-plan][data-driver="deadair"]');
+  assert.match(await queuedAir.getAttribute("data-plan-note"), /Will trigger.*−1 Charge.*−1 Trace/s);
+  await click(masked, "execute");
+  const runningAir = masked.locator(`[data-resident="${air.uid}"][data-time="1"]`);
+  await runningAir.waitFor();
+  assert.match(await runningAir.textContent(), /−1 Trace.*1 Charge/s);
+  assert.equal((await state(masked)).trace, 1);
+  await masked.close();
+
   const gamble = createGame("underground", 731);
   selectRoute(gamble, "bell-buoy");
   gamble.foes[0].hp = gamble.foes[0].max = 3;
@@ -351,11 +483,12 @@ try {
   assert.equal((await state(combo)).rng, gamble.rng);
   assert.match(
     await combo.locator(".forecast-action").innerText(),
-    /11% clear/,
+    /17% clear/,
   );
   await click(combo, "planview");
   const plan = await combo.getByRole("dialog").innerText();
-  assert.match(plan, /33% cache reroll/);
+  assert.match(plan, /33% cache reroll \(−1 Charge\)/);
+  assert.match(plan, /Loaded Cache hits one random Daemon .*Sentry #1, Sentry #2.*for 1–3 damage on reroll/);
   assert.match(
     await combo.locator(".plan-list .trigger-line").innerText(),
     /Loaded Cache.*33%.*\+1 reroll/s,
@@ -371,19 +504,22 @@ try {
     .locator(`[data-resident="${cache.uid}"] [data-lit="replay"]`)
     .waitFor({ state: "attached" });
   const finalRoll =
-    "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · 2 damage to each other Daemon";
+    "Bad Sector rolled 1 → 3 damage (Loaded Cache) · +3 Buffer · 2 damage to each other Daemon · Sentry #1 hit for 3";
   await combo.locator(".roll-reveal", { hasText: finalRoll }).waitFor();
   assert.equal(await combo.locator(".roll-value").innerText(), "1 → 3 damage");
+  assert.equal(await combo.locator(".cache-target").getAttribute("data-foe"), String(gamble.foes[0].uid));
   assert.equal(
     await combo.locator(".driver-fired .driver-value").textContent(),
     "1 → 3",
   );
   assert.equal(await combo.locator(".roll-bonus").innerText(), "+3 Buffer");
+  await capture(combo, "cache-hit");
   await combo
     .locator('.foe[data-integrity="critical"] .lost-integrity')
     .first()
     .waitFor({ state: "attached" });
   await screen(combo, "clear");
+  assert.equal((await state(combo)).drivers.length, 0);
   assert.match(
     await combo.locator(".driver-summary").innerText(),
     /Loaded Cache.*1 → 3/s,
@@ -409,21 +545,21 @@ try {
   stress.hand = [wound.uid, heal.uid];
   assert.ok(enqueue(stress, wound.uid, "gate"));
   assert.ok(enqueue(stress, heal.uid, "self"));
-  const injured = await load(stress, { mobile: true });
+  const injured = await load(stress, { mobile: true, character:2 });
   const face = injured.locator(".runner-pane img");
   assert.equal(await face.getAttribute("data-portrait"), "strained");
   await click(injured, "execute");
   await injured
-    .locator('.running .runner-pane img[data-portrait="critical"]')
+    .locator('.running .runner-pane video.on-air[src$="underground-2-critical-idle.webm"]')
     .waitFor();
   await injured
-    .locator('.running .runner-pane img[data-portrait="strained"]')
+    .locator('.running .runner-pane video.on-air[src$="underground-2-strained-idle.webm"]')
     .waitFor();
   assert.ok(
     await face.evaluate(async (img) => {
       await img.decode();
       return (
-        img.currentSrc.endsWith("/underground-strained.webp") &&
+        img.currentSrc.endsWith("/underground-2-strained.webp") &&
         img.naturalWidth > 0
       );
     }),
@@ -435,7 +571,10 @@ try {
     fallback: true,
   });
   await click(archive, "execute");
+  await archive.locator(".disconnect .data-strip").first().waitFor({state:"attached"});
+  await capture(archive, "disconnect");
   await archive.locator('[data-verdict="offline"] .board-verdict').waitFor();
+  assert.ok(await archive.evaluate(() => window.cues.includes("offline.ogg")));
   await archive.keyboard.press("Escape");
   await screen(archive, "clear");
   assert.equal(await archive.locator("[data-a=archivepatch]").count(), 3);
@@ -457,6 +596,15 @@ try {
   assert.ok((await state(archive)).servicePending);
   assert.ok((await state(archive)).deck.find((c) => c.uid === uid).up);
   await archive.close();
+
+  const ping = await load(encounter("trace"));
+  await click(ping, "execute");
+  await ping.locator(".feedback-ping .triangulate").waitFor({state:"attached"});
+  await capture(ping, "triangulation");
+  await screen(ping, "lost");
+  assert.ok(await ping.evaluate(() => window.cues.includes("ping.ogg")));
+  assert.equal(await ping.locator(".combat-overlay").count(), 0);
+  await ping.close();
 
   for (const [ending, options] of [
     ["trace", { reducedMotion: "reduce" }],

@@ -1,3 +1,4 @@
+import { driverUnits } from "./content.ts";
 import { EFFECTS } from "./effect-art.ts";
 import type { Game, GearEffect } from "./engine.ts";
 import { GEAR } from "./gear.ts";
@@ -19,11 +20,11 @@ const labels = {
 };
 const color = (p: GearEffect) =>
   p.effect === "draw" ? "var(--cream)" : EFFECTS[p.effect].color;
-const value = ({ amount, effect }: GearEffect) =>
+const value = ({ amount, effect, driverId }: GearEffect) =>
   (amount > 0 ? "+" : "−") +
   Math.abs(amount) +
   " " +
-  labels[effect] +
+  (driverId ? driverUnits(driverId, amount) : labels[effect]) +
   (effect === "locks" && Math.abs(amount) > 1 ? "s" : "");
 
 function icon(id: string) {
@@ -110,15 +111,6 @@ export function lightHardware(app: HTMLElement, pulses: GearEffect[] = []) {
   notice.setAttribute("role", "status");
   notice.innerHTML = gearSummary(ordered);
   header.append(notice);
-  const center = rack.offsetLeft + rack.offsetWidth / 2;
-  notice.style.left =
-    Math.max(
-      0,
-      Math.min(
-        center - notice.offsetWidth / 2,
-        header.clientWidth - notice.offsetWidth,
-      ),
-    ) + "px";
   window.setTimeout(
     () => {
       if (!notice.isConnected) return;

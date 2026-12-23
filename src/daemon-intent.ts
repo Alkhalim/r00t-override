@@ -1,4 +1,7 @@
-import { intentText, type Foe, type Move } from "./engine.ts";
+import { driverUnits, FOES } from "./content.ts";
+import { statusArt } from "./daemon-motion.ts";
+import { FAMILIES } from "./daemon-families.ts";
+import { intentText, supportTarget, type Foe, type Move } from "./engine.ts";
 import type { BoardState } from "./queue-forecast.ts";
 import { EFFECTS, type Effect } from "./effect-art.ts";
 import { DAEMON_ART, EMITTERS } from "./daemon-emitters.ts";
@@ -36,6 +39,9 @@ export function daemonPlan(
   const channels: DaemonPlan["channels"] = [];
   const add = (part: Part, text = intentText(m)) =>
     channels.push({ part, text });
+  if (m.heal) add("recovery", "Heal " + m.heal + " Strain");
+  if (m.clearTrace) add("trace", "−" + m.clearTrace + " Trace");
+  if (m.steal) add("buffer", "Steal " + m.steal + " Buffer");
   switch (m.kind) {
     case "trace":
     case "tag":
@@ -69,7 +75,7 @@ export function daemonPlan(
       add("replay");
       break;
     case "drain":
-      if (state.drivers.length) add("runtime", "Drain 1 Runtime");
+      if (state.drivers.length) add("runtime", "Drain 1 " + driverUnits(state.drivers[0].id, 1));
       else add("damage", "Feedback " + (m.times ?? 2));
       break;
     case "mend":
@@ -89,11 +95,56 @@ export function daemonPlan(
       break;
     }
   }
+  if (m.heat) add("trace", "Report +" + m.heat);
   return {
     label: channels.map((c) => c.text).join(" · ") || intentText(m),
     channels,
     effect: channels[0] && paint(channels[0].part),
   };
+}
+
+// Resolve from the state immediately before this action. A queue can
+// change the ally, consume the first Driver, or silence an intent entirely.
+export function intentTargets(actor:Foe, m:Move, before:BoardState, after:BoardState, plan:DaemonPlan) {
+  const aims = new Set<string>();
+  if (!plan.channels.length) return [];
+  function aim(id:string|number, effect:Effect) {
+    aims.add(effect+"@"+id);
+  }
+  for(const key of ["buffer","mask","trace","strain","pings"] as const) {
+    if(before[key] !== after[key]) aim(key,key==="pings"?"trace":
+      key==="strain" && after.strain<before.strain ? "recovery" : key);
+  }
+  if(m.steal) aim(actor.uid,"buffer");
+  if(m.relayLocks) aim("gate","locks");
+  if(m.heat) aim("trace","trace");
+  switch(m.kind) {
+    case "hit": case "mirror": case "leech":
+      aim("strain","strain");
+      if(m.kind==="leech" && plan.channels.some(c=>c.part==="recovery")) aim(actor.uid,"recovery");
+      break;
+    case "ground":
+      aim("mask","mask");
+      if(m.n>before.mask) aim("strain","strain");
+      break;
+    case "trace": case "survey":
+      if(m.n>0) aim("trace","trace");
+      break;
+    case "tag": aim(before.tags?"tags":"trace","trace"); break;
+    case "mend": case "protect": {
+      const target = supportTarget(before.foes,actor,m.kind);
+      aim(target.uid,m.kind==="mend" && target.uid!==actor.uid?"recovery":"buffer");
+      break;
+    }
+    case "amp": aim(actor.uid,"damage"); break;
+    case "repair": aim("gate","locks"); break;
+    case "spawn": aim("foes","replay"); break;
+    case "drain":
+      if(before.drivers.length) aim("driver-"+before.drivers[0].uid,"runtime");
+      else aim("strain","strain");
+      break;
+  }
+  return [...aims];
 }
 
 export function intentMarkup(plan: DaemonPlan): string {
@@ -111,7 +162,8 @@ export function integrityBand(hp: number, max: number) {
   return hp <= max / 4 ? "critical" : hp <= max / 2 ? "frayed" : "intact";
 }
 
-export function daemonFigure(id: string, plan: DaemonPlan) {
+export function daemonFigure(id: string, plan: DaemonPlan, foe?: Foe) {
+  const family = FOES[id].family;
   const regions = EMITTERS[id];
   const layers = Object.keys(regions)
     .map((part) => {
@@ -120,14 +172,9 @@ export function daemonFigure(id: string, plan: DaemonPlan) {
     })
     .join("");
   const ink = plan.effect ? EFFECTS[plan.effect].color : "#8cbacf";
-  return `<svg class="daemon-display" data-daemon="${id}" viewBox="0 0 100 100" aria-hidden="true" focusable="false" style="--scan:${ink}">
-    <g class="daemon-scan" fill="none" stroke="currentColor">
-      <circle cx="50" cy="50" r="42" stroke-width=".45" stroke-dasharray="55 11" transform="rotate(8 50 50)"/>
-      <circle cx="50" cy="50" r="39" stroke-width="1.4" stroke-dasharray=".45 3.38"/>
-      <path d="M50 4v6m0 80v6M4 50h6m80 0h6M17 17l5 5m56 56 5 5m0-66-5 5M22 78l-5 5" stroke-width=".8"/>
-      <path d="M36 10a42 42 0 0 1 28 0M36 90a42 42 0 0 0 28 0" stroke-width="1.5"/>
-    </g>
-    <image class="daemon-shell" href="./art/${DAEMON_ART}/${id}.webp" width="100" height="100"/>${layers}</svg>`;
+  return `<svg class="daemon-display" data-family="${family}" data-daemon="${id}" viewBox="0 0 100 100" aria-hidden="true" focusable="false" style="--scan:${ink}">
+    <g class="daemon-scan" fill="none" stroke="currentColor">${FAMILIES[family].scan}</g>
+    <image class="daemon-shell" href="./art/${DAEMON_ART}/${id}.webp" width="100" height="100"/>${layers}${statusArt(foe)}</svg>`;
 }
 
 // A short emission shows what left the program, even if the rig absorbs it.

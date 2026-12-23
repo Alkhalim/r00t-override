@@ -1,86 +1,69 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
 import { GEAR } from "./gear.ts";
-import { CARDS } from "./content.ts";
+import { CARDS, driverUnits } from "./content.ts";
 const definitions = {
-  Watchdog:
-    "A layer countermeasure. It checks actual locks opened and Integrity damage dealt across the entire cycle, including Corruption. Meeting either threshold cancels its pulse. Its check follows the Daemons and Corruption.",
-  "Low roll":
-    "Rolling the minimum when a Command fires. It counts for the rest of the cycle, even if Loaded Cache rerolls it. Dice revealed in hand are already fixed.",
-  Roll: "A single value is fixed for this cycle. A range marked On execution rolls when the Command fires and rolls again on Replay. Each face is equally likely.",
-  Hit: "A direct attack against Daemon Integrity. Buffer and Plating can absorb damage.",
-  Heal: "Remove Strain from your runner, down to zero.",
-  Replay: "Run the preceding Command again on its original target.",
-  Jam: "Skip one Daemon action. The first time you open half the gate, the first available Daemon is jammed for this cycle.",
-  Archive:
-    "Clear this layer by the end of cycle 3 to choose a free patch from up to three cards.",
-  Reinforced:
-    "This layer adds 1 to standard Daemon hits and reports. The intent shows the increased value.",
-  Scan: "The Surveyor reports 1 Trace, or 3 if you use at least three slots. Mask absorbs the report.",
-  Mend: "The Spooler restores Integrity to its most damaged ally. When alone it gains Buffer.",
-  Drain:
-    "A Reaper spends Runtime from your oldest Driver. Medusa spends your Mask and deals a hit for the remainder.",
-  Siphon: "A Leech repairs itself for each point of Strain it deals.",
-  Reflect:
-    "Mirror hits for 1 per queued card (minimum 1), plus 2 if any card targets the gate.",
-  Pierces: "A piercing hit ignores the target’s Buffer and Plating.",
-  Replicate:
-    "Adds a Fork if the layer has fewer than three online Daemons. The new Fork acts next cycle.",
-  Mask: "Each point blocks 1 Trace from a Daemon report or a Watchdog pulse. Unused Mask expires after this cycle.",
-  Buffer:
-    "Each point absorbs 1 damage from a direct hit. Your unused Buffer expires after this cycle.",
-  Feedback:
-    "Incoming damage through the neural link. Each point beyond your Buffer adds 1 Strain.",
-  Daemon:
-    "A security program defending this layer. It takes one action per cycle while online. At zero Integrity it goes offline.",
-  ICE: "The security around a Mesh layer. Its Daemons and gate stand between you and the next layer.",
-  Subroutine:
-    "A Daemon’s queued action. The board shows what each surviving Daemon will do after your queue resolves.",
-  Driver:
-    "Install this card to keep its effect active across cycles and layers. At zero Runtime it is spent for the run.",
-  Runtime:
-    "Cycles remaining on an installed Driver. Installation counts as its first cycle. Each cycle end spends 1 Runtime.",
-  Command:
-    "A card that acts once when its place in the queue resolves. An Operator immediately after it can use that Command.",
-  Operator:
-    "Requires a Command in the preceding queue position. Without one it spends its slots and does nothing.",
-  Integrity:
-    "A Daemon’s remaining health. Direct hits and Corruption reduce it. At zero the Daemon stops acting.",
-  Lock: "One unit of the exit gate. Open all locks to advance immediately, even with Daemons online. Taking every Daemon offline also clears the layer.",
-  Interlock:
-    "A Warden holds one lock and a Black Pylon holds two until reduced to half Integrity. Mirror holds one while it has Buffer.",
-  Overload:
-    "Arms a fourth queue slot. You pay the displayed Strain only when executing a queue using all four slots.",
-  Strain:
-    "Physical stress on your runner. Reaching your limit ends the run. It carries between layers.",
-  Trace:
-    "Progress toward locating your runner. Filling the bar confirms a ping. Excess Trace carries over.",
-  Ping: "One confirmed fix on your position. The third ping ends the run. Some encounters let you remove one.",
-  Tag: "Adds 1 Trace to the next report per stack. Tags are consumed when a report gets through your Mask.",
-  Corruption:
-    "After Daemons act, the target loses Integrity equal to its stacks, then loses 1 stack.",
-  Plating:
-    "Spends 1 stack to reduce a direct hit by 1. Piercing hits ignore Plating and Buffer.",
-  Fault:
-    "The next direct hit spends all Fault on this Daemon for 1 bonus damage per stack.",
-  Amplify:
-    "Each stack permanently adds 1 damage to each of the Feedback Coil’s two hits.",
-  Report:
-    "A Daemon attempts to add the displayed Trace. Your Mask absorbs points before they reach the Trace meter.",
-  Relock:
-    "Restores the indicated number of gate locks, up to the gate’s starting total.",
-  Slot: "Queue capacity. Each card costs one or two slots. You normally have three each cycle.",
-  "e-cash":
-    "Spend run currency on hardware or an extra card patch at service stops.",
+  "Gate jam": "The first time you open at least half the locks, the first unjammed Daemon skips its action. The bonus stays active for the layer, even if locks return.",
+  Reroll: "Roll again in the same range and use the new value. It can match the first roll.",
+  Weakest: "The Daemon with the least Integrity. Ties go to the first in action order.",
+  "On execution": "Roll when this Command resolves. Replay rolls again. The forecast shows the possible outcomes.",
+  Watchdog: "Meet either target this cycle to stop the pulse. Only locks actually opened and Integrity lost count. Corruption counts before the check.",
+  "Low roll": "Roll the minimum on execution. It counts for that card and the rest of the cycle, even after a reroll. Fixed rolls in hand don’t count.",
+  Roll: "Every value is equally likely. A single value is fixed for this cycle. An execution roll is fresh each time, even on Replay.",
+  Hit: "Deal direct damage to a Daemon. Plating reduces the hit first, then Buffer absorbs what it can.",
+  Heal: "Remove Strain, down to zero.",
+  Replay: "Repeat the Command immediately before this card on the same target. If the target is down, the hit is wasted.",
+  Purge: "Clears 1 partial Trace to deal 3 Strain. At zero Trace it deals 2. Mask blocks 1 per point. Buffer cannot block it. Pings stay.",
+  Jam: "The target skips its action this cycle. Jamming it twice has no extra effect.",
+  Archive: "Clear this layer by the end of cycle 3 for a free patch. Choose one of up to three cards.",
+  Reinforced: "Regular Daemons add 1 to hits and reports. Bosses keep their base values. Intents include the bonus.",
+  Scan: "The Surveyor reports 1 Trace, or 3 if you use at least 3 slots. Mask blocks it.",
+  Mend: "The Spooler repairs its most damaged ally. If alone, it gains Buffer.",
+  Drain: "A Reaper removes Runtime from your oldest Driver. Medusa takes Mask first, then hits for the rest.",
+  Siphon: "The Leech recovers 1 Integrity per Strain it deals.",
+  Reflect: "Mirror hits for 1 per queued card (minimum 1), plus 2 if any card targets the gate.",
+  Pierces: "Ignore both Plating and Buffer.",
+  Replicate: "If fewer than three Daemons remain, spawn a Fork. It acts next cycle.",
+  Mask: "Block 1 Trace from a report or Watchdog pulse, or 1 Strain from Purge, per point. Expires at cycle end. Cards and Mesh sweeps bypass Mask.",
+  Buffer: "Absorb 1 damage per point from hits. Your Buffer expires at cycle end. Direct Strain costs bypass it.",
+  Feedback: "Each point of damage that gets past your Buffer adds 1 Strain.",
+  Daemon: "A security program. It acts once per cycle until its Integrity reaches zero.",
+  ICE: "The Daemons and gate defending this layer of the Mesh.",
+  Subroutine: "A Daemon’s planned action. Surviving Daemons act after your queue resolves.",
+  Driver: "Starts working when installed and stays active across layers. At zero Runtime or Charges, it’s spent for this run.",
+  Runtime: "Most Drivers lose 1 each cycle, starting on install. Runtime bonuses and drains also affect Charges.",
+  Charge: "Each copy spends 1 at cycle end if it triggered. Surge Limiter pays only when it reduces Overload cost. Unused Charges carry across layers.",
+  Command: "Resolves once in queue order. Put an Operator directly after it to link the two.",
+  Operator: "Only works directly after a Command. An unlinked Operator still uses its slots.",
+  Integrity: "A Daemon’s health. At zero, it stops acting and releases any locks it holds.",
+  Lock: "Open every lock to clear the layer immediately. You can also clear it by defeating all Daemons.",
+  Interlock: "Above half Integrity, a Warden holds 1 lock and a Root boss holds 2. A Mirror holds 1 while it has Buffer. Only the largest hold applies.",
+  Overload: "Pay 2 Strain before a four-slot queue resolves. Surge Coil or an installed Surge Limiter reduces the cost to 1. Surge Coil takes priority.",
+  Strain: "Physical stress that carries between layers. Reaching your limit ends the run.",
+  Trace: "Filling the bar adds a ping. Excess Trace carries over. Three pings end the run.",
+  Ping: "One fix on your position. Three pings end the run. Removing Trace leaves confirmed pings intact.",
+  Tag: "Each stack adds 1 Trace to reports. The first report that gets past Mask clears all Tags.",
+  Corruption: "After Daemons act, the target loses 1 Integrity per stack, then sheds 1 stack. This bypasses Buffer and Plating.",
+  Plating: "Spend 1 stack per hit to reduce its damage by 1 before Buffer. Piercing hits bypass both.",
+  Fault: "Each hit deals 1 extra damage per stack, then spends 1 stack, even if the hit is blocked.",
+  Amplify: "Each stack adds 1 damage to both hits of the Feedback Coil.",
+  Report: "Adds the displayed Trace, minus any blocked by Mask.",
+  Relock: "Restore locks up to the gate’s starting total.",
+  Slot: "Cards use 1 or 2 slots. You start each cycle with 3.",
+  "e-cash": "Spend it on hardware, patches and services. Unspent e-cash expires at the end of the run.",
 };
 type Term = keyof typeof definitions;
 const aliases: Record<string, Term> = {};
 for (const name of Object.keys(definitions) as Term[])
   aliases[name.toLowerCase()] = name;
 Object.assign(aliases, {
+  charges: "Charge",
   rolls: "Roll",
   jammed: "Jam",
-  cancel: "Jam",
-  cancels: "Jam",
+  jams: "Jam",
+  "low rolls": "Low roll",
+  rerolls: "Reroll",
+  piercing: "Pierces",
+  "lock holders": "Interlock",
   int: "Integrity",
   damage: "Hit",
   hits: "Hit",
@@ -130,9 +113,12 @@ const pigments: Partial<Record<Term, Effect>> = {
   Strain: "strain",
   "e-cash": "cash",
   Runtime: "runtime",
+  Charge: "runtime",
   Replay: "replay",
   "Low roll": "replay",
   Jam: "jam",
+  "Gate jam": "jam",
+  Reroll: "replay",
 };
 const pattern = new RegExp(
   "\\b(?:" +
@@ -158,8 +144,8 @@ function hide() {
   tip.hidden = true;
 }
 export function setRunnerTerms(limits: { strain: number; trace: number }) {
-  definitions.Strain = `At ${limits.strain} Strain, your neural link fails and the run ends. Strain carries between layers.`;
-  definitions.Trace = `Every ${limits.trace} Trace confirms a ping. Excess Trace carries over. The third ping ends the run.`;
+  definitions.Strain = `At ${limits.strain} Strain, the run ends. Strain carries between layers.`;
+  definitions.Trace = `Every ${limits.trace} Trace adds a ping. Excess Trace carries over. Three pings end the run.`;
 }
 export function decorateTerms(root: HTMLElement) {
   hide();
@@ -170,7 +156,7 @@ export function decorateTerms(root: HTMLElement) {
     if (
       n.parentElement &&
       !n.parentElement.closest(
-        "svg,.term,nav,.brand,.qgrip strong,footer,.mast,.toast,.tiny,script,.rig-readout,.driver-summary",
+        "svg,.term,nav,.brand,.ending-gallery,.replay-reveal,.end-illustration,.end-copy p,.look-name,.window-title strong,.qgrip strong,footer,.mast,.toast,.tiny,script,.rig-readout,.driver-summary",
       ) &&
       n.textContent?.match(pattern)
     )
@@ -181,16 +167,18 @@ export function decorateTerms(root: HTMLElement) {
       fragment = document.createDocumentFragment();
     let end = 0;
     for (const match of value.matchAll(pattern)) {
-      if (
-        /^cancels?$/i.test(match[0]) &&
-        !n.parentElement?.closest(".card-copy,.listcard,.comparison")
-      )
-        continue;
       fragment.append(value.slice(end, match.index));
       const mark = document.createElement("span");
       mark.className = "term";
       const term = aliases[match[0].toLowerCase()];
       mark.dataset.term = term;
+      // “After an Operator” checks only the adjacent card, even if it was unlinked.
+      if ((term === "Operator" || term === "Driver") && /after an Operator or Driver/i.test(value))
+        mark.dataset.afterSupport = "true";
+      else if (term === "Operator" && /after an $/i.test(value.slice(0, match.index)))
+        mark.dataset.afterOperator = "true";
+      if (term === "Jam" && n.parentElement?.closest(".gate-rule"))
+        mark.dataset.term = "Gate jam";
       let effect = pigments[term];
       if (
         term === "Strain" &&
@@ -227,11 +215,21 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
     name.textContent = k;
     name.dataset.kind = k;
     if (pigments[k]) name.style.color = EFFECTS[pigments[k]!].color;
-    body.textContent = definitions[k];
+    body.textContent = el.dataset.afterSupport
+      ? "Queue this card directly after an Operator or a newly installed Driver. A Driver already running does not count."
+      : k === "Operator" && el.dataset.afterOperator
+      ? "The bonus applies if the previous card was an Operator, even if it was unlinked."
+      : definitions[k];
     row.append(name, body);
     return row;
   });
   tip.replaceChildren(...rows);
+  const warning = el.closest("[data-risk]")?.getAttribute("aria-description");
+  if (warning) {
+    const note = document.createElement("small");
+    note.textContent = warning;
+    tip.append(note);
+  }
   if (gear || driver) {
     const name = document.createElement("strong");
     const body = document.createElement("p");
@@ -247,7 +245,7 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
         (el.hasAttribute("data-install-plan")
           ? "Queued for install"
           : time
-            ? time + " Runtime"
+            ? time + " " + driverUnits(driver.id, time)
             : "Spent");
       body.textContent = up ? driver.patch : driver.text;
     } else {
@@ -287,6 +285,7 @@ function show(el: HTMLElement, terms: Term[], by: typeof openedBy) {
   }
   tip.hidden = false;
   el.setAttribute("aria-describedby", tip.id);
+  tip.scrollTop = 0;
   const r = el.getBoundingClientRect(),
     w = tip.offsetWidth,
     h = tip.offsetHeight;
@@ -403,4 +402,4 @@ document.addEventListener(
   true,
 );
 window.addEventListener("resize", hide);
-document.addEventListener("scroll", hide, true);
+document.addEventListener("scroll", e => { if (e.target !== tip) hide(); }, true);

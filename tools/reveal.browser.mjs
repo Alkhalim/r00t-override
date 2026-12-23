@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {createGame, selectRoute, enqueue} from "../src/engine.ts";
+import {emptyProfile} from "../src/progression.ts";
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||"playwright");
+const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH,headless:true});
+const key="drossfront.root.profile.1";
+try {
+  const page=await browser.newPage({viewport:{width:375,height:720}});
+  const errors=[];
+  page.on("pageerror",err=>errors.push(err.message));
+  page.setDefaultTimeout(7500);
+  const g=createGame("corpo",731);
+  selectRoute(g,"bell-buoy");
+  const card={uid:g.nextId++,id:"lever",up:false};
+  g.deck.push(card);
+  g.hand=[card.uid];
+  g.gate=1;
+  assert.ok(enqueue(g,card.uid,"gate"));
+  const profile={...emptyProfile(),layers:{corpo:2,specops:3}};
+  await page.addInitScript(({key,profile,g})=>{
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key,JSON.stringify(profile));
+      localStorage.setItem("drossfront.root.run.2",JSON.stringify(g));
+      localStorage.setItem("r00t.pace","1");
+    }
+  },{key,profile,g});
+  const pending=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).pendingReveals,key);
+  const hit=a=>page.locator("[data-a="+a+"]").first().click();
+  const panel=page.locator("dialog.decryption");
+  const button=panel.locator("button.primary");
+  const opened=()=>page.locator('dialog[data-stage="open"]').waitFor();
+  await page.goto(process.env.RUN_URL||new URL("../index.html",import.meta.url).href);
+  await hit("resume");
+  await hit("execute");
+  await page.locator('dialog[data-stage="scanning"]').waitFor();
+  assert.equal(await page.locator("#app").getAttribute("data-screen"),"clear");
+  assert.equal((await pending()).length,2);
+  await opened();
+  assert.match(await panel.innerText(),/mile Vert/i);
+  await button.click();
+  assert.deepEqual(await pending(),[{runner:"underground",character:0}]);
+  await page.reload();
+  await panel.waitFor();
+  await page.keyboard.press("Escape");
+  await opened();
+  assert.match(await panel.innerText(),/In.s Vidal/i);
+  assert.ok(await panel.evaluate(el=>el.scrollWidth===el.clientWidth));
+  await button.click();
+  assert.deepEqual(await pending(),[]);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.reload();
+  assert.equal(await panel.count(),0);
+  await page.locator('[data-a="runner"][data-v="underground"]').click();
+  await hit("reveal");
+  assert.equal(await panel.getAttribute("data-stage"),"open");
+  await page.keyboard.press("Escape");
+  assert.equal(await panel.count(),0);
+  assert.deepEqual(await pending(),[]);
+  // A fresh run unlocks Settlement at the first clear.
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.addInitScript(({key,g,profile})=>{
+    if (sessionStorage.getItem("foil-test")) return;
+    sessionStorage.setItem("foil-test","1");
+    localStorage.setItem(key,JSON.stringify(profile));
+    localStorage.setItem("drossfront.root.run.2",JSON.stringify(g));
+    localStorage.setItem("r00t.pace","0");
+  },{key,g,profile:emptyProfile()});
+  await page.reload();
+  await hit("resume");
+  await page.evaluate(()=>{
+    window.finishes=[];
+    new MutationObserver(()=>{
+      const d=document.querySelector("dialog.foil-award");
+      if (!d) return;
+      const frame=d.dataset.stage+":"+!!d.querySelector(".card-art.foil");
+      if (window.finishes.at(-1)!==frame) window.finishes.push(frame);
+    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["data-stage"]});
+  });
+  await hit("execute");
+  const shiny=panel.locator(".card-art.foil");
+  await panel.waitFor({timeout:15000});
+  await opened();
+  assert.match(await panel.innerText(),/Settlement/i);
+  assert.deepEqual(await page.evaluate(()=>window.finishes),["standard:false","coating:true","open:true"]);
+  assert.equal(await shiny.count(),1);
+  assert.deepEqual(await pending(),[{runner:"corpo",card:"settlement"}]);
+  await page.reload();
+  await button.click();
+  await opened();
+  await panel.locator(".compare").click();
+  assert.equal(await shiny.count(),0);
+  await panel.locator(".compare").click();
+  assert.equal(await shiny.count(),1);
+  await button.click();
+  assert.deepEqual(await pending(),[]);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await hit("registry");
+  await page.locator('[data-a="rewardtab"][data-v="1"]').click();
+  await hit("foil");
+  await hit("replayfoil");
+  assert.equal(await panel.getAttribute("data-stage"),"open");
+  assert.equal(await shiny.count(),1);
+  await button.click();
+  assert.match(await page.locator('[data-a="foil"]').innerText(),/Apply foil/);
+  assert.deepEqual(await pending(),[]);
+  assert.deepEqual(errors,[]);
+  console.log("Verified foil transition, comparison, finish persistence, stacked unlocks after victory, interrupted reveal, Escape, mobile layout, replay and reduced motion.");
+} finally {
+  await browser.close();
+}

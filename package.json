@@ -11,7 +11,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tools/rules.test.mjs",
+    "test": "node --test tools/rules.test.mjs tools/director.test.mjs tools/video-rewards.test.mjs tools/movie.test.mjs",
     "playtest": "node tools/playtest.mjs"
   },
   "devDependencies": {

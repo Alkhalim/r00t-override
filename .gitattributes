@@ -1,0 +1,3 @@
+# Protect the soundtrack and movie parts from line-ending conversion.
+*.mp3 binary
+tools/mv/film-parts/kawaii.00? binary

@@ -1,4 +1,4 @@
-import { CARD_ART, CARD_EMITTERS } from "./card-emitters.ts";
+import { CARD_ART, CARD_EMITTERS, cardEmitterPath, emitterMask } from "./card-emitters.ts";
 export const EFFECTS = {
   damage: {
     label: "Direct damage",
@@ -16,7 +16,7 @@ export const EFFECTS = {
     label: "Trace & reports",
     color: "#fa52ac",
     name: "Magenta",
-    description: "Changes partial Trace or the strength of a report.",
+    description: "Changes Trace or the strength of a report.",
   },
   buffer: {
     label: "Buffer",
@@ -40,7 +40,7 @@ export const EFFECTS = {
     label: "Fault",
     color: "#ff933d",
     name: "Orange",
-    description: "Marks a Daemon to take bonus damage.",
+    description: "Each direct hit gains 1 damage per Fault stack and spends 1 stack.",
   },
   recovery: {
     label: "Recovery",
@@ -120,7 +120,13 @@ function register(id: string) {
   library.insertAdjacentHTML(
     "beforeend",
     effectsOf(id, true)
-      .map((k) => image("card-ink-" + id + "-" + k, "emitters/" + id + "-" + k))
+      .map((k) => {
+        const ref = "card-ink-" + id + "-" + k;
+        const path = cardEmitterPath(id, k);
+        if (emitterMask(id, k) !== k)
+          return `<mask id="${ref}-mask" style="mask-type:alpha">${image(ref + "-shape", path)}</mask><rect id="${ref}" width="${w}" height="${h}" fill="${EFFECTS[k].color}" mask="url(#${ref}-mask)"/>`;
+        return image(ref, path);
+      })
       .join(""),
   );
   loaded.add(id);
@@ -132,7 +138,7 @@ export function programArt(id: string, patched = false, chamber?: number) {
   const effects = effectsOf(id, patched);
   // Silver currency would otherwise take the same warm ink as the ivory casing.
   const accents = effects
-    .filter((key) => key === "cash" || key === PATCH_PART[id])
+    .filter((key) => key === "cash" || key === PATCH_PART[id] || emitterMask(id, key) !== key)
     .map((key) => `<use class="program-accent" href="#card-ink-${id}-${key}"/>`)
     .join("");
   const registers =

@@ -31,6 +31,12 @@ export function mountPatchBay(root: HTMLElement) {
 // Paint shared fittings once. All dimensions below are local to the socket
 // centre, so a mirrored connector and a moving one have the same contact point.
 const fittings = `<defs>
+  <linearGradient id="bay-prism">
+    <stop stop-color="#aa79ff" stop-opacity="0"/>
+    <stop offset=".24" stop-color="#bc74ff"/><stop offset=".43" stop-color="#ff89bc"/>
+    <stop offset=".58" stop-color="#ffe692"/><stop offset=".73" stop-color="#80ffca"/>
+    <stop offset=".9" stop-color="#65dfff"/><stop offset="1" stop-color="#fff"/>
+  </linearGradient>
   <linearGradient id="bay-metal" x2="0" y2="1">
     <stop stop-color="#29283a"/><stop offset=".12" stop-color="#9295a0"/>
     <stop offset=".24" stop-color="#fff1d7"/><stop offset=".4" stop-color="#b1afad"/>
@@ -166,15 +172,40 @@ export function drawPatchCables(previous?: (string | undefined)[]) {
     }
   });
 }
+// Use the measured route, including the straight runs into both jacks.
+function prismPulse(wire: SVGGElement, fast: boolean) {
+  const pulse = document.createElementNS(ns,"g");
+  pulse.classList.add("prism-pulse");
+  const width = Math.min(1, wire.querySelector<SVGPathElement>(".sheath")!.getTotalLength()/245);
+  const height = wire.dataset.cost === "2" ? 1.34 : 1;
+  pulse.innerHTML = `<g transform="scale(${width} ${height})">
+    <path d="M-78 0L-18 -5 1 -3 8 0 1 3 -18 5Z" fill="url(#bay-prism)"/>
+    <path d="M-57 -6L-8 -8 -2 -5 -40 -4ZM-51 8L-11 5 -4 7 -25 9Z" fill="url(#bay-prism)" opacity=".83"/>
+    <path d="M-41 0L-4 -1 0 -12 3 -2 17 0 3 2 0 12 -4 1Z" fill="#ffffec"/>
+  </g>`;
+  const travel = document.createElementNS(ns,"animateMotion");
+  travel.setAttribute("path",wire.dataset.route!);
+  travel.setAttribute("rotate","auto");
+  travel.setAttribute("dur",fast ? "190ms" : "380ms");
+  travel.setAttribute("begin","indefinite");
+  travel.setAttribute("fill","freeze");
+  pulse.append(travel);
+  wire.append(pulse);
+  travel.beginElement();
+}
+
 export function pulsePatch(
   root: HTMLElement,
   uid: number,
   active: boolean,
   fast: boolean,
+  foil = false,
 ) {
   const wire = root.querySelector<SVGGElement>('[data-wire="' + uid + '"]');
   if (!wire) return;
   wire.style.setProperty("--transit", fast ? "190ms" : "380ms");
+  wire.querySelector(".prism-pulse")?.remove();
+  if (active && foil) prismPulse(wire, fast);
   for (const el of [
     wire,
     root.querySelector('[data-input="' + uid + '"]'),

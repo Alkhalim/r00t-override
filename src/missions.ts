@@ -1,3 +1,4 @@
+import { jobs } from "./jobs.ts";
 export interface NodeDef {
   id: string;
   name: string;
@@ -34,7 +35,7 @@ export const NODES: NodeDef[][] = [
       name: "Handshake Filter",
       place: "Session admission",
       brief:
-        "Your link resolves inside Meridian’s Neural Mesh. Behind the filter, a pending directive will erase the independent ferries from the transit registry.",
+        "Your link resolves inside Meridian’s Neural Mesh. The first filter checks every incoming command.",
       gate: 6,
       foes: ["sentry"],
     },
@@ -43,7 +44,7 @@ export const NODES: NodeDef[][] = [
       name: "Session Relay",
       place: "Session admission",
       brief:
-        "A service channel still broadcasts the independent ferry schedule. Its next update is marked for deletion.",
+        "An abandoned service channel still has a direct link to Root. Something is listening.",
       gate: 6,
       foes: ["uplink"],
     },
@@ -54,7 +55,7 @@ export const NODES: NodeDef[][] = [
       name: "Credential Stack",
       place: "Operator permissions",
       brief:
-        "The registry still recognizes the pilots. A new policy is about to revoke their credentials.",
+        "Your borrowed credentials still work. Meridian is about to rotate the keys.",
       gate: 7,
       foes: ["bulwark", "sentry"],
       bonus: "bounty",
@@ -64,7 +65,7 @@ export const NODES: NodeDef[][] = [
       name: "Witness Index",
       place: "Identity correlation",
       brief:
-        "Meridian has paired each schedule with a pilot’s private identifier. The index reports every lookup.",
+        "Every lookup leaves a copy of your signature in the witness index.",
       gate: 7,
       foes: ["spotter", "uplink"],
     },
@@ -73,7 +74,7 @@ export const NODES: NodeDef[][] = [
       name: "Revocation Queue",
       place: "Expired credentials",
       brief:
-        "The pilots’ credentials are waiting for deletion. One process keeps renewing its own entry.",
+        "Expired credentials wait for deletion. One process keeps renewing its own entry.",
       gate: 7,
       foes: ["leech", "sentry"],
       bonus: "rest",
@@ -85,7 +86,7 @@ export const NODES: NodeDef[][] = [
       name: "Pulse Cache",
       place: "Volatile records",
       brief:
-        "A cached copy of the schedule is still valid. Feedback builds each time the cache refreshes.",
+        "A cached access token is still valid. Feedback builds each time the cache refreshes.",
       gate: 9,
       foes: ["coil", "leech", "sentry"],
       bonus: "bounty",
@@ -95,7 +96,7 @@ export const NODES: NodeDef[][] = [
       name: "Delta Journal",
       place: "Revision history",
       brief:
-        "Two versions differ by a single field. Meridian has replaced “independent” with “inactive.”",
+        "Two versions differ by a single field. Your access level has changed from guest to intruder.",
       gate: 9,
       foes: ["ledger", "warden", "fork"],
       hazard: "shutter",
@@ -116,7 +117,7 @@ export const NODES: NodeDef[][] = [
       name: "Echo Array",
       place: "Replica propagation",
       brief:
-        "Each mirror inherits the deletion flag. Fork processes spin up new copies.",
+        "Each mirror holds a copy of your signature. A reflected command can expose your queue.",
       gate: 10,
       foes: ["fork", "mirror"],
     },
@@ -145,7 +146,7 @@ export const NODES: NodeDef[][] = [
       name: "Snapshot Vault",
       place: "Version storage",
       brief:
-        "Two programs survived in a frozen replica. Its Mirror reflects gate traffic while a Coil charges behind it.",
+        "A frozen replica preserves an old access key. A Mirror reflects gate traffic while a Coil charges.",
       gate: 12,
       foes: ["mirror", "coil", "ledger"],
       vault: true,
@@ -157,7 +158,7 @@ export const NODES: NodeDef[][] = [
       name: "Quorum Mirror",
       place: "Version agreement",
       brief:
-        "The validators agree on the schedule. They disagree on who has the right to publish it.",
+        "The validators agree on the key. They disagree on who has the right to use it.",
       gate: 11,
       foes: ["mirror", "ledger", "warden"],
       hazard: "shutter",
@@ -177,7 +178,7 @@ export const NODES: NodeDef[][] = [
       name: "Signature Tree",
       place: "Record attestation",
       brief:
-        "The pilots’ signatures remain valid beneath Meridian’s override. The last seal binds them to the deletion flag.",
+        "An administrator’s signature lies buried under Meridian’s override. A final seal keeps it out of reach.",
       gate: 11,
       foes: ["warden", "medusa", "spotter"],
       bonus: "bounty",
@@ -199,7 +200,7 @@ export const NODES: NodeDef[][] = [
       name: "Black Pylon",
       place: "Registry commit",
       brief:
-        "The root process holds the final revision. Release its seals to publish the independent schedule with the pilots’ identifiers withheld.",
+        "The root process controls the entire Mesh. Break its seals or take its defenders offline.",
       gate: 11,
       foes: ["pylon", "spotter", "uplink"],
     },
@@ -209,7 +210,58 @@ export const NODES: NodeDef[][] = [
 export const SHELL_BUFFER = 4;
 export const RELAY_REPAIR = 3;
 export const RELAY_BREACH = 2;
+export const MINI_BOSSES = ["arbiter","undertow","pendulum","votive","clamp","vise","purger"] as const;
+export type MiniBoss = typeof MINI_BOSSES[number];
+export const FINAL_BOSSES = ["pylon","choir","crown","furnace","janus"] as const;
+export type FinalBoss = typeof FINAL_BOSSES[number];
+
+export function replication(n:NodeDef,mini?:MiniBoss):NodeDef {
+  if(!mini) return n;
+  // Retain each branch's signature threat and reward. A boss replaces
+  // a regular defender instead of adding a fourth action.
+  // Mirror belongs to Echo Array. Keep the vault a different matchup,
+  // even when both branches share the same mini-boss.
+  if (n.id === "snapshot-vault") return {
+    ...n, foes: [mini, "warden", "coil"],
+    brief: "A Warden holds the last lock in this replica while a Coil charges behind it.",
+  };
+  const escorts=n.id==="lantern-chain" ? ["mirror"] : n.foes.slice(0,-1);
+  return {...n,gate:n.gate+Number(!n.vault),foes:[mini,...escorts]};
+}
+
 export const ROOT_PROFILES = {
+  furnace: {
+    name: "Heat exchange",
+    foes: ["furnace","uplink","hound"],
+    rule: "Glass Furnace deals 4 Feedback, or 3 if you have at least 3 Mask.",
+    live: "3+ Mask reduces Feedback from 4 to 3. Every 2 blocked trigger a report for 1 Trace.",
+    response: "Each 2 Feedback blocked trigger 1 Trace. Mask blocks the report.",
+    answers: ["plate","splice","proxy"],
+  },
+  janus: {
+    name: "Double bind",
+    foes: ["janus","sentry","surveyor"],
+    rule: "Target Janus to heal 1 Strain and face 5 Trace. Otherwise it clears 1 partial Trace and deals 4 Feedback.",
+    live: "Target Janus for −1 Strain and 5 Trace. Otherwise face 4 Feedback and clear 1 partial Trace.",
+    response: "Pick the face your defenses can handle. Area hits do not target Janus.",
+    answers: ["proxy","plate","splice"],
+  },
+  choir: {
+    name: "Dissonance",
+    foes: ["choir","shunt","spotter"],
+    rule: "Red Choir deals 1 Feedback plus 2 per escort. Alone it reports 3 Trace.",
+    live: "Each escort adds 2 Feedback. Fault cuts the hit by 1. Alone it reports 3 Trace.",
+    response: "Fault reduces the hit by 1. Remove Shunt to stop its shields.",
+    answers: ["forkshot","splitwave","spore"],
+  },
+  crown: {
+    name: "Royal decree",
+    foes: ["crown","surveyor","moth"],
+    rule: "Crown Index restores 2 locks unless you open 2 this cycle. Opening 2 provokes 3 Feedback.",
+    live: "Open 2 locks to trade repairs for 3 Feedback. At half Integrity it reports 3 Trace, or 1 with Fault or Corruption.",
+    response: "At half Integrity it reports 3 Trace. Fault or Corruption reduces that to 1.",
+    answers: ["shutter","wash","proxy"],
+  },
   shell: {
     name: "Refresh Shell",
     foes: ["pylon", "mirror", "uplink"],
@@ -232,10 +284,19 @@ export const ROOT_PROFILES = {
 export type RootProfile = keyof typeof ROOT_PROFILES;
 const root = NODES[NODES.length - 1][0];
 export const ROOT_NODES: Record<RootProfile, NodeDef> = {
+  furnace: { ...root, id:"glass-furnace", name:"Glass Furnace", place:"Thermal exchange",
+    brief:"The cooling network exposes every shield it touches. Keep an eye on the heat signature.",foes:[...ROOT_PROFILES.furnace.foes] },
+  janus: { ...root, id:"janus", name:"Janus", place:"Identity exchange",
+    brief:"Two faces share a signature. A direct connection wakes the second face.",foes:[...ROOT_PROFILES.janus.foes] },
+  choir: { ...root, id:"red-choir", name:"Red Choir", place:"Voice authentication",
+    brief:"The registry accepts a chorus of matching signatures. Silence its voices one at a time.",foes:[...ROOT_PROFILES.choir.foes] },
+  crown: { ...root, id:"crown-index", name:"Crown Index", place:"Authority transfer",
+    brief:"The index rewrites its seals every cycle. Break the decree before it traces your link.",foes:[...ROOT_PROFILES.crown.foes] },
   shell: { ...root, foes: [...ROOT_PROFILES.shell.foes] },
   relay: { ...root, foes: [...ROOT_PROFILES.relay.foes] },
 };
-export function rootProfile(seed: number): RootProfile {
+export function rootProfile(seed: number, boss?:FinalBoss): RootProfile {
+  if(boss && boss!=="pylon") return boss;
   const mixed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
   return ((mixed ^ (mixed >>> 16)) & 1) === 0 ? "shell" : "relay";
 }
@@ -245,7 +306,7 @@ export function watchdog(depth: number, partition: string, seed: number) {
   if (depth < 3 || depth > 5) return;
   const report =
     depth === 5
-      ? rootProfile(seed) === "relay"
+      ? partition==="glass-furnace" || partition==="red-choir" || (partition==="black-pylon" && rootProfile(seed)==="relay")
       : [
           "lantern-chain",
           "bonded-cargo",
@@ -255,12 +316,12 @@ export function watchdog(depth: number, partition: string, seed: number) {
         ].includes(partition);
   return {
     report,
-    locks: [3, 3, 4][depth - 3],
-    damage: [4, 5, 6][depth - 3],
-    strength: [2, 3, 4][depth - 3],
+    locks: [3, 4, 4][depth - 3],
+    damage: [4, 6, 6][depth - 3],
+    strength: partition==="snapshot-vault" ? 2 : 3,
   };
 }
-export const EVENTS: EventDef[] = [
+export const SHARED_EVENTS: EventDef[] = [
   {
     id: "locksmith",
     name: "Patch Compiler",
@@ -356,7 +417,7 @@ export const EVENTS: EventDef[] = [
       },
       {
         title: "Sell the metadata",
-        detail: "Gain 4 e-cash and 2 partial Trace.",
+        detail: "Gain 4 e-cash and 2 Trace.",
         op: "sellBearing",
       },
       {
@@ -379,7 +440,7 @@ export const EVENTS: EventDef[] = [
       },
       {
         title: "Flush partial samples",
-        detail: "Remove up to 2 partial Trace.",
+        detail: "Remove up to 2 Trace.",
         op: "scrub",
       },
       {
@@ -397,7 +458,7 @@ export const EVENTS: EventDef[] = [
     choices: [
       {
         title: "Extend a lease",
-        detail: "Add 2 Runtime to one installed Driver.",
+        detail: "Give one installed Driver 2 Runtime or 2 Charges.",
         op: "runtime",
       },
       {
@@ -421,7 +482,7 @@ export const EVENTS: EventDef[] = [
     choices: [
       {
         title: "Discard an instruction",
-        detail: "Choose a card to remove. Gain 2 partial Trace.",
+        detail: "Choose a card to remove. Gain 2 Trace.",
         op: "cutTrace",
       },
       {
@@ -444,12 +505,12 @@ export const EVENTS: EventDef[] = [
     choices: [
       {
         title: "Drop the samples",
-        detail: "Take 2 Strain to remove up to 4 partial Trace.",
+        detail: "Take 2 Strain to remove up to 4 Trace.",
         op: "burnTrace",
       },
       {
         title: "Stabilize the link",
-        detail: "Recover 2 Strain. Gain 2 partial Trace.",
+        detail: "Heal 2 Strain. Gain 2 Trace.",
         op: "heal2trace",
       },
       {
@@ -490,7 +551,7 @@ export const EVENTS: EventDef[] = [
     choices: [
       {
         title: "Extend Runtime",
-        detail: "Add 2 Runtime to one installed Driver.",
+        detail: "Give one installed Driver 2 Runtime or 2 Charges.",
         op: "runtime",
       },
       {
@@ -518,7 +579,7 @@ export const EVENTS: EventDef[] = [
       },
       {
         title: "Log a deletion",
-        detail: "Choose a card to remove. Gain 2 partial Trace.",
+        detail: "Choose a card to remove. Gain 2 Trace.",
         op: "cutTrace",
       },
       {
@@ -536,7 +597,7 @@ export const EVENTS: EventDef[] = [
     choices: [
       {
         title: "Use public recovery",
-        detail: "Recover 2 Strain. Gain 2 partial Trace.",
+        detail: "Heal 2 Strain. Gain 2 Trace.",
         op: "heal2trace",
       },
       {
@@ -551,4 +612,12 @@ export const EVENTS: EventDef[] = [
       },
     ],
   },
+];
+
+export const EVENTS:EventDef[] = [
+  ...SHARED_EVENTS,
+  ...jobs.map(job=>({...job,choices:[
+    ...job.choices,
+    {title:"Close channel",detail:"Continue without a contact.",op:"leave"},
+  ]})),
 ];

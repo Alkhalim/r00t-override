@@ -72,6 +72,15 @@ async function seed(p, g) {
   await hit(p, "resume");
   await step(p);
 }
+// A 2× pulse can begin and end between locator retries. Capture the
+// visible element on its animation frame before the next effect fires.
+const visibleFrame = (page, selector) => page.waitForFunction(selector => {
+  const el = document.querySelector(selector);
+  if (!el || getComputedStyle(el).visibility === "hidden") return;
+  const rect = el.getBoundingClientRect();
+  if (rect.width && rect.height) return el;
+}, selector, { polling: "raf" });
+
 const qty = (p) => p.locator("[data-wire]").count();
 
 // Verify SVG endpoint positions in screen space.
@@ -237,8 +246,7 @@ async function daemonSignals(p) {
       await foe.locator('.emission-wave[data-channel="trace"] path').count(),
       1,
     );
-    const cost = p.locator('.fx-float[data-effect="' + outcome + '"]').first();
-    await cost.waitFor();
+    await visibleFrame(p,'.fx-float[data-effect="' + outcome + '"]');
     assert.equal(
       await p.locator(".fx-wires path").first().getAttribute("data-effect"),
       "trace",
@@ -277,7 +285,7 @@ async function daemonSignals(p) {
   assert.equal(await foe.locator(".intent").textContent(), "Jammed");
   await hit(p, "execute");
   await hit(p, "commit");
-  await p.locator('.fx-float[data-effect="jam"]').first().waitFor();
+  await visibleFrame(p,'.fx-float[data-effect="jam"]');
   assert.equal(await foe.locator(".daemon-emitter.firing").count(), 0);
   await p.locator("#app.running").waitFor({ state: "detached" });
   g.foes[0].id = "medusa";
@@ -288,15 +296,9 @@ async function daemonSignals(p) {
   assert.equal(await foe.locator(".daemon-emitter.ready").count(), 2);
   await hit(p, "execute");
   await hit(p, "commit");
-  await p
-    .locator('.fx-wires path[data-effect="damage"]')
-    .first()
-    .waitFor({ state: "attached" });
+  await p.waitForFunction(() => document.querySelector('.fx-wires path[data-effect="damage"]'));
   assert.match(await part("damage").getAttribute("class"), /firing/);
-  await p
-    .locator('.fx-wires path[data-effect="mask"]')
-    .first()
-    .waitFor({ state: "attached" });
+  await p.waitForFunction(() => document.querySelector('.fx-wires path[data-effect="mask"]'));
   assert.match(await part("mask").getAttribute("class"), /firing/);
   await p.locator("#app.running").waitFor({ state: "detached" });
 }
@@ -369,6 +371,17 @@ async function effectSignals(p) {
           const path = document.querySelector(
             '.fx-wires path[data-effect="' + key + '"]',
           );
+          // Blocked damage arrives on the damage route. Buffer now
+          // breaks at the defender instead of coming from the queue.
+          if (!path && key === "buffer" && tag.closest(".foe")) {
+            const response = document.querySelector('.signal-arrival[data-response="buffer"] .response-piece');
+            if (response && document.querySelector('.signal-line[data-effect="damage"]') &&
+                !window.pigments.some(r => r.uid === uid && r.key === key && r.absorbed)) {
+              const style = getComputedStyle(tag);
+              window.pigments.push({uid, key, absorbed:tag.textContent,
+                paint:style.color, readable:style.color !== style.backgroundColor});
+            }
+          }
           if (!path) continue;
           const art = document.querySelector(
             '.hand .program-art:has(>[data-lit="' + key + '"])',
@@ -399,6 +412,9 @@ async function effectSignals(p) {
               '.signal-arrival[data-response="' + key + '"] .response-piece',
             ),
           );
+          const pulse = document.querySelector('[data-wire="'+uid+'"] .prism-pulse animateMotion');
+          const foilPath = pulse && pulse.getAttribute("path") === pulse.closest("[data-wire]").dataset.route;
+          const glint = !!document.querySelector('.signal-arrival[data-response="'+key+'"] + .foil-arrival .prism-glint');
           const paint = getComputedStyle(tag).color;
           const word = art?.closest(".pcard").querySelector(".resolving-word");
           if (!window.pigments.some((r) => r.uid === uid && r.key === key))
@@ -409,6 +425,8 @@ async function effectSignals(p) {
               painted,
               positioned,
               impact,
+              foilPath: !!foilPath,
+              glint,
               paint,
               wire: getComputedStyle(path).stroke,
               readable:
@@ -427,7 +445,7 @@ async function effectSignals(p) {
   await observe();
   await hit(p, "execute");
   if (process.env.SIGNAL_PREVIEW) {
-    await p.locator('.fx-float[data-effect="mask"]').first().waitFor();
+    await visibleFrame(p,'.fx-float[data-effect="mask"]');
     await p.waitForTimeout(70);
     await p.screenshot({ path: process.env.SIGNAL_PREVIEW });
   }
@@ -448,6 +466,10 @@ async function effectSignals(p) {
         v.wire === v.paint,
     );
   assert.ok(first.every((row) => row.readable));
+  for (const effect of ["locks","mask","buffer"]) {
+    assert.ok(first.some(row=>row.key===effect && row.foilPath && row.glint), "Missing foil on "+effect);
+  }
+  assert.equal(await p.locator(".prism-pulse,.foil-arrival").count(),0);
   assert.ok(matched(first, 101, "locks", "crack"));
   assert.ok(!first.some((v) => v.uid === "101" && v.key === "damage"));
   assert.ok(matched(first, 102, "mask", "splice"));
@@ -468,6 +490,8 @@ async function effectSignals(p) {
     .waitFor({ state: "detached", timeout: 14000 });
   const replay = await p.evaluate(() => window.pigments);
   assert.ok(matched(replay, 101, "corruption", "caustic"));
+  assert.ok(replay.some(row=>row.uid==="101" && !row.foilPath && !row.glint));
+  assert.ok(replay.some(row=>row.uid==="102" && row.foilPath && row.glint));
   assert.ok(matched(replay, 102, "replay", "repeat"));
   assert.ok(matched(replay, 102, "corruption", "caustic"));
   assert.ok(!replay.some((row) => row.key === "damage"));
@@ -484,7 +508,8 @@ async function effectSignals(p) {
     .waitFor({ state: "detached", timeout: 14000 });
   const spent = await p.evaluate(() => window.pigments);
   assert.ok(matched(spent, 101, "damage", "crack"));
-  assert.ok(spent.some((r) => r.uid === "101" && r.key === "buffer"));
+  assert.ok(spent.some((r) => r.uid === "101" && r.key === "buffer" &&
+    r.absorbed === "−1 Buffer" && r.readable && r.paint === cssColor("buffer")));
   assert.ok(!spent.some((r) => r.uid === "101" && r.key === "locks"));
   assert.ok(matched(spent, 102, "trace", "graft"));
   assert.ok(!spent.some((r) => r.uid === "102" && r.key === "recovery"));
@@ -493,6 +518,9 @@ const errors = [],
   b = await launch();
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 840 } });
+  await p.addLocatorHandler(p.locator("dialog.decryption"),async dialog=>{
+    while (await dialog.isVisible()) await dialog.locator("button.primary").click();
+  });
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(4000);
   const start = board();
@@ -705,8 +733,34 @@ try {
     [p, false],
     [t, true],
   ]) {
+    await page.addInitScript(()=>{
+      const k="drossfront.root.profile.1";
+      const pr=JSON.parse(localStorage.getItem(k)) || {version:1,wins:{},goals:[],finished:[],skin:"stock",credits:0};
+      pr.layers={underground:30};
+      localStorage.setItem(k,JSON.stringify(pr));
+    });
     await seed(page, board());
     await palette(page, "rgb(245, 164, 95)");
+    const foilCard=page.locator(hand(101));
+    assert.ok(await foilCard.evaluate(e=>e.classList.contains("foil")));
+    assert.equal(await page.locator(hand(102)+".foil").count(),0);
+    if (!touch) {
+      const spot=async(x,y)=>{
+        await foilCard.hover({position:{x,y}});
+        await step(page);
+        return foilCard.evaluate(e=>["--glint-x","--glint-y","--band"].map(prop=>parseFloat(e.style.getPropertyValue(prop))));
+      };
+      const a=await spot(20,25), b=await spot(110,75);
+      assert.ok(a.every((v,i)=>v<b[i]));
+      await page.locator(hand(102)).hover();
+      await step(page);
+      assert.equal(await page.locator(".foil-lit").count(),0);
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await foilCard.hover();
+      await step(page);
+      assert.equal(await page.locator(".foil-lit").count(),0);
+      await page.emulateMedia({reducedMotion:"no-preference"});
+    }
     const move = (id, dest, cancel = false) =>
       drag(page, hand(id), dest, { touch, cancel });
     await move(102, first, true);
@@ -742,6 +796,8 @@ try {
     await move(105, first);
     assert.deepEqual(await queue(page), before);
     await hit(page, "over");
+    // Wait for the expanded queue to lay out before measuring the fourth slot.
+    await wired(page);
     await move(105, last);
     assert.equal(await qty(page), 4);
     await seed(page, board(["jab", "ram", "repeat", "lever", "crack"]));
@@ -811,7 +867,7 @@ try {
   await t.setViewportSize({ width: 320, height: 780 });
   await hit(t, "planview");
   assert.match(await t.locator(".plan-list").textContent(), /Linked to Crack/);
-  assert.match(await t.locator(".plan-list").textContent(), /Buffer \+1/);
+  assert.match(await t.locator(".plan-list").textContent(), /Buffer \+2 · Mask \+1/);
   await hit(t, "close");
   assert.equal(await t.locator(".hand .window-title > .art-trace").count(), 5);
   const passive = board(["crack", "splice", "mask", "ram", "jab"]);
@@ -820,14 +876,8 @@ try {
   enqueue(passive, 101, passive.foes[0].uid);
   await seed(p, passive);
   await hit(p, "execute");
-  const layer = p.locator(
-    '[data-resident="210"] .lit-detail[data-lit="corruption"]',
-  );
-  await layer.waitFor();
-  assert.equal(
-    await layer.getAttribute("href"),
-    "#card-ink-residue-corruption",
-  );
+  const layer = await visibleFrame(p,'[data-resident="210"] .lit-detail[data-lit="corruption"]');
+  assert.equal(await layer.evaluate(el=>el.getAttribute("href")), "#card-ink-residue-corruption");
   await hit(p, "skipfx");
   await p.locator("#app.running").waitFor({ state: "detached" });
   const corpo = board([
@@ -914,12 +964,10 @@ try {
   await seed(p, corpo);
   await hit(p, "hand", 102);
   await hit(p, "execute");
-  await p
-    .locator('header [data-res="mask"] .fx-float[data-effect="mask"]')
-    .waitFor();
+  await visibleFrame(p,'header [data-res="mask"] .fx-float[data-effect="mask"]');
   assert.equal(
     await p.locator('header [data-res="mask"] .live-value').textContent(),
-    "4",
+    String(corpo.mask + 1),
   );
   await hit(p, "skipfx");
   await p.locator("#app.running").waitFor({ state: "detached" });
@@ -945,7 +993,7 @@ try {
   await daemonSignals(p);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed socket and plug geometry, 0–4 cables, duplicate programs, two-slot programs, colors, live drag, keyboard, touch, cancellation, resume, animation order, skip and reduced motion.",
+    "Passed socket and plug geometry, 0–4 cables, duplicate programs, two-slot programs, colors, foil pulse and impact, live drag, keyboard, touch, cancellation, resume, animation order, skip and reduced motion.",
   );
 } finally {
   await b.close();

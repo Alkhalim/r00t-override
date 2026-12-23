@@ -1,33 +1,6 @@
-R00T Override sound credits
+R00T Override — original synthesized stereo sound bank
 
-The five source recordings are published under CC0 1.0 Universal.
+All Ogg Vorbis sound effects in this directory were synthesized with
+tools/soundbank.py. No external samples are used. The sound effects are
+dedicated to the public domain under CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/
-
-plug by unfa
-https://freesound.org/people/unfa/sounds/170379/
-Used in queue, queue-b, queue-c, heavy, move.
-
-relay by bassmosphere
-https://freesound.org/people/bassmosphere/sounds/384698/
-Used in move, execute, shield, loss.
-
-latch by Nightflame
-https://freesound.org/people/Nightflame/sounds/397595/
-Used in heavy, remove, gate, install.
-
-radio by JovianSounds
-https://freesound.org/people/JovianSounds/sounds/524205/
-Used in report, ping, loss.
-
-metal by NapierFreesound
-https://freesound.org/people/NapierFreesound/sounds/710870/
-Used in execute, gate, impact, impact-b, strain, clear.
-
-The game uses trimmed transients from the Freesound high-quality previews.
-Edits include filtering, pitch and envelope changes, layering with damped
-tones, level matching and mono Ogg Vorbis encoding. The edited cues and
-original tone layers are dedicated to the public domain under CC0 1.0.
-
-The reroll cue sequences transients from the move cue with a rising spool tone.
-The lowbonus cue layers the shield relay with two damped confirmation tones.
-Both edits are also CC0 1.0.

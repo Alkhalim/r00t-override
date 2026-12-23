@@ -1,3 +1,10 @@
+import { syncRunnerRisk } from "./runner-risk.ts";
+import { changeMark } from "./daemon-motion.ts";
+import { dischargeCard } from "./card-motion.ts";
+import { playPose, updatePortrait } from "./portrait-motion.ts";
+import { facePath } from "./wardrobe.ts";
+import { feedbackFX, integrityFX, lockFX, verdictFX } from "./impact-fx.ts";
+import { combatLight, type Hit } from "./combat-light.ts";
 import { transmit, impact } from "./signal-fx.ts";
 import { daemonPlan, fireEmitter, integrityBand } from "./daemon-intent.ts";
 import { pulsePatch } from "./patch-bay.ts";
@@ -8,12 +15,13 @@ import {
   programArt,
   type Effect,
 } from "./effect-art.ts";
-import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
+import { CARDS, CARD_ROLLS, driverUnits, FOES } from "./content.ts";
 import {
   card,
   execute,
   runnerLimits,
   rollText,
+  cacheHitText,
   splashText,
 } from "./engine.ts";
 import type { Game, CombatBeat } from "./engine.ts";
@@ -34,19 +42,24 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => {
     const end = performance.now() + ms / (pace === 1 ? 2 : 1);
     function check() {
-      if (skip || document.hidden || performance.now() >= end) resolve();
-      else setTimeout(check, 40);
+      const left = end - performance.now();
+      if (skip || document.hidden || left <= 0) resolve();
+      else setTimeout(check, Math.min(24, Math.ceil(left)));
     }
     check();
   });
 }
 function callout(el: Element, label: string, effect?: Effect) {
-  let stack = el.querySelector<HTMLElement>(":scope > .fx-stack");
+  // Keep the impact centre, Integrity and next intent unobstructed.
+  const anchor = el.matches(".foe")
+    ? el.querySelector(".daemon-stage") ?? el
+    : el;
+  let stack = anchor.querySelector<HTMLElement>(":scope > .fx-stack");
   if (!stack) {
     stack = document.createElement("div");
     stack.className = "fx-stack";
     stack.setAttribute("aria-hidden", "true");
-    el.append(stack);
+    anchor.append(stack);
   }
   const tag = document.createElement("span");
   tag.className = "fx-float";
@@ -65,6 +78,7 @@ function callout(el: Element, label: string, effect?: Effect) {
 // Parts in these drawings are catalogued in spatial order. Animate their causes first.
 const actionOrder: Partial<Record<string, Effect[]>> = {
   audit: ["locks", "damage", "mask"],
+  chessblade: ["fault", "damage"],
   bloodkey: ["strain", "locks"],
   escrow: ["mask", "locks"],
   shutter: ["locks", "buffer"],
@@ -91,6 +105,7 @@ export async function playBattle(app: HTMLElement, g: Game) {
   cue("execute");
   if (window.scrollY > 50) app.scrollIntoView({ block: "start" });
   const animate = motionScale() > 0;
+  const actorArt = app.querySelector<HTMLElement>(".runner-pane .look-art");
   const get = (s: string) => app.querySelector<HTMLElement>(s);
   const foeEl = (uid: number) => get('[data-foe="' + uid + '"]');
   const resEl = (id: string) => get('[data-res="' + id + '"]');
@@ -101,6 +116,7 @@ export async function playBattle(app: HTMLElement, g: Game) {
   layer.setAttribute("class", "fx-wires");
   layer.setAttribute("aria-hidden", "true");
   document.body.append(layer);
+  const light = animate ? combatLight(layer, pace === 1) : undefined;
   try {
     if (animate) hud.innerHTML = g.drivers.map((d) => resident(d)).join("");
     for (const frame of frames) {
@@ -152,6 +168,7 @@ export async function playBattle(app: HTMLElement, g: Game) {
             );
       const art = handArt(current?.uid),
         previousArt = handArt(e.replayOf);
+      const foil = !!art?.closest(".card-art.foil");
       const chamber =
         before.revolverShots !== state.revolverShots
           ? ((state.revolverShots - 1) % 3) + 1
@@ -173,10 +190,31 @@ export async function playBattle(app: HTMLElement, g: Game) {
         );
       let mini = caption.querySelector<SVGSVGElement>(".program-art");
       source?.classList.add("fx-source");
-      if (e.kind === "card") pulsePatch(app, e.uid!, true, pace === 1);
-      await wait(e.kind === "card" ? 380 : 110);
+      if (current) {
+        pulsePatch(app, current.uid, true, pace === 1, foil);
+        dischargeCard(get('[data-hand-uid="' + current.uid + '"]'));
+        const kind = CARDS[current.id].kind;
+        cue(kind === "Operator" ? "link" : kind === "Driver" ? "resident" : "dispatch", .83);
+      } else if (e.kind === "enemy" && intent && e.label !== "Suppressed") {
+        cue("charge", .56);
+      }
+      if (e.driverPulses?.length && (!current || CARDS[current.id].kind !== "Driver"))
+        cue("resident", .62);
+      let windup = e.kind === "card" ? 410 : 110;
+      if (e.kind === "enemy" && source?.dataset.chiefRank && intent?.effect && intent.channels.length) {
+        windup = source.dataset.chiefRank === "Root boss" ? 330 : 255;
+        light?.charge(source, intent.effect, windup);
+      }
+      await wait(windup);
+      // A late paint can leave the artwork a few pixels into its recoil.
+      // Settle that transform before sampling the emitter for the flight.
+      for (const motion of art?.getAnimations() ?? []) {
+        if (motion instanceof CSSAnimation && ["load-art","bridge-art","install-art"].includes(motion.animationName))
+          motion.finish();
+      }
       for (const roll of e.rolls ?? []) {
         if (skip) break;
+        if (!roll.reroll) cue("dice", .83);
         const label = rollText(roll);
         const receipt = document.createElement("strong");
         receipt.className = "roll-reveal";
@@ -240,23 +278,33 @@ export async function playBattle(app: HTMLElement, g: Game) {
           hand.classList.add("revealed");
           hand.style.setProperty("--roll-ink", ink);
         }
-        await wait(670);
+        if (roll.cacheHit) {
+          const enemy = foeEl(roll.cacheHit.uid);
+          const hit = document.createElement("span");
+          hit.className = "roll-charge cache-hit";
+          hit.textContent = cacheHitText(roll);
+          receipt.append(hit);
+          enemy?.classList.add("cache-target");
+          await wait(1150);
+          enemy?.classList.remove("cache-target");
+        } else await wait(670);
       }
       if (skip) break;
       lightHardware(app, e.gearPulses);
       const affected = new Set<Element>();
-      type Signal = { el: Element; label: string; apply?: () => void };
+      type Signal = { hit?: Hit; el: Element; label: string; apply?: () => void };
       const groups = new Map<Effect | undefined, Signal[]>();
       const signal = (
         el: Element | null,
         label: string,
         effect?: Effect,
         apply?: () => void,
+        hit?: Hit,
       ) => {
         if (!el) return;
         affected.add(el);
         const batch = groups.get(effect) ?? [];
-        batch.push({ el, label, apply });
+        batch.push({ el, label, apply, hit });
         groups.set(effect, batch);
       };
       if (e.replayOf !== undefined)
@@ -272,6 +320,8 @@ export async function playBattle(app: HTMLElement, g: Game) {
           signed(n) + " lock" + (Math.abs(n) === 1 ? "" : "s"),
           "locks",
           () => {
+            lockFX(gate, state.gate, before.gate);
+            if (!state.gate) light?.discharge(gate, EFFECTS.locks.color);
             const gateNum = gate.querySelector(".live-gate");
             if (gateNum) gateNum.textContent = String(state.gate);
             const unit = gate.querySelector(".gate-count .term");
@@ -309,6 +359,9 @@ export async function playBattle(app: HTMLElement, g: Game) {
             if (value) value.textContent = String(state[k]);
             const bar = el.querySelector("progress");
             if (bar) bar.value = state[k];
+            if (k === "strain" || k === "pings" || k === "trace") {
+              syncRunnerRisk(app, state, runnerLimits(g.runner));
+            }
             if (k === "strain") {
               const portrait = runnerPortrait(g.runner, state.strain);
               app
@@ -316,8 +369,9 @@ export async function playBattle(app: HTMLElement, g: Game) {
                 .forEach((img) => {
                   if (img.dataset.portrait === portrait.state) return;
                   img.dataset.portrait = portrait.state;
-                  img.src = portrait.src;
+                  img.src = facePath(g.runner,Number(img.dataset.character || 0),portrait.state,portrait.src);
                   img.alt = portrait.alt;
+                  updatePortrait(img,g.runner);
                 });
             }
             if (k === "pings") {
@@ -345,10 +399,10 @@ export async function playBattle(app: HTMLElement, g: Game) {
           if (k === "hp") {
             const tick =
               e.kind === "corruption" ? -n : e.corruptionDamage?.[f.uid] ?? 0;
-            const changeHP = (delta: number, effect: Effect) => {
+            const changeHP = (delta: number, effect: Effect, killed: boolean) => {
               signal(
                 el,
-                signed(delta) + (!f.hp ? " · Offline" : " Integrity"),
+                signed(delta) + (killed ? " · Offline" : " Integrity"),
                 effect,
                 () => {
                   const hp = el.querySelector(".live-hp")!;
@@ -356,8 +410,11 @@ export async function playBattle(app: HTMLElement, g: Game) {
                   hp.textContent = String(value);
                   const bar = el.querySelector<HTMLElement>(".hpbar i")!;
                   bar.style.width = (100 * value) / f.max + "%";
+                  const track=app.querySelector<HTMLElement>('[data-chief="'+f.uid+'"] .chief-track i');
+                  if(track)track.style.width=bar.style.width;
                   el.dataset.integrity = integrityBand(value, f.max);
                   if (delta < 0) {
+                    integrityFX(el, -delta, value <= 0, EFFECTS[effect].color);
                     const trail = document.createElement("span");
                     trail.className = "lost-integrity";
                     trail.style.left = bar.style.width;
@@ -378,10 +435,11 @@ export async function playBattle(app: HTMLElement, g: Game) {
                   }
                   if (value === 0) el.classList.add("fx-offline");
                 },
+                delta < 0 ? { amount: -delta, killed } : undefined,
               );
             };
-            if (tick > 0) changeHP(-tick, "corruption");
-            if (n + tick) changeHP(n + tick, n > 0 ? "recovery" : "damage");
+            if (tick > 0) changeHP(-tick, "corruption", !f.hp && n + tick === 0);
+            if (n + tick) changeHP(n + tick, n > 0 ? "recovery" : "damage", !f.hp);
           } else {
             const effects = {
               buffer: "buffer",
@@ -393,9 +451,12 @@ export async function playBattle(app: HTMLElement, g: Game) {
             } as const;
             signal(
               el,
-              signed(k === "mute" ? -n : n) + " " + names[k],
+              k === "fault" && n < 0
+                ? -n + " Fault spent"
+                : signed(k === "mute" ? -n : n) + " " + names[k],
               effects[k],
               () => {
+                changeMark(el,k,f[k]);
                 const chip = el.querySelector<HTMLElement>(
                   '[data-foe-stat="' + k + '"]',
                 );
@@ -416,7 +477,8 @@ export async function playBattle(app: HTMLElement, g: Game) {
         ) {
           signal(el, "Hit blocked", "damage");
         }
-        if (f.skip && !old.skip) signal(el, "Jammed", "jam");
+        if (f.hp > 0 && f.skip && !old.skip) signal(el, "Jammed", "jam", () => changeMark(el,"skip",1));
+        if (old.skip && !f.skip) changeMark(el,"skip",0);
       }
       for (const uid of new Set(
         [...before.drivers, ...state.drivers].map((d) => d.uid),
@@ -431,7 +493,7 @@ export async function playBattle(app: HTMLElement, g: Game) {
         }
         signal(
           el || hud,
-          b ? (a ? signed(b.time - a.time) : b.time) + " Runtime" : "Spent",
+          b ? (a ? signed(b.time - a.time) : b.time) + " " + driverUnits(b.id, b.time - (a?.time ?? 0)) : "Spent",
           "runtime",
           () => {
             if (el) setRuntime(el, b?.time ?? 0);
@@ -478,25 +540,32 @@ export async function playBattle(app: HTMLElement, g: Game) {
             ...orderedEffects(current.id, current.up),
           ]
         : [];
-      // Play the main cue when its packet lands. The low-roll shield has its
-      // own confirmation, so a damage-plus-shield command can be heard in order.
-      let mainSound: [Effect, Sound] | undefined;
-      if (state.pings > before.pings) mainSound = ["trace", "ping"];
-      else if (state.strain > before.strain) mainSound = ["strain", "strain"];
-      else if (state.trace > before.trace) mainSound = ["trace", "report"];
-      else if (
-        state.drivers.some((d) => !before.drivers.some((p) => p.uid === d.uid))
-      )
-        mainSound = ["runtime", "install"];
-      else if (
-        state.foes.some(
-          (f) => f.hp < (before.foes.find((x) => x.uid === f.uid)?.hp ?? f.hp),
-        )
-      )
-        mainSound = [groups.has("damage") ? "damage" : "corruption", "impact"];
-      else if (state.gate !== before.gate) mainSound = ["locks", "gate"];
-      else if (state.buffer !== before.buffer) mainSound = ["buffer", "shield"];
-      else if (state.mask !== before.mask) mainSound = ["mask", "shield"];
+      // A shield spent absorbing a hit is a response at the point of
+      // contact. Never send a second projectile from the queue to a dead
+      // target. Keep independent Driver and card effects on their own route.
+      const absorbed: Signal[] = [];
+      const hits = groups.get("damage");
+      const protection = groups.get("buffer");
+      if (hits && protection) {
+        const independent = protection.filter(s => {
+          const uid = s.el.getAttribute("data-foe");
+          if (!uid || !s.label.startsWith("−") || !hits.some(h => h.el === s.el && (h.hit || h.label === "Hit blocked")) ||
+              e.driverPulses?.some(d => d.foe === Number(uid) && d.effect === "buffer")) return true;
+          absorbed.push(s);
+          return false;
+        });
+        if (independent.length) groups.set("buffer", independent);
+        else groups.delete("buffer");
+      }
+      // One sound per arrival group, even when a command hits multiple targets.
+      const sounds: Partial<Record<Effect, Sound>> = {
+        damage: "impact", locks: state.gate === 0 ? "unlock" : state.gate < before.gate ? "gate" : "jam",
+        trace: state.pings > before.pings ? "ping" :
+          state.trace < before.trace ? "mask" : "report",
+        strain: "strain", recovery: "recovery", mask: "mask", buffer: "shield",
+        corruption: "corruption", fault: "fault", cash: "cash", replay: "replay",
+        jam: "jam", runtime: runtime ? undefined : "install",
+      };
       const pendingDrivers = new Set(
         e.driverPulses?.filter((p) => !p.reroll).map((p) => p.uid),
       );
@@ -566,7 +635,8 @@ export async function playBattle(app: HTMLElement, g: Game) {
             const shieldHit =
               effect === "buffer" &&
               drivers.some((p) => p.uid === Number(uid) && p.amount < 0);
-            const point = lightArt(image, shieldHit ? "damage" : effect);
+            const cache = image.dataset.card === "loadedcache" && uid;
+            const point = lightArt(image, cache ? "replay" : shieldHit ? "damage" : effect);
             if (point) {
               lit.set(image, point);
               if (uid) origins.set(point, Number(uid));
@@ -608,6 +678,9 @@ export async function playBattle(app: HTMLElement, g: Game) {
           (rect
             ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
             : undefined);
+        // Only direct card routes carry the finish. Hardware and resident
+        // Drivers can deliver separate contributions in the same beat.
+        const foilTargets = new Set<Element>();
         for (const { el } of signals) {
           // A single Operator can grant Buffer and remove a Daemon's Buffer.
           // Only route each Driver to the target that received its effect.
@@ -630,23 +703,54 @@ export async function playBattle(app: HTMLElement, g: Game) {
               : sentHere(direct)) &&
             (lit.size ||
               (!hardware.length && jack !== el && !source?.contains(el)))
-          )
-            transmit(layer, point, el, sourceColor, pace === 1);
+          ) {
+            if (foil && direct === undefined) foilTargets.add(el);
+            transmit(layer, point, el, sourceColor, pace === 1, light, foilTargets.has(el));
+          }
           for (const origin of hardware)
-            transmit(layer, origin, el, effect, pace === 1);
+            transmit(layer, origin, el, effect, pace === 1, light);
           for (const [origin, uid] of origins)
             if (origin !== point && current?.uid !== uid && sentHere(uid))
-              transmit(layer, origin, el, effect, pace === 1);
+              transmit(layer, origin, el, effect, pace === 1, light);
         }
         await wait(245);
         if (skip) break;
-        if (effect === "buffer" && e.rolls?.some((r) => r.lowBonus))
-          cue("lowbonus");
-        else if (mainSound && effect === mainSound[0]) cue(mainSound[1]);
         layer
           .querySelectorAll(".signal-packet,.signal-comet")
           .forEach((packet) => packet.remove());
-        for (const { el, label, apply } of signals) {
+        if (effect === "damage" && absorbed.length) {
+          cue(absorbed.some(s=>s.label.endsWith(" "+names.plate)) ? "plating" : "shield", .68);
+          for (const {el,label,apply} of absorbed) {
+            impact(layer,el,"buffer",label,pace===1,false,light);
+            callout(el,label,"buffer");
+            apply?.();
+          }
+          await wait(155);
+          if (skip) break;
+        }
+        const plates = effect === "buffer"
+          ? signals.filter(s=>s.label.endsWith(" "+names.plate)).length : 0;
+        // Decide before playback so the dry hit can yield to the accent.
+        const hitSound = signals.some(s => s.hit?.killed) ? "offline"
+          : signals.some(s => s.hit && s.hit.amount >= 4) ? "fracture" : undefined;
+        const blocked = effect === "damage" && absorbed.length > 0 &&
+          signals.every(s => s.label === "Hit blocked");
+        if (plates) cue("plating", .9);
+        if (effect === "buffer" && e.rolls?.some((r) => r.lowBonus))
+          cue("lowbonus");
+        else if (!blocked && effect && sounds[effect] && plates < signals.length) {
+          const spent = signals.every(s => s.label.startsWith("−") || s.label === "Spent");
+          const quiet = spent && ["mask", "buffer", "fault", "cash"].includes(effect);
+          cue(sounds[effect]!, quiet ? .42 : hitSound ? .61 : 1);
+        }
+
+        if (effect === "strain" && state.strain > before.strain) feedbackFX(app, "strain");
+        if (effect === "recovery" && state.strain < before.strain) feedbackFX(app, "recovery");
+        if (effect === "trace") {
+          if (state.pings > before.pings) feedbackFX(app, "ping");
+          else if (state.trace > before.trace) feedbackFX(app, "trace");
+        }
+        for (const { el, label, apply, hit } of signals) {
           (el as HTMLElement).style.setProperty(
             "--impact-color",
             effect ? EFFECTS[effect].color : "#b5b6c0",
@@ -655,12 +759,15 @@ export async function playBattle(app: HTMLElement, g: Game) {
           // A routine countdown already has its own live counter. Floating
           // labels here would cover the Driver's simultaneous contribution.
           if (!(runtime && effect === "runtime")) {
-            if (effect) impact(layer, el, effect, label, pace === 1);
+            if (effect) impact(layer, el, effect, label, pace === 1, foilTargets.delete(el), light, hit);
             callout(el, label, effect);
           }
           apply?.();
         }
-        if (groups.size > 1) await wait(110);
+        // A sweep may disable several Daemons at once. Play one accent for the group.
+        if (hitSound) cue(hitSound, .86);
+        if (effect === "fault" && groups.has("damage")) await wait(360);
+        else if (groups.size > 1) await wait(110);
       }
       if (skip) break;
       // Some actions spend the entire bonus in the same beat.
@@ -672,14 +779,11 @@ export async function playBattle(app: HTMLElement, g: Game) {
       // Keep time for reading meaningful hits. Routine expiry and already
       // suppressed actions need less dwell once their values are visible.
       const quiet = runtime || e.kind === "renew" || e.label === "Suppressed";
-      const consequential =
-        state.pings > before.pings ||
-        state.strain > before.strain ||
-        state.foes.some(
-          (f) =>
-            f.hp === 0 &&
-            (before.foes.find((v) => v.uid === f.uid)?.hp ?? 0) > 0,
-        );
+      const offline = state.foes.filter(f => f.hp === 0 &&
+        (before.foes.find(v=>v.uid===f.uid)?.hp ?? 0)>0);
+      if (actorArt && offline.length) void playPose(actorArt,"takedown");
+      const consequential = state.pings > before.pings ||
+        state.strain > before.strain || offline.length>0;
       await wait(quiet && !consequential ? 185 : consequential ? 620 : 465);
       if (intent && source) {
         source.querySelector(".firing")?.classList.remove("firing");
@@ -706,6 +810,7 @@ export async function playBattle(app: HTMLElement, g: Game) {
       before = state;
     }
   } finally {
+    light?.dispose();
     layer.remove();
   }
   return {
@@ -717,13 +822,15 @@ export async function playBattle(app: HTMLElement, g: Game) {
 
 export async function holdOutcome(app: HTMLElement, g: Game) {
   const lost = g.phase === "lost";
-  cue(lost ? "loss" : "clear");
+  cue(lost ? "loss" : g.phase === "won" ? "root" : "clear");
   const board = app.querySelector<HTMLElement>(".opponents");
   if (!board || skip || !motionScale()) return;
   const signal = outcome(g);
   board.dataset.verdict = signal.kind;
   app.style.setProperty("--verdict-color", signal.color);
   if (!lost) {
+    const art = board.querySelector<HTMLElement>(".runner-pane .look-art");
+    if (art) void playPose(art,"clear");
     lightHardware(
       app,
       g.gearEffects?.filter((p) => p.stage === "clear"),
@@ -744,6 +851,8 @@ export async function holdOutcome(app: HTMLElement, g: Game) {
       ? "Root access granted"
       : "Layer clear";
   stamp.append(detail, title);
+  verdictFX(board, lost);
   board.append(stamp);
-  await wait(g.phase === "clear" ? 1450 : 1950);
+  await wait(lost ? 900 : g.phase === "clear" ? 1450 : 1950);
+  return (lost || g.phase === "won") && !skip && !!motionScale();
 }

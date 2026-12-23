@@ -23,6 +23,14 @@ export type CardDef = {
   tier: "base" | "field" | "rare";
   time?: number;
 };
+// Immediate queue neighbors only. A Driver can prime Sideband or Overprint without
+// becoming a Command that Repeat or another Operator could replay.
+export function chainsAfter(card: CardDef, prior?: CardDef) {
+  if (!prior) return false;
+  if (card.kind === "Operator") return prior.kind === "Command";
+  return (card.id === "sideband" || card.id === "overprint") &&
+    (prior.kind === "Operator" || prior.kind === "Driver");
+}
 export type Runner = {
   limits: { strain: number; trace: number };
   name: string;
@@ -48,9 +56,11 @@ export const RUNNERS: Record<RunnerId, Runner> = {
       "quietoffice",
       "audit",
       "pawnadvance",
-      "cutout",
-      "mandate",
+      "audit",
+      "proxyrevolver",
+      "crack",
       "indemnity",
+      "crack",
     ],
   },
   underground: {
@@ -69,8 +79,10 @@ export const RUNNERS: Record<RunnerId, Runner> = {
       "splice",
       "ghostbeat",
       "afterimage",
-      "overprint",
+      "sideband",
+      "badsector",
       "counterfeit",
+      "crack",
     ],
   },
   specops: {
@@ -84,13 +96,15 @@ export const RUNNERS: Record<RunnerId, Runner> = {
       "crack",
       "mask",
       "repeat",
-      "dividend",
+      "harness",
       "rangefinder",
       "mark",
-      "burst",
-      "slug",
+      "keyscope",
       "salvage",
-      "harness",
+      "salvage",
+      "mark",
+      "smoke",
+      "crack",
     ],
   },
   biohacker: {
@@ -102,15 +116,17 @@ export const RUNNERS: Record<RunnerId, Runner> = {
     portrait: "biohacker",
     deck: [
       "crack",
-      "crack",
+      "bloodkey",
       "jab",
       "mask",
       "residue",
-      "spore",
       "culture",
-      "bloodkey",
+      "culture",
+      "biopsy",
       "biopsy",
       "sutures",
+      "genehook",
+      "crack",
     ],
   },
 };
@@ -209,7 +225,7 @@ define(
   2,
   "foe",
   "attack",
-  "Hit one Daemon for 3.",
+  "Hit for 3.",
   "Hit for 5.",
   "Neutral",
   "base",
@@ -257,8 +273,8 @@ define(
   1,
   "self",
   "operator",
-  "Replay the preceding Command on the same target.",
-  "Replay the preceding Command on the same target. Gain 1 Buffer.",
+  "Replay the previous Command.",
+  "Replay the previous Command. Gain 1 Buffer.",
   "Neutral",
 );
 define(
@@ -268,8 +284,8 @@ define(
   2,
   "gate",
   "breach",
-  "Roll on execution. Open 2–4 locks.",
-  "Roll on execution. Open 3–5 locks.",
+  "Open 2–4 locks.",
+  "Open 3–5 locks.",
   "Underground",
 );
 define(
@@ -312,8 +328,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 2 Mask and 1 Buffer. Gain 3 Buffer instead after a kill this cycle or with a confirmed ping.",
-  "Gain 3 Mask and 1 Buffer. Gain 3 Buffer instead after a kill this cycle or with a confirmed ping.",
+  "Gain 2 Mask and 1 Buffer. Gain 1 extra Buffer if you have a ping or killed a Daemon this cycle.",
+  "Gain 3 Mask and 1 Buffer. Gain 1 extra Buffer if you have a ping or killed a Daemon this cycle.",
   "Corpo",
 );
 define(
@@ -323,8 +339,8 @@ define(
   1,
   "self",
   "operator",
-  "After a Command, gain 1 Mask and 1 Buffer.",
-  "After a Command, gain 2 Mask and 2 Buffer.",
+  "After a Command, gain 1 Mask and 2 Buffer.",
+  "After a Command, gain 2 Mask and 3 Buffer.",
   "Underground",
 );
 define(
@@ -334,8 +350,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock, or 3 if the preceding card was an Operator.",
-  "Open 2 locks, or 4 after an Operator.",
+  "Open 1 lock, or 2 after an Operator or Driver.",
+  "Open 2 locks, or 3 after an Operator or Driver.",
   "Underground",
 );
 define(
@@ -345,8 +361,8 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 1 Mask. First use per layer rolls for 2–4 e-cash on execution.",
-  "Gain 3 Mask. First use per layer rolls for 2–4 e-cash on execution.",
+  "Gain 1 Mask. First use each layer earns 2–4 e-cash.",
+  "Gain 3 Mask. First use each layer earns 2–4 e-cash.",
   "Underground",
 );
 define(
@@ -367,8 +383,8 @@ define(
   2,
   "foe",
   "attack",
-  "Hit for 1, then hit for 2.",
-  "Hit for 2, then hit for 3.",
+  "Hit for 1, then for 2.",
+  "Hit for 1, then for 3.",
   "Spec Ops",
 );
 define(
@@ -378,8 +394,8 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 2. Add 2 damage if the target has Plating.",
-  "Hit for 3, or 5 against Plating.",
+  "Hit for 2, or 5 against Plating.",
+  "Hit for 3, or 6 against Plating.",
   "Spec Ops",
 );
 define(
@@ -389,8 +405,8 @@ define(
   1,
   "self",
   "guard",
-  "Gain 2 Buffer. Gain 4 instead after a Daemon-targeting Command, or 5 after a gate-targeting Command opened a lock this cycle.",
-  "Gain 3 Buffer. Gain 5 instead after a Daemon-targeting Command, or 6 after a gate-targeting Command opened a lock this cycle.",
+  "Gain 2 Buffer. Commands this cycle raise it to 4 for targeting a Daemon or 6 for opening a gate lock.",
+  "Gain 3 Buffer. Commands this cycle raise it to 5 for targeting a Daemon or 7 for opening a gate lock.",
   "Spec Ops",
 );
 define(
@@ -411,8 +427,8 @@ define(
   1,
   "foe",
   "corrupt",
-  "Hit for 1. If target is corrupted, heal 1 Strain.",
-  "Hit for 2. If the target is corrupted, heal 1 Strain.",
+  "Hit for 1. If the target was corrupted, heal 1 Strain.",
+  "Hit for 2. If the target was corrupted, heal 1 Strain.",
   "Biohacker",
 );
 define(
@@ -422,8 +438,8 @@ define(
   1,
   "foe",
   "corrupt",
-  "Apply 1 Corruption, or 3 if your Strain is 6 or higher.",
-  "Apply 2 Corruption, or 4 at 6 or more Strain.",
+  "Apply 1 Corruption, or 3 at 8+ Strain.",
+  "Apply 2 Corruption, or 4 at 8+ Strain.",
   "Biohacker",
 );
 define(
@@ -433,8 +449,8 @@ define(
   1,
   "self",
   "guard",
-  "Gain 2 Buffer. Heal 1 Strain if any online Daemon has Corruption.",
-  "Gain 3 Buffer. Heal 1 Strain if any online Daemon has Corruption.",
+  "Gain 3 Buffer. Heal 1 Strain if any Daemon is corrupted.",
+  "Gain 4 Buffer. Heal 1 Strain if any Daemon is corrupted.",
   "Biohacker",
 );
 define(
@@ -444,8 +460,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. First use pays 2 e-cash per layer. Trigger the gate jam for 2 more.",
-  "Open 2 locks. First use pays 3 e-cash per layer. Trigger the gate jam for 2 more.",
+  "Open 1 lock. Earn 2 e-cash on first use each layer and 2 more if this triggers the gate jam.",
+  "Open 2 locks. Earn 3 e-cash on first use each layer and 2 more if this triggers the gate jam.",
   "Neutral",
 );
 define(
@@ -455,8 +471,8 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 1. With an active Driver, burn 1 Runtime from the oldest to hit for 4.",
-  "Hit for 2. With an active Driver, burn 1 Runtime from the oldest to hit for 5.",
+  "Hit for 1. With a Driver, spend 1 Runtime from the oldest to hit for 4 instead.",
+  "Hit for 2. With a Driver, spend 1 Runtime from the oldest to hit for 5 instead.",
   "Neutral",
 );
 define(
@@ -479,8 +495,8 @@ define(
   1,
   "self",
   "driver",
-  "First valid Operator each cycle opens 1 lock.",
-  "The first valid Operator each cycle also opens 1 lock.",
+  "Your first linked Operator each cycle opens 1 lock.",
+  "Your first linked Operator each cycle opens 1 lock.",
   "Underground",
   "field",
   3,
@@ -492,8 +508,8 @@ define(
   1,
   "self",
   "driver",
-  "The first direct hit of each queued card deals +1 damage. Replay counts separately.",
-  "The first direct hit of each queued card deals +1 damage. Replay counts separately.",
+  "The first hit per queued card deals +1 damage. Replays from one Operator share the bonus.",
+  "The first hit per queued card deals +1 damage. Replays from one Operator share the bonus.",
   "Spec Ops",
   "field",
   2,
@@ -505,8 +521,8 @@ define(
   1,
   "self",
   "driver",
-  "Your first direct hit each cycle applies 1 Corruption before damage.",
-  "Your first direct hit each cycle applies 2 Corruption before damage.",
+  "Your first hit each cycle applies 1 Corruption before damage.",
+  "Your first hit each cycle applies 2 Corruption before damage.",
   "Biohacker",
   "field",
   3,
@@ -531,21 +547,21 @@ define(
   1,
   "self",
   "driver",
-  "Overload costs 1 less Strain while installed (minimum 1).",
-  "Overload costs 1 less Strain while installed (minimum 1).",
+  "Starting next cycle, spend 1 Charge to cut Overload from 2 Strain to 1.",
+  "Starting next cycle, spend 1 Charge to cut Overload from 2 Strain to 1.",
   "Neutral",
   "field",
-  4,
+  2,
 );
 define(
   "wash",
   "Signal Wash",
   "Command",
-  2,
+  1,
   "self",
   "cloak",
-  "Remove 2–4 partial Trace.",
-  "Remove 4–6 partial Trace.",
+  "Remove 2–4 Trace.",
+  "Remove 4–6 Trace.",
   "Corpo",
 );
 define(
@@ -555,8 +571,8 @@ define(
   1,
   "foe",
   "cloak",
-  "Weaken this Daemon's next report by 2. Also hit for 1.",
-  "Weaken this Daemon's next report by 3. Also hit for 2.",
+  "Reduce the target’s next report by 2. Hit for 1.",
+  "Reduce the target’s next report by 3. Hit for 2.",
   "Corpo",
 );
 define(
@@ -577,8 +593,8 @@ define(
   2,
   "self",
   "attack",
-  "Hit every online Daemon for 2.",
-  "Hit every online Daemon for 3.",
+  "Hit all Daemons for 2.",
+  "Hit all Daemons for 3.",
   "Spec Ops",
 );
 define(
@@ -588,8 +604,8 @@ define(
   2,
   "foe",
   "corrupt",
-  "Apply 2 Corruption, then trigger one Corruption tick immediately.",
-  "Apply 3 Corruption, then trigger one Corruption tick immediately.",
+  "Apply 2 Corruption, then trigger one immediate tick.",
+  "Apply 3 Corruption, then trigger one immediate tick.",
   "Biohacker",
 );
 define(
@@ -622,7 +638,7 @@ define(
   "self",
   "operator",
   "After a Command, gain 2 Buffer and open 1 lock.",
-  "After a Command, gain 3 Buffer and open 2 locks.",
+  "After a Command, gain 2 Buffer and open 2 locks.",
   "Underground",
 );
 define(
@@ -632,8 +648,8 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 2, ignoring Buffer and Plating.",
-  "Hit for 3, ignoring Buffer and Plating.",
+  "Deal a piercing hit for 2.",
+  "Deal a piercing hit for 3.",
   "Spec Ops",
 );
 define(
@@ -643,8 +659,8 @@ define(
   1,
   "self",
   "corrupt",
-  "Heal 2 Strain. Add 1 partial Trace.",
-  "Heal 3 Strain. Add 1 partial Trace.",
+  "Heal 3 Strain. Add 1 Trace.",
+  "Heal 4 Strain. Add 1 Trace.",
   "Biohacker",
 );
 define(
@@ -654,8 +670,8 @@ define(
   2,
   "gate",
   "breach",
-  "Open 4 locks. Add 1 partial Trace.",
-  "Open 5 locks. Add 1 partial Trace.",
+  "Open 4 locks. Add 1 Trace.",
+  "Open 5 locks. Add 1 Trace.",
   "Neutral",
   "rare",
 );
@@ -666,8 +682,8 @@ define(
   2,
   "foe",
   "cloak",
-  "Cancel the target's next action this cycle. Open 1 lock.",
-  "Cancel the target's next action this cycle. Open 2 locks.",
+  "Jam the target. Open 1 lock.",
+  "Jam the target. Open 2 locks.",
   "Neutral",
   "rare",
 );
@@ -678,8 +694,8 @@ define(
   1,
   "hybrid",
   "attack",
-  "Open 2 locks or hit for 3. Add 1 partial Trace.",
-  "Open 3 locks or hit for 4. Add 1 partial Trace.",
+  "Open 2 locks or hit for 3. Add 1 Trace.",
+  "Open 3 locks or hit for 4. Add 1 Trace.",
   "Neutral",
   "rare",
 );
@@ -690,8 +706,8 @@ define(
   2,
   "self",
   "operator",
-  "Replay the previous Command twice on its original target.",
-  "Replay the preceding Command twice on its original target. Gain 2 Mask.",
+  "Replay the previous Command twice.",
+  "Replay the previous Command twice. Gain 2 Mask.",
   "Underground",
   "rare",
 );
@@ -702,8 +718,8 @@ define(
   1,
   "self",
   "driver",
-  "At cycle end heal 1 Strain, including when a layer clears.",
-  "At cycle end heal 1 Strain, including when a layer clears.",
+  "Heal 1 Strain at cycle end, even if you clear the layer.",
+  "Heal 1 Strain at cycle end, even if you clear the layer.",
   "Biohacker",
   "rare",
   3,
@@ -715,11 +731,11 @@ define(
   1,
   "self",
   "driver",
-  "Fully masked reports subtract 1 partial Trace.",
-  "Fully masked reports subtract 1 partial Trace.",
+  "Remove 1 Trace per report fully blocked with Mask. Spend 1 Charge per cycle you remove Trace this way.",
+  "Remove 1 Trace per report fully blocked with Mask. Spend 1 Charge per cycle you remove Trace this way.",
   "Corpo",
   "rare",
-  3,
+  1,
 );
 define(
   "executioner",
@@ -728,8 +744,8 @@ define(
   2,
   "foe",
   "attack",
-  "Hit for 5. If it goes offline, open 2 locks.",
-  "Hit for 6. If it goes offline, open 2 locks.",
+  "Hit for 5. If this kills the target, open 2 locks.",
+  "Hit for 6. If this kills the target, open 2 locks.",
   "Spec Ops",
   "rare",
 );
@@ -740,8 +756,8 @@ define(
   1,
   "foe",
   "attack",
-  "Spend up to 2 unused Mask. Hit for 1, plus 2 for each Mask spent.",
-  "Spend up to 2 unused Mask. Hit for 2, plus 2 for each Mask spent.",
+  "Spend up to 2 Mask. Hit for 1, plus 2 per Mask spent.",
+  "Spend up to 2 Mask. Hit for 2, plus 2 per Mask spent.",
   "Corpo",
 );
 define(
@@ -751,9 +767,10 @@ define(
   1,
   "self",
   "cloak",
-  "Gain 2 Mask. Once per layer, extend your oldest online Driver by 1 Runtime.",
-  "Gain 3 Mask. Once per layer, extend your oldest online Driver by 1 Runtime.",
+  "Gain 2 Mask. Once per layer, give your oldest Driver 1 Runtime.",
+  "Gain 3 Mask. Once per layer, give your oldest Driver 1 Runtime.",
   "Corpo",
+  "rare",
 );
 define(
   "loadedcache",
@@ -762,11 +779,11 @@ define(
   1,
   "self",
   "driver",
-  "Reroll the first low roll each cycle.",
-  "Reroll the first low roll each cycle.",
+  "Spend 1 Charge to reroll the first low roll each cycle. Hit a random Daemon for the new value.",
+  "Spend 1 Charge to reroll the first low roll each cycle. Hit a random Daemon for the new value.",
   "Underground",
   "field",
-  3,
+  1,
 );
 define(
   "badsector",
@@ -775,8 +792,8 @@ define(
   1,
   "foe",
   "attack",
-  `Roll 1–3 damage. If this cycle had a low roll, gain 3 Buffer and hit each other Daemon for ${SECTOR_SPLASH}.`,
-  `Roll 2–4 damage. If this cycle had a low roll, gain 3 Buffer and hit each other Daemon for ${SECTOR_SPLASH}.`,
+  `Roll 1–3 damage. If you’ve had a low roll this cycle, gain 3 Buffer and hit all other Daemons for ${SECTOR_SPLASH}.`,
+  `Roll 2–4 damage. If you’ve had a low roll this cycle, gain 3 Buffer and hit all other Daemons for ${SECTOR_SPLASH}.`,
   "Underground",
 );
 define(
@@ -786,8 +803,8 @@ define(
   1,
   "self",
   "driver",
-  "Your first valid Operator each cycle also hits the weakest Daemon for 2.",
-  "Your first valid Operator each cycle also hits the weakest Daemon for 3.",
+  "Your first linked Operator each cycle hits the weakest Daemon for 2.",
+  "Your first linked Operator each cycle hits the weakest Daemon for 3.",
   "Underground",
   "field",
   3,
@@ -799,8 +816,8 @@ define(
   1,
   "foe",
   "operator",
-  "Hit for 1–3. After an Operator, add 2 damage and gain 1 Mask.",
-  "Hit for 2–4. After an Operator, add 2 damage and gain 1 Mask.",
+  "Hit for 1–3. After an Operator or Driver, +2 damage and +1 Mask.",
+  "Hit for 2–4. After an Operator or Driver, +2 damage and +1 Mask.",
   "Underground",
 );
 define(
@@ -810,8 +827,8 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 2. First Daemon disabled by Reclaim per layer pays 3 e-cash.",
-  "Hit for 3. First Daemon disabled by Reclaim per layer pays 3 e-cash.",
+  "Hit for 2. Your first kill with Reclaim each layer earns 3 e-cash.",
+  "Hit for 3, or 4 against Fault. Your first kill with Reclaim each layer earns 3 e-cash.",
   "Spec Ops",
 );
 define(
@@ -821,8 +838,8 @@ define(
   2,
   "self",
   "cloak",
-  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 3 instead. Gain 3 Mask.",
-  "Hit every Daemon for 1. Once the half-gate relay trips, hit Daemons holding locks for 3 instead. Gain 4 Mask.",
+  "Hit all Daemons for 1. After the gate jam, hit lock holders for 2 instead. Gain 3 Mask.",
+  "Hit all Daemons for 1. After the gate jam, hit lock holders for 2 instead. Gain 4 Mask.",
   "Spec Ops",
 );
 define(
@@ -832,8 +849,8 @@ define(
   1,
   "foe",
   "corrupt",
-  "Remove up to 2 Corruption from the target. Heal that much Strain, then hit for 2.",
-  "Remove up to 2 Corruption from the target. Heal that much Strain, then hit for 3.",
+  "Remove up to 2 Corruption. Heal 1 Strain and open 1 lock per stack removed.",
+  "Remove up to 3 Corruption. Heal 1 Strain and open 1 lock per stack removed.",
   "Biohacker",
 );
 define(
@@ -843,8 +860,8 @@ define(
   2,
   "self",
   "corrupt",
-  "Apply 1 Corruption to every Daemon, or 2 each if any is already corrupted.",
-  "Apply 2 Corruption to every Daemon, or 3 each if any is already corrupted.",
+  "Apply 1 Corruption to all Daemons, or 2 each if any is already corrupted.",
+  "Apply 2 Corruption to all Daemons, or 3 each if any is already corrupted.",
   "Biohacker",
 );
 define(
@@ -857,6 +874,7 @@ define(
   "Spend up to 2 Mask. Open 1 lock plus 1 per Mask spent.",
   "Spend up to 3 Mask. Open 1 lock plus 1 per Mask spent.",
   "Corpo",
+  "rare",
 );
 define(
   "ghostbeat",
@@ -865,8 +883,8 @@ define(
   1,
   "self",
   "operator",
-  "After a Command aimed at a Daemon, hit all Daemons for 2. After any other Command, open 2 locks.",
-  "After a Command aimed at a Daemon, hit all Daemons for 3. After any other Command, open 3 locks.",
+  "If the previous Command targeted a Daemon, hit all Daemons for 2. Otherwise, open 2 locks.",
+  "If the previous Command targeted a Daemon, hit all Daemons for 2. Otherwise, open 3 locks.",
   "Underground",
 );
 define(
@@ -887,8 +905,8 @@ define(
   1,
   "foe",
   "corrupt",
-  "Copy up to 2 of this target’s Corruption to every other Daemon. Add 1 to the target.",
-  "Copy up to 3 of this target’s Corruption to every other Daemon. Add 1 to the target.",
+  "Copy up to 2 Corruption from the target to all other Daemons. Then apply 1 more to the target.",
+  "Copy up to 3 Corruption from the target to all other Daemons. Then apply 1 more to the target.",
   "Biohacker",
 );
 define(
@@ -898,8 +916,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. Gain 1 Buffer, or 3 if the half-gate relay has tripped.",
-  "Open 2 locks. Gain 1 Buffer, or 3 if the half-gate relay has tripped.",
+  "Open 1 lock. Gain 1 Buffer, or 3 after the gate jam.",
+  "Open 2 locks. Gain 1 Buffer, or 3 after the gate jam.",
 );
 define(
   "pullfuse",
@@ -908,8 +926,8 @@ define(
   1,
   "gate",
   "driver",
-  "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 3 locks instead.",
-  "Open 1 lock. With a Driver online, spend 1 Runtime from the oldest to open 4 locks instead.",
+  "Open 1 lock. With a Driver, spend 1 Runtime from the oldest to open 3 locks instead.",
+  "Open 1 lock. With a Driver, spend 1 Runtime from the oldest to open 4 locks instead.",
 );
 define(
   "groundwire",
@@ -918,8 +936,8 @@ define(
   1,
   "self",
   "guard",
-  "Spend up to 2 Buffer. Gain 1 Mask plus 2 Mask per Buffer spent.",
-  "Spend up to 3 Buffer. Gain 1 Mask plus 2 Mask per Buffer spent.",
+  "Spend up to 2 Buffer. Gain 1 Mask plus 2 per Buffer spent.",
+  "Spend up to 3 Buffer. Gain 1 Mask plus 2 per Buffer spent.",
 );
 define(
   "splitwave",
@@ -938,8 +956,8 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 2. Every third shot pierces for 5. Fault primes it immediately.",
-  "Hit for 3. Every third shot pierces for 5. Fault primes it immediately.",
+  "Hit for 2. Every third shot pierces for 5 instead. Fault skips straight to shot 3.",
+  "Hit for 3. Every third shot pierces for 5 instead. Fault skips straight to shot 3.",
   "Corpo",
 );
 define(
@@ -949,8 +967,8 @@ define(
   1,
   "gate",
   "breach",
-  "Open 1 lock. Gain 2 Mask if queued first.",
-  "Open 2 locks. Gain 2 Mask if queued first.",
+  "Open 1 lock. Gain 1 Mask if queued first.",
+  "Open 2 locks. Gain 1 Mask if queued first.",
   "Corpo",
 );
 define(
@@ -960,8 +978,8 @@ define(
   1,
   "self",
   "operator",
-  "After a Command, open 1 lock. Give its target 2 Fault if it is a live Daemon.",
-  "After a Command, open 2 locks. Give its target 2 Fault if it is a live Daemon.",
+  "If the previous Command targeted a Daemon, apply 2 Fault to all Daemons. Otherwise, open 1 lock.",
+  "If the previous Command targeted a Daemon, apply 3 Fault to all Daemons. Otherwise, open 2 locks.",
   "Corpo",
 );
 define(
@@ -971,8 +989,8 @@ define(
   1,
   "self",
   "driver",
-  "Once per cycle, opening a lock grants 2 Buffer.",
-  "Once per cycle, opening a lock grants 3 Buffer.",
+  "Gain 2 Buffer the first time you open a lock each cycle.",
+  "Gain 3 Buffer the first time you open a lock each cycle.",
   "Corpo",
   "field",
   3,
@@ -984,9 +1002,201 @@ define(
   1,
   "foe",
   "attack",
-  "Hit for 2. If the target had Fault, open 2 locks.",
-  "Hit for 3. If the target had Fault, open 2 locks.",
+  "Hit for 2. If the target had Fault, follow up with a hit for 2 on all Daemons.",
+  "Hit for 3. If the target had Fault, follow up with a hit for 2 on all Daemons.",
   "Corpo",
+);
+define(
+  "scratchpad",
+  "Scratchpad",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Hit for 2, or 4 after a low roll this cycle.",
+  "Hit for 3, or 5 after a low roll this cycle.",
+  "Underground",
+  "field",
+);
+define(
+  "crossfade",
+  "Crossfade",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock. After an Operator, gain 2 Mask.",
+  "Open 2 locks. After an Operator, gain 2 Mask.",
+  "Underground",
+  "field",
+);
+define(
+  "jackpot",
+  "Jackpot",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 2 locks, or 4 after a low roll this cycle.",
+  "Open 3 locks, or 5 after a low roll this cycle.",
+  "Underground",
+  "rare",
+);
+define(
+  "dubplate",
+  "Dubplate",
+  "Command",
+  1,
+  "self",
+  "attack",
+  "Hit all Daemons for 2. After an Operator, gain 3 Buffer.",
+  "Hit all Daemons for 3. After an Operator, gain 3 Buffer.",
+  "Underground",
+  "rare",
+);
+define(
+  "breachpin",
+  "Breach Pin",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Hit for 1. If a gate Command opened a lock this cycle, apply 2 Fault.",
+  "Hit for 2. If a gate Command opened a lock this cycle, apply 2 Fault.",
+  "Spec Ops",
+  "field",
+);
+define(
+  "keyscope",
+  "Key Scope",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock, plus 2 if any Daemon has Fault.",
+  "Open 2 locks, plus 2 if any Daemon has Fault.",
+  "Spec Ops",
+  "field",
+);
+define(
+  "baffle",
+  "Baffle",
+  "Command",
+  1,
+  "self",
+  "guard",
+  "Gain 2 Buffer. If you already had Buffer, also gain 2 Mask.",
+  "Gain 3 Buffer. If you already had Buffer, also gain 2 Mask.",
+  "Spec Ops",
+  "field",
+);
+define(
+  "relaytap",
+  "Relay Tap",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock. If the gate jam has triggered, gain 2 Mask.",
+  "Open 2 locks. If the gate jam has triggered, gain 2 Mask.",
+  "Spec Ops",
+  "field",
+);
+define(
+  "nullvector",
+  "Null Vector",
+  "Command",
+  1,
+  "foe",
+  "attack",
+  "Deal a piercing hit for 3. If the target survives, apply 2 Fault.",
+  "Deal a piercing hit for 4. If the target survives, apply 2 Fault.",
+  "Spec Ops",
+  "rare",
+);
+define(
+  "deadbolt",
+  "Deadbolt",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 2 locks. Gain 3 Buffer and 1 Mask.",
+  "Open 3 locks. Gain 3 Buffer and 1 Mask.",
+  "Spec Ops",
+  "rare",
+);
+define(
+  "membrane",
+  "Membrane",
+  "Command",
+  1,
+  "self",
+  "guard",
+  "Gain 2 Buffer. Gain 1 Mask, or 2 at 8+ Strain.",
+  "Gain 3 Buffer. Gain 1 Mask, or 2 at 8+ Strain.",
+  "Biohacker",
+  "field",
+);
+define(
+  "vector",
+  "Vector",
+  "Command",
+  1,
+  "foe",
+  "corrupt",
+  "Apply 1 Corruption. Gain 2 Buffer if the target was already corrupted.",
+  "Apply 2 Corruption. Gain 2 Buffer if the target was already corrupted.",
+  "Biohacker",
+  "field",
+);
+define(
+  "genehook",
+  "Gene Hook",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock, plus 1 if any Daemon is corrupted.",
+  "Open 2 locks, plus 1 if any Daemon is corrupted.",
+  "Biohacker",
+  "field",
+);
+define(
+  "pulsekey",
+  "Pulse Key",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 1 lock. At 8+ Strain, heal 2 Strain.",
+  "Open 2 locks. At 8+ Strain, heal 2 Strain.",
+  "Biohacker",
+  "field",
+);
+define(
+  "symbiont",
+  "Symbiont",
+  "Command",
+  1,
+  "foe",
+  "corrupt",
+  "Apply 2 Corruption. Heal 2 Strain.",
+  "Apply 3 Corruption. Heal 2 Strain.",
+  "Biohacker",
+  "rare",
+);
+define(
+  "helix",
+  "Helix",
+  "Command",
+  1,
+  "gate",
+  "breach",
+  "Open 2 locks, plus 1 per corrupted Daemon.",
+  "Open 3 locks, plus 1 per corrupted Daemon.",
+  "Biohacker",
+  "rare",
 );
 export const CARDS: Record<string, CardDef> = Object.fromEntries(
   catalog.map((c) => [c.id, c]),
@@ -997,13 +1207,10 @@ export const DRAFT_PARTNERS: Partial<Record<string, string[]>> = {
   pawnadvance: ["castlerook"],
   knightfork: ["chessblade", "proxyrevolver"],
   chessblade: ["knightfork"],
-  castlerook: ["escrow", "shutter"],
-  escrow: ["castlerook"],
-  settlement: ["retainer"],
-  retainer: ["settlement", "escrow"],
+  castlerook: ["shutter"],
   backbeat: ["ghostbeat"],
   ghostbeat: ["backbeat"],
-  sideband: ["ghostbeat"],
+  sideband: ["ghostbeat", "loopdeck", "loadedcache"],
   badsector: ["loadedcache", "lever"],
   loadedcache: ["badsector", "lever"],
   lever: ["loadedcache", "badsector"],
@@ -1027,6 +1234,22 @@ export const DRAFT_PARTNERS: Partial<Record<string, string[]>> = {
 };
 // Group is an affinity for themed offers. Only entries here require a specific runner.
 export const EXCLUSIVE: Record<string, RunnerId> = {
+  scratchpad: "underground",
+  crossfade: "underground",
+  jackpot: "underground",
+  dubplate: "underground",
+  breachpin: "specops",
+  keyscope: "specops",
+  baffle: "specops",
+  relaytap: "specops",
+  nullvector: "specops",
+  deadbolt: "specops",
+  membrane: "biohacker",
+  vector: "biohacker",
+  genehook: "biohacker",
+  pulsekey: "biohacker",
+  symbiont: "biohacker",
+  helix: "biohacker",
   proxyrevolver: "corpo",
   pawnadvance: "corpo",
   knightfork: "corpo",
@@ -1072,129 +1295,171 @@ export const EXCLUSIVE: Record<string, RunnerId> = {
   sutures: "biohacker",
   respire: "biohacker",
 };
+export function cardInfo(c: CardDef, up = false, inHand = false) {
+  const copy = up ? c.patch : c.text;
+  const roll = CARD_ROLLS[c.id];
+  if (!roll || inHand) return copy;
+  return copy + (roll.timing === "hand" ? " Rolled on draw." : " Rolled on execution.");
+}
+
+export function usesCharges(id: string) {
+  return id === "loadedcache" || id === "deadair" || id === "limiter";
+}
+
+export function driverUnits(id: string, n: number) {
+  return usesCharges(id) ? (Math.abs(n) === 1 ? "Charge" : "Charges") : "Runtime";
+}
+
 export function runtimeOf(d: CardDef, up: boolean) {
+  if (usesCharges(d.id)) return (d.time ?? 1) + Number(up);
   return (
     (d.time || 0) +
     (up &&
     [
       "loopdeck",
-      "loadedcache",
       "rangefinder",
       "plate",
-      "limiter",
       "respire",
-      "deadair",
     ].includes(d.id)
       ? 2
       : 0)
   );
 }
-export type FoeDef = { name: string; hp: number; role: string; about: string };
+export type Family = "signal" | "archive" | "siphon" | "bastion" | "kiln";
+export type FoeDef = { family: Family; name: string; hp: number; role: string; about: string };
 export const FOES: Record<string, FoeDef> = {
-  beacon: {
+  beacon: { family: "signal",
     name: "Beacon",
     hp: 12,
     role: "Transmitter",
     about:
       "Charges for two cycles, then reports 5 Trace on the third. Time a gate jam or build Mask for the broadcast.",
   },
-  surveyor: {
+  surveyor: { family: "signal",
     name: "Surveyor",
     hp: 10,
     role: "Tracker",
     about:
       "Reports 1 Trace, or 3 if you execute three or more slots. Mask blocks the scan.",
   },
-  spooler: {
+  spooler: { family: "archive",
     name: "Spooler",
     hp: 10,
     role: "Maintenance",
     about:
       "Alternates restoring 3 Integrity to the most damaged ally and hitting for 2. Alone, its repair grants itself 3 Buffer.",
   },
-  medusa: {
+  medusa: { family: "siphon",
     name: "Medusa",
     hp: 10,
     role: "Discharger",
     about:
       "Alternates draining 2 Mask and reporting 2 Trace. Missing Mask becomes direct damage that Buffer can absorb.",
   },
-  sentry: {
+  sentry: { family: "signal",
     name: "Sentry",
     hp: 9,
     role: "Session monitor",
     about: "Alternates neural feedback and a position report.",
   },
-  spotter: {
+  spotter: { family: "signal",
     name: "Spotter",
     hp: 6,
     role: "Observer",
     about:
       "Adds 1 Tag. When alone or when you already have 2 Tags, it reports instead. Each Tag adds 1 to the incoming report.",
   },
-  uplink: {
+  uplink: { family: "signal",
     name: "Uplink",
     hp: 10,
     role: "Reporter",
     about: "Broadcasts your position every cycle. Tags strengthen the report.",
   },
-  bulwark: {
+  bulwark: { family: "bastion",
     name: "Bulwark",
     hp: 13,
     role: "Shield",
     about:
       "Starts with Plating. Each pair of cycles contains one feedback pulse and one shield. Their order is rolled at the start of the pair.",
   },
-  coil: {
+  coil: { family: "kiln",
     name: "Feedback Coil",
     hp: 9,
     role: "Striker",
     about:
       "Charges Amplify, then strikes twice. Amplify persists until disabled.",
   },
-  reaper: {
+  reaper: { family: "siphon",
     name: "Reaper",
     hp: 9,
     role: "Disruptor",
     about:
       "Drains the oldest active Driver. Without a Driver it strikes instead.",
   },
-  fork: {
+  fork: { family: "archive",
     name: "Fork",
     hp: 4,
     role: "Replicator",
     about:
       "Alternates a report and replication, up to three live Daemons total.",
   },
-  ledger: {
+  ledger: { family: "archive",
     name: "Ledger",
     hp: 9,
     role: "Auditor",
     about:
       "Alternates a report with gate repair. Restores 3 locks at half the gate or below, otherwise 1.",
   },
-  leech: {
+  leech: { family: "siphon",
     name: "Leech",
     hp: 9,
     role: "Parasite",
     about:
       "Rolls 1–3 feedback each cycle. Its intent shows the roll. Repairs itself for damage that gets through.",
   },
-  warden: {
+  warden: { family: "archive",
     name: "Warden",
     hp: 12,
     role: "Interlock",
     about:
       "Holds the final lock while above half Integrity. Alternates a hit and a report.",
   },
-  mirror: {
+  mirror: { family: "bastion",
     name: "Mirror",
     hp: 8,
     role: "Reflector",
     about:
       "Alternates gaining 2 Buffer and reflecting 1 damage per queued card (minimum 1). Gate targeting adds 2 damage. Its Buffer holds the final lock until spent or expired.",
   },
-  pylon: {
+  votive: { family: "siphon", name:"Votive", hp:15, role:"Mini-boss",
+    about:"Odd cycles heal 1 Strain and report 3 Trace. Even cycles deal 4 Feedback." },
+  clamp: { family: "bastion", name:"Clamp", hp:14, role:"Mini-boss",
+    about:"Steals 1 Buffer if available, then deals 2 Feedback." },
+  vise: { family: "kiln", name:"Vise", hp:15, role:"Mini-boss",
+    about:"Deals 1 Feedback per queued Command (minimum 1). Operators and Drivers add no hits." },
+  purger: { family: "siphon", name:"Purger", hp:15, role:"Mini-boss",
+    about:"Purge converts 1 partial Trace into 3 Strain. At zero Trace it deals 2. Only Mask blocks it." },
+  furnace: { family: "kiln", name:"Glass Furnace", hp:19, role:"Root boss",
+    about:"Deals 4 Feedback, reduced to 3 with 3+ Mask. Every 2 blocked trigger 1 Trace." },
+  janus: { family: "siphon", name:"Janus", hp:20, role:"Root boss",
+    about:"Target it to heal 1 Strain and face 5 Trace. Otherwise it clears 1 partial Trace and deals 4 Feedback." },
+  arbiter: { family: "kiln", name:"Arbiter",hp:15,role:"Mini-boss",
+    about:"Alternates 3 Feedback and 4 Trace. Finish with an Operator linked to a Command to reduce either to 1." },
+  undertow: { family: "signal", name:"Undertow",hp:15,role:"Mini-boss",
+    about:"Use up to 2 slots to face 2 Trace. Use 3 or more to face 3 Feedback instead." },
+  pendulum: { family: "kiln", name:"Pendulum",hp:15,role:"Mini-boss",
+    about:"Odd cycles deal 2 Trace. Even cycles deal 4 Feedback. Interrupt a strike with the gate jam to Jam an escort too." },
+  choir: { family: "kiln", name:"Red Choir",hp:18,role:"Root boss",
+    about:"Deals 1 Feedback plus 2 per escort, reduced by 1 with Fault. Alone it reports 3 Trace." },
+  crown: { family: "archive", name:"Crown Index",hp:21,role:"Root boss",
+    about:"Restores 2 locks unless you open 2 this cycle. Then it hits for 3. At half Integrity it reports 3 Trace, or 1 with Fault or Corruption." },
+  moth: { family: "archive",name:"Latch Moth",hp:10,role:"Locksmith",
+    about:"Reports 2 Trace while the gate is over half locked. Restores 2 locks once half the gate is open."},
+  hound: { family: "bastion",name:"Wirehound",hp:10,role:"Interceptor",
+    about:"Hits for 2 Feedback when targeted by a card. Otherwise grants the first ally 2 Buffer. Always attacks when alone."},
+  shunt: { family: "bastion", name:"Shunt",hp:9,role:"Escort",
+    about:"Shields the first ally for 3 Buffer on odd cycles. Stings for 2 Feedback on even cycles or when alone." },
+  pylon: { family: "bastion",
     name: "Black Pylon",
     hp: 18,
     role: "Anchor",

@@ -1,6 +1,9 @@
+import { classJob, contactFor, support, type Backup } from "./jobs.ts";
+import { endingScene } from "./incidents.ts";
 import type { Effect } from "./effect-art.ts";
 import {
   CARDS,
+  chainsAfter,
   CARD_ROLLS,
   SECTOR_SPLASH,
   RUNNERS,
@@ -8,11 +11,12 @@ import {
   EXCLUSIVE,
   DRAFT_PARTNERS,
   runtimeOf,
+  usesCharges,
 } from "./content.ts";
 import { GEAR, LOADOUTS } from "./gear.ts";
 import type { RunnerId, CardDef } from "./content.ts";
 import {
-  EVENTS,
+  EVENTS, SHARED_EVENTS,
   NODES,
   ROOT_PROFILES,
   ROOT_NODES,
@@ -21,7 +25,8 @@ import {
   RELAY_BREACH,
   rootProfile,
   watchdog,
-  type RootProfile,
+  type RootProfile, type FinalBoss, type MiniBoss,
+  MINI_BOSSES, FINAL_BOSSES, replication,
 } from "./missions.ts";
 import type { NodeDef } from "./missions.ts";
 
@@ -48,6 +53,11 @@ export type Move = {
   n: number;
   times?: number;
   relayLocks?: number;
+  heal?: number;
+  clearTrace?: number;
+  maskOnly?: boolean;
+  steal?: number;
+  heat?: number;
 };
 export type Phase =
   | "loadout"
@@ -58,17 +68,45 @@ export type Phase =
   | "edit"
   | "won"
   | "lost";
+function emptyStats(partial = false) {
+  return { directOnly: true, damage: 0, corruption: 0, locks: 0, traceBlocked: 0, strainBlocked: 0, healed: 0, partial };
+}
+// Older debriefs credited each Corruption tick to both counters.
+export function splitDamage(stats?: Game["stats"]) {
+  if (stats && !stats.directOnly) {
+    stats.damage = Math.max(0, stats.damage - stats.corruption);
+    stats.directOnly = true;
+  }
+}
+function totals(g: Game) {
+  // A pre-debrief save has no reliable history of previous encounters.
+  g.stats ??= emptyStats(true);
+  splitDamage(g.stats);
+  return g.stats;
+}
+function heal(g: Game, n: number) {
+  const recovered = Math.min(n, g.strain);
+  totals(g).healed += recovered;
+  g.strain -= recovered;
+}
+
 export interface Game {
+  stats?: ReturnType<typeof emptyStats>;
   version: number;
   seed: number;
   rng: number;
   runner: RunnerId;
+  character?: number;
   phase: Phase;
   depth: number;
   nodeId: string;
   activeRoot?: RootProfile;
+  miniBoss?:MiniBoss;
+  bossDiscoveries?:string[];
+  finalBoss?:FinalBoss;
   watch?: { locks: number; damage: number; bypassed?: boolean };
   deck: Card[];
+  starterEnd?: number; // Saves predating the twelve-card starter minted ten copies.
   nextId: number;
   draw: number[];
   discard: number[];
@@ -98,6 +136,8 @@ export interface Game {
   history: string[];
   events: string[];
   eventId: string;
+  jobChoice?: string;
+  backup?: Backup;
   offers: string[];
   lastDraft?: string;
   signatureExchanged?: boolean;
@@ -167,13 +207,19 @@ export function card(g: Game, uid: number) {
 export function foe(g: Game, uid: number | string) {
   return g.foes.find((f) => f.uid === uid);
 }
+export function daemonLabel(foes: Foe[], target: Foe) {
+  const copies = foes.filter((f) => f.id === target.id);
+  const number = copies.findIndex((f) => f.uid === target.uid) + 1;
+  return FOES[target.id].name + (copies.length > 1 ? " #" + number : "");
+}
 export function alive(g: Game) {
   return g.foes.filter((f) => f.hp > 0);
 }
 export function node(g: Game): NodeDef {
   if (g.depth === NODES.length - 1 && (g.phase !== "fight" || g.activeRoot))
-    return ROOT_NODES[g.activeRoot ?? rootProfile(g.seed)];
-  return NODES[g.depth].find((n) => n.id === g.nodeId) || NODES[g.depth][0];
+    return ROOT_NODES[g.activeRoot ?? rootProfile(g.seed,g.finalBoss)];
+  const n=NODES[g.depth].find(n=>n.id===g.nodeId)??NODES[g.depth][0];
+  return defenders(n,g.depth,g.seed,g.miniBoss);
 }
 function once(g: Game, key: string) {
   if (g.flags.includes(key)) return false;
@@ -193,6 +239,8 @@ function newCard(g: Game, id: string) {
 export function createGame(runner: RunnerId, seed: number): Game {
   const g: Game = {
     version: 2,
+    stats: emptyStats(),
+    miniBoss:"arbiter",finalBoss:"pylon",
     activeMs: 0,
     freePatches: 2,
     rank: 0,
@@ -257,11 +305,14 @@ export function createGame(runner: RunnerId, seed: number): Game {
     lastArchive: false,
     started: Date.now(),
   };
+  g.starterEnd = RUNNERS[runner].deck.length;
   RUNNERS[runner].deck.forEach((id) => newCard(g, id));
   g.events = shuffled(
     g,
-    EVENTS.map((e) => e.id),
+    SHARED_EVENTS.map((e) => e.id),
   );
+  // Preserve the shared event shuffle and all subsequent combat RNG.
+  g.events[1] = classJob(runner,seed).id;
   return g;
 }
 function makeFoe(g: Game, id: string, born = 0): Foe {
@@ -311,6 +362,7 @@ function has(g: Game, id: string) {
 }
 export type GearEffect = {
   id: string;
+  driverId?: string;
   effect:
     | "mask"
     | "locks"
@@ -330,8 +382,12 @@ function gearFired(
   effect: GearEffect["effect"],
   amount: number,
   stage: GearEffect["stage"] = "play",
+  driverId?: string,
 ) {
-  if (amount) (g.gearEffects ??= []).push({ id, effect, amount, stage });
+  if (!amount) return;
+  const pulse: GearEffect = { id, effect, amount, stage };
+  if (driverId) pulse.driverId = driverId;
+  (g.gearEffects ??= []).push(pulse);
 }
 function pay(g: Game, n: number) {
   g.cash += n;
@@ -370,14 +426,32 @@ export function buyPatch(g: Game, uid: number) {
   if (g.refit) resumeRefit(g);
   return true;
 }
-export function routeOptions(g: Game): NodeDef[] {
-  return partitionsAt(g.seed, g.depth);
-}
-export function partitionsAt(seed: number, depth: number): NodeDef[] {
-  if (depth === NODES.length - 1) {
-    return [ROOT_NODES[rootProfile(seed)]];
+// Keep encounter selection independent of the deck and combat RNG.
+function defenders(n:NodeDef,depth:number,seed:number,mini?:MiniBoss) {
+  if(!mini) return n; // An existing save can still have the original roster.
+  const variant=Math.imul(seed^(seed>>>16),0x7feb352d)>>>0;
+  if(depth===3) {
+    const group=replication(n,mini);
+    if(n.id==="bonded-cargo" && (variant&4)) group.foes[2]="moth";
+    if(n.id==="inspection-pier" && (variant&8)) group.foes[2]="hound";
+    if (mini === "purger" && n.id === "bonded-cargo") group.foes[1] = "uplink";
+    return group;
   }
-  const all = NODES[depth];
+  if(depth!==4 || n.vault) return n;
+  const foes=[...n.foes];
+  if(n.id==="copy-room" && (variant&16))foes[1]="moth";
+  if(n.id==="breakwater-bus" && (variant&32))foes[0]="shunt";
+  if(n.id==="dredger" && (variant&64))foes[2]="hound";
+  return {...n,foes};
+}
+export function routeOptions(g: Game): NodeDef[] {
+  return partitionsAt(g.seed, g.depth,g);
+}
+export function partitionsAt(seed: number, depth: number, roster?:Pick<Game,"miniBoss"|"finalBoss">): NodeDef[] {
+  if (depth === NODES.length - 1) {
+    return [ROOT_NODES[rootProfile(seed,roster?.finalBoss)]];
+  }
+  const all = NODES[depth].map(n=>defenders(n,depth,seed,roster?.miniBoss));
   const pool = all.filter((n) => !n.vault);
   if (pool.length <= 2) return all;
   // One original main channel always remains. The other route varies by contract seed.
@@ -425,7 +499,7 @@ export function resumeRefit(g: Game) {
 }
 export function deckGrowth(g: Game) {
   // Starter UIDs are minted first and never reused, even if a copy is cut.
-  const starterEnd = RUNNERS[g.runner].deck.length;
+  const starterEnd = g.starterEnd ?? 10;
   return {
     acquired: g.deck.filter((c) => c.uid > starterEnd).length,
     upgraded: g.deck.filter((c) => c.up).length,
@@ -446,7 +520,7 @@ export function replacementChoices(g: Game) {
   return g.deck.filter(
     (c) =>
       !g.drivers.some((d) => d.uid === c.uid) &&
-      (!needNew || c.uid <= RUNNERS[g.runner].deck.length),
+      (!needNew || c.uid <= (g.starterEnd ?? 10)),
   );
 }
 export function selectRoute(g: Game, id: string) {
@@ -522,7 +596,7 @@ function completeLibrary(
 ) {
   if (g.depth === NODES.length - 1) {
     const answers: readonly string[] =
-      ROOT_PROFILES[rootProfile(g.seed)].answers;
+      ROOT_PROFILES[rootProfile(g.seed,g.finalBoss)].answers;
     if (!offers.some((card) => answers.includes(card.id))) {
       const answer = pick(
         Object.values(CARDS).filter((card) => answers.includes(card.id)),
@@ -622,7 +696,7 @@ export function openingScan(g: Game, id: string) {
   };
 }
 function enterNode(g: Game, staged?: number) {
-  if (g.depth === NODES.length - 1) g.activeRoot = rootProfile(g.seed);
+  if (g.depth === NODES.length - 1) g.activeRoot = rootProfile(g.seed,g.finalBoss);
   else delete g.activeRoot;
   const n = node(g);
   g.phase = "fight";
@@ -658,8 +732,17 @@ function enterNode(g: Game, staged?: number) {
   log(g, "Entered " + n.name + ".");
   g.gearEffects = [];
   g.driverEffects = [];
+  const backup=g.backup;
+  delete g.backup;
+  if (backup==="escort" || backup==="signal") g.extraDraw++;
   beginCycle(g);
   refreshShell(g);
+  if (backup) {
+    if (backup==="breach" || backup==="covert") open(g,1);
+    if (backup==="covert" || backup==="signal") g.mask+=2;
+    else g.buffer+=2;
+    log(g,(contactFor(g)?.contact ?? "Workshop")+" · "+support[backup]);
+  }
   if (has(g, "lockpick"))
     gearFired(g, "lockpick", "locks", -open(g, 1), "entry");
   if (g.nextNodeEffect === "quiet") g.mask += 4;
@@ -750,6 +833,7 @@ function addTrace(g: Game, n: number) {
 function hurt(g: Game, n: number, shield = true) {
   const blocked = shield ? Math.min(g.buffer, n) : 0;
   g.buffer -= blocked;
+  totals(g).strainBlocked += blocked;
   g.strain = Math.min(runnerLimits(g.runner).strain, g.strain + n - blocked);
   if (g.strain >= runnerLimits(g.runner).strain)
     setLoss(g, "The rig exceeded your neural tolerance.");
@@ -758,7 +842,7 @@ function hurt(g: Game, n: number, shield = true) {
 export function interlock(f: Foe) {
   if (f.id === "mirror") return Number(f.hp > 0 && f.buffer > 0);
   if (f.hp <= Math.floor(f.max / 2)) return 0;
-  return f.id === "pylon" ? 2 : f.id === "warden" ? 1 : 0;
+  return FINAL_BOSSES.some(id=>id===f.id) ? 2 : f.id === "warden" ? 1 : 0;
 }
 export function protectedLocks(g: Game) {
   return alive(g).reduce((x, f) => Math.max(x, interlock(f)), 0);
@@ -775,10 +859,18 @@ function open(g: Game, n: number) {
     const first = alive(g).find((f) => !f.skip);
     if (first) {
       first.skip = true;
-      log(g, "Gate relay tripped · " + FOES[first.id].name + " jammed.");
+      log(g, "Gate jam · " + FOES[first.id].name + " jammed.");
+      if (first.id === "pendulum" && g.cycle % 2 === 0) {
+        const escort = alive(g).find(f => !f.skip);
+        if (escort) {
+          escort.skip = true;
+          log(g, "Pendulum · Strike interrupted. " + FOES[escort.id].name + " also jammed.");
+        }
+      }
     }
   }
   if (g.gate < old) {
+    totals(g).locks += old - g.gate;
     if (g.watch) g.watch.locks += old - g.gate;
     for (const d of g.drivers) {
       if (d.id === "castlerook" && once(g, "rook:" + d.uid)) {
@@ -805,8 +897,8 @@ function kill(g: Game, f: Foe) {
 function corrupt(g: Game, f: Foe, n: number) {
   f.rot += n;
   if (n > 0 && has(g, "biolink") && once(g, "biolink")) {
-    g.mask += 2;
-    gearFired(g, "biolink", "mask", 2);
+    g.mask++;
+    gearFired(g, "biolink", "mask", 1);
   }
 }
 function hit(
@@ -840,7 +932,7 @@ function hit(
   const plating = f.plate,
     shield = f.buffer;
   n = beforeBonus + phaseLocks.length;
-  f.fault = 0;
+  if (f.fault > 0) f.fault--;
   if (!pierce) {
     if (f.plate > 0 && n > 0) {
       n--;
@@ -880,14 +972,18 @@ function hit(
     if (source) credit(source, 0, base);
     phaseLocks.forEach((d, i) => credit(d, beforeBonus + i, 1));
   }
-  if (g.watch) g.watch.damage += Math.min(f.hp, n);
+  const dealt = Math.min(f.hp, n);
+  totals(g).damage += dealt;
+  if (g.watch) g.watch.damage += dealt;
   f.hp = Math.max(0, f.hp - n);
   if (f.hp === 0) kill(g, f);
   if (has(g, "breachrig")) {
     if (once(g, "breachrig")) {
-      gearFired(g, "breachrig", "locks", -open(g, 1));
+      g.buffer++;
+      gearFired(g, "breachrig", "buffer", 1);
     } else if (once(g, "breachrig-follow")) {
       gearFired(g, "breachrig", "locks", -open(g, 1));
+    } else if (once(g, "breachrig-third")) {
       g.mask++;
       gearFired(g, "breachrig", "mask", 1);
     }
@@ -895,7 +991,9 @@ function hit(
 }
 function rot(g: Game, f: Foe) {
   if (f.hp <= 0 || !f.rot) return;
-  if (g.watch) g.watch.damage += Math.min(f.hp, f.rot);
+  const dealt = Math.min(f.hp, f.rot);
+  totals(g).corruption += dealt;
+  if (g.watch) g.watch.damage += dealt;
   f.hp = Math.max(0, f.hp - f.rot);
   if (!f.hp) kill(g, f);
   f.rot = Math.max(0, f.rot - 1);
@@ -917,6 +1015,7 @@ function report(g: Game, f: Foe, total: number) {
   if (!total) return;
   const blocked = Math.min(g.mask, total);
   g.mask -= blocked;
+  totals(g).traceBlocked += blocked;
   if (total === blocked) {
     for (const d of g.drivers)
       if (d.id === "deadair" && g.trace > 0) {
@@ -982,6 +1081,50 @@ function baseIntent(g: Game, f: Foe): Move {
       return odd ? { kind: "hit", n: 2 } : { kind: "trace", n: 2 };
     case "mirror":
       return odd ? { kind: "protect", n: 2 } : { kind: "mirror", n: 1 };
+    case "votive":
+      return odd ? {kind:"trace",n:3,heal:Math.min(g.strain,1)} : {kind:"hit",n:4};
+    case "clamp":
+      return {kind:"hit",n:2,steal:Math.min(1,g.buffer)};
+    case "vise": {
+      const commands=g.queue.filter(q=>CARDS[card(g,q.uid).id].kind==="Command").length;
+      return {kind:"hit",n:1,times:Math.max(1,commands)};
+    }
+    case "purger": {
+      const clearTrace=Math.min(g.trace,1);
+      return {kind:"hit", n:2+clearTrace, clearTrace, maskOnly:true};
+    }
+    case "furnace": {
+      const n = g.mask >= 3 ? 3 : 4;
+      const heat = Math.floor(Math.min(n, g.buffer) / 2);
+      return {kind:"hit", n, heat:heat ? incomingReport(g,f,heat) : undefined};
+    }
+    case "janus":
+      return g.queue.some(q=>q.target===f.uid)
+        ? {kind:"trace",n:5,heal:Math.min(g.strain,1)}
+        : {kind:"hit",n:4,clearTrace:Math.min(g.trace,1)};
+    case "arbiter": {
+      const pair=g.queue.slice(-2);
+      const linked=pair.length===2 && CARDS[card(g,pair[0].uid).id].kind==="Command"
+        && CARDS[card(g,pair[1].uid).id].kind==="Operator";
+      return {kind:odd?"hit":"trace",n:linked?1:odd?3:4};
+    }
+    case "undertow":
+      return usedSlots(g)>=3 ? {kind:"hit",n:3} : {kind:"trace",n:2};
+    case "pendulum":
+      return odd ? {kind:"trace",n:2} : {kind:"hit",n:4};
+    case "moth":
+      return g.gate*2<=g.gateMax ? {kind:"repair",n:2} : {kind:"trace",n:2};
+    case "hound":
+      return alive(g).length===1 || g.queue.some(q=>q.target===f.uid) ? {kind:"hit",n:2} : {kind:"protect",n:2};
+    case "shunt":
+      return odd && alive(g).length>1 ? {kind:"protect",n:3} : {kind:"hit",n:2};
+    case "choir": {
+      const voices=alive(g).length;
+      return voices>1 ? {kind:"hit",n:voices*2-1-Number(f.fault>0)} : {kind:"trace",n:3};
+    }
+    case "crown":
+      if(f.hp<=Math.floor(f.max/2))return {kind:"trace",n:f.fault||f.rot?1:3};
+      return (g.watch?.locks??0)>=2 ? {kind:"hit",n:3} : {kind:"repair",n:2};
     case "pylon":
       return t % 3 === 1
         ? { kind: "trace", n: 2 }
@@ -993,11 +1136,15 @@ function baseIntent(g: Game, f: Foe): Move {
   }
 }
 export function reinforced(depth: number, n: NodeDef) {
-  return depth >= 2 && (n.bonus === "bounty" || n.id === "black-pylon");
+  return depth >= 2 && (n.bonus === "bounty" || (depth===4 && !n.vault));
 }
 export function intent(g: Game, f: Foe): Move {
   const m = baseIntent(g, f);
-  const extra = Number(reinforced(g.depth, node(g)));
+  // Boss moves use their printed values. On reinforced routes the
+  // regular defenders still gain the additional point.
+  const legacy = g.depth===5 && !g.activeRoot;
+  const extra = legacy ? 1 : MINI_BOSSES.some(id=>id===f.id)||FINAL_BOSSES.some(id=>id===f.id) ? 0 :
+    Number(reinforced(g.depth,node(g)));
   if (
     m.kind === "hit" ||
     m.kind === "trace" ||
@@ -1023,6 +1170,7 @@ export function intentText(m: Move) {
     case "ground":
       return "Drain " + m.n + " Mask";
     case "hit":
+      if (m.maskOnly) return "Purge " + m.n;
       return "Feedback " + m.n + (m.times ? " × " + m.times : "");
     case "trace":
       return "Report +" + m.n;
@@ -1046,6 +1194,13 @@ export function intentText(m: Move) {
       return m.kind;
   }
 }
+// The intent preview and actual move must choose the same ally, including
+// the UID tie-break for two equally damaged programs.
+export function supportTarget(foes: Foe[], f: Foe, kind: "mend" | "protect") {
+  const others = foes.filter(a => a.hp > 0 && a.uid !== f.uid);
+  if (kind === "protect") return f.id === "mirror" ? f : others[0] ?? f;
+  return others.sort((a,b) => b.max-b.hp-(a.max-a.hp) || a.uid-b.uid)[0] ?? f;
+}
 function act(g: Game, f: Foe, m: Move) {
   if (f.skip) {
     f.skip = false;
@@ -1054,28 +1209,41 @@ function act(g: Game, f: Foe, m: Move) {
   }
   const startStrain = g.strain,
     startTrace = g.trace + runnerLimits(g.runner).trace * g.pings;
+  if (m.heal) heal(g, m.heal);
+  if (m.clearTrace) g.trace-=m.clearTrace;
+  if (m.steal) {
+    g.buffer-=m.steal;
+    f.buffer+=m.steal;
+  }
   switch (m.kind) {
     case "survey":
       report(g, f, m.n);
       break;
     case "mend": {
-      const ally = alive(g)
-        .filter((a) => a.uid !== f.uid)
-        .sort((a, b) => b.max - b.hp - (a.max - a.hp) || a.uid - b.uid)[0];
-      if (ally) ally.hp = Math.min(ally.max, ally.hp + m.n);
+      const ally = supportTarget(g.foes,f,"mend");
+      if (ally !== f) ally.hp = Math.min(ally.max, ally.hp + m.n);
       else f.buffer += m.n;
       break;
     }
     case "ground": {
       const absorbed = Math.min(g.mask, m.n);
       g.mask -= absorbed;
+      totals(g).strainBlocked += absorbed;
       hurt(g, m.n - absorbed);
       break;
     }
-    case "hit":
-      for (let i = 0; i < (m.times || 1) && g.phase !== "lost"; i++)
-        hurt(g, m.n);
+    case "hit": {
+      const masked = m.maskOnly || (g.nodeId === "snapshot-vault" && MINI_BOSSES.some(id => id === f.id));
+      for (let i = 0; i < (m.times || 1) && g.phase !== "lost"; i++) {
+        const covered = masked ? Math.min(g.mask, m.n) : 0;
+        g.mask -= covered;
+        totals(g).strainBlocked += covered;
+        hurt(g, m.n - covered, !m.maskOnly);
+      }
+      // A fully muted report still consumes the one-use reduction.
+      if (m.heat !== undefined && g.phase !== "lost") report(g, f, m.heat);
       break;
+    }
     case "trace":
       if (
         g.watch &&
@@ -1101,8 +1269,7 @@ function act(g: Game, f: Foe, m: Move) {
       g.tags += m.n;
       break;
     case "protect": {
-      const target =
-        f.id === "mirror" ? f : alive(g).find((a) => a.uid !== f.uid) || f;
+      const target = supportTarget(g.foes,f,"protect");
       target.buffer += m.n;
       break;
     }
@@ -1136,7 +1303,14 @@ function act(g: Game, f: Foe, m: Move) {
           (g.trace + runnerLimits(g.runner).trace * g.pings - startTrace) +
           " Trace"
         : "";
-  log(g, FOES[f.id].name + " · " + intentText(m) + effect + ".");
+  const actions = [
+    m.heal && "Heal " + m.heal + " Strain",
+    m.clearTrace && "Clear " + m.clearTrace + " Trace",
+    m.steal && "Steal " + m.steal + " Buffer",
+    intentText(m),
+    m.heat && g.phase!=="lost" && "Report +" + m.heat,
+  ].filter(Boolean);
+  log(g, FOES[f.id].name + " · " + actions.join(" · ") + effect + ".");
 }
 export function validTargets(g: Game, c: Card) {
   const t = CARDS[c.id].target;
@@ -1199,9 +1373,16 @@ export type RollReceipt = {
   id: string;
   value: number;
   reroll?: { from: number; driverUid: number };
+  cacheHit?: { uid: number; name: string; lost: number };
   lowBonus?: number;
   splash?: number;
 };
+export function cacheHitText(roll: RollReceipt) {
+  const target = roll.cacheHit;
+  if (!target) return "";
+  const result = target.lost === roll.value ? "" : " (" + target.lost + " INT lost)";
+  return " · " + target.name + " hit for " + roll.value + result;
+}
 export function rollText(roll: RollReceipt) {
   return (
     CARDS[roll.id].name +
@@ -1212,7 +1393,7 @@ export function rollText(roll: RollReceipt) {
     CARD_ROLLS[roll.id]!.unit +
     (roll.reroll ? " (Loaded Cache)" : "") +
     (roll.lowBonus ? " · +" + roll.lowBonus + " Buffer" : "") +
-    splashText(roll)
+    splashText(roll) + cacheHitText(roll)
   );
 }
 export function splashText(roll: RollReceipt) {
@@ -1223,7 +1404,7 @@ function resolveRoll(
   g: Game,
   c: Card,
   event: CombatBeat,
-  sampleFace?: () => number,
+  sampleFace?: (faces?: number) => number,
 ) {
   const range = CARD_ROLLS[c.id]!;
   // Every hypothetical execution also advances its cloned run stream once,
@@ -1242,11 +1423,8 @@ function resolveRoll(
       roll.value = draw();
     }
   }
-  if (c.id === "badsector" && g.flags.includes("lowRoll")) {
-    roll.lowBonus = 3;
-    g.buffer += roll.lowBonus;
-    if (alive(g).length > 1) roll.splash = SECTOR_SPLASH;
-  }
+  // A Cache hit can disable the primary target before Bad Sector splashes.
+  const hasSecondary = c.id === "badsector" && alive(g).length > 1;
   if (cache && roll.reroll) {
     driverFired(g, cache, "replay", 1, {
       reroll: {
@@ -1254,6 +1432,23 @@ function resolveRoll(
         to: roll.value,
       },
     });
+    // Sample independently so choosing a target never shifts draws or later rolls.
+    const targets = alive(g);
+    if (targets.length) {
+      const index = targets.length === 1 ? 0
+        : sampleFace ? sampleFace(targets.length)
+        : cycleSample(g, cache.uid + 90113, g.cycle, targets.length);
+      const target = targets[index];
+      const name = daemonLabel(g.foes, target);
+      const hp = target.hp;
+      hit(g, target, roll.value, false, cache);
+      roll.cacheHit = { uid: target.uid, name, lost: hp - target.hp };
+    }
+  }
+  if (c.id === "badsector" && g.flags.includes("lowRoll")) {
+    roll.lowBonus = 3;
+    g.buffer += roll.lowBonus;
+    if (hasSecondary) roll.splash = SECTOR_SPLASH;
   }
   (event.rolls ??= []).push(roll);
   log(g, rollText(roll) + ".");
@@ -1265,7 +1460,7 @@ function cmd(
   target: number | string,
   previous: Card | undefined,
   event: CombatBeat,
-  sampleFace?: () => number,
+  sampleFace?: (faces?: number) => number,
 ) {
   const f = foe(g, target),
     u = c.up ? 1 : 0;
@@ -1275,6 +1470,65 @@ function cmd(
   }
   const gateBefore = g.gate;
   switch (c.id) {
+    case "scratchpad":
+      hit(g, f, 2 + u + (g.flags.includes("lowRoll") ? 2 : 0));
+      break;
+    case "crossfade":
+      open(g, 1 + u);
+      if (previous && CARDS[previous.id].kind === "Operator") g.mask += 2;
+      break;
+    case "jackpot":
+      open(g, 2 + u + (g.flags.includes("lowRoll") ? 2 : 0));
+      break;
+    case "dubplate":
+      for (const a of alive(g)) hit(g, a, 2 + u);
+      if (previous && CARDS[previous.id].kind === "Operator") g.buffer += 3;
+      break;
+    case "breachpin":
+      hit(g, f, 1 + u);
+      if (f && f.hp > 0 && g.flags.includes("openedGateCommand")) f.fault += 2;
+      break;
+    case "keyscope":
+      open(g, 1 + u + (alive(g).some((a) => a.fault > 0) ? 2 : 0));
+      break;
+    case "baffle":
+      if (g.buffer) g.mask += 2;
+      g.buffer += 2 + u;
+      break;
+    case "relaytap":
+      open(g, 1 + u);
+      if (g.nodeFlags.includes("gateJam")) g.mask += 2;
+      break;
+    case "nullvector":
+      hit(g, f, 3 + u, true);
+      if (f && f.hp > 0) f.fault += 2;
+      break;
+    case "deadbolt":
+      open(g, 2 + u);
+      g.buffer += 3;
+      g.mask++;
+      break;
+    case "membrane":
+      g.buffer += 2 + u;
+      g.mask += g.strain >= 8 ? 2 : 1;
+      break;
+    case "vector":
+      if (f) { if (f.rot) g.buffer += 2; corrupt(g, f, 1 + u); }
+      break;
+    case "genehook":
+      open(g, 1 + u + Number(alive(g).some(a => a.rot > 0)));
+      break;
+    case "pulsekey":
+      open(g, 1 + u);
+      if (g.strain >= 8) heal(g, 2);
+      break;
+    case "symbiont":
+      if (f) corrupt(g, f, 2 + u);
+      heal(g, 2);
+      break;
+    case "helix":
+      open(g, 2 + u + alive(g).filter(a => a.rot > 0).length);
+      break;
     case "badsector": {
       const roll = resolveRoll(g, c, event, sampleFace);
       hit(g, f, roll.value);
@@ -1292,12 +1546,12 @@ function cmd(
     }
     case "pawnadvance":
       open(g, 1 + u);
-      if (g.queue[0]?.uid === c.uid) g.mask += 2;
+      if (g.queue[0]?.uid === c.uid) g.mask++;
       break;
     case "chessblade": {
       const marked = !!f && f.fault > 0;
       hit(g, f, 2 + u);
-      if (marked) open(g, 2);
+      if (marked) for (const other of alive(g)) hit(g, other, 2);
       break;
     }
     case "escrow": {
@@ -1357,27 +1611,27 @@ function cmd(
       if (g.drivers.length && nodeOnce(g, "retainer")) g.drivers[0].time++;
       break;
     case "sideband": {
-      const linked = previous && CARDS[previous.id].kind === "Operator";
+      const linked = chainsAfter(CARDS[c.id],previous && CARDS[previous.id]);
       hit(g, f, cardRoll(g, c)! + (linked ? 2 : 0));
       if (linked) g.mask++;
       break;
     }
     case "salvage":
-      hit(g, f, 2 + u);
+      hit(g, f, c.up ? (f && f.fault > 0 ? 4 : 3) : 2);
       if (f && f.hp <= 0 && nodeOnce(g, "salvage")) pay(g, 3);
       break;
     case "smoke": {
       const relayTripped = g.nodeFlags.includes("gateJam");
-      for (const a of alive(g)) hit(g, a, relayTripped && interlock(a) ? 3 : 1);
+      for (const a of alive(g)) hit(g, a, relayTripped && interlock(a) ? 2 : 1);
       g.mask += 3 + u;
       break;
     }
     case "harvest":
       if (f) {
-        const amount = Math.min(2, f.rot);
+        const amount = Math.min(2 + u, f.rot);
         f.rot -= amount;
-        g.strain = Math.max(0, g.strain - amount);
-        hit(g, f, 2 + u);
+        heal(g, amount);
+        open(g, amount);
       }
       break;
     case "bloom": {
@@ -1397,29 +1651,31 @@ function cmd(
     }
     case "indemnity":
       g.mask += 2 + u;
-      g.buffer += g.pings >= 1 || g.flags.includes("takedown") ? 3 : 1;
+      g.buffer += g.pings >= 1 || g.flags.includes("takedown") ? 2 : 1;
       break;
-    case "overprint":
-      open(g, (previous && CARDS[previous.id].kind === "Operator" ? 3 : 1) + u);
+    case "overprint": {
+      const linked = chainsAfter(CARDS[c.id], previous && CARDS[previous.id]);
+      open(g, 1 + u + (linked ? 1 : 0));
       break;
+    }
     case "counterfeit":
       g.mask += 1 + 2 * u;
       if (nodeOnce(g, "counterfeit"))
         pay(g, resolveRoll(g, c, event, sampleFace).value);
       break;
     case "slug":
-      hit(g, f, 2 + u + (f && f.plate > 0 ? 2 : 0));
+      hit(g, f, 2 + u + (f && f.plate > 0 ? 3 : 0));
       break;
     case "harness":
-      if (g.flags.includes("openedGateCommand")) g.buffer += 5 + u;
+      if (g.flags.includes("openedGateCommand")) g.buffer += 6 + u;
       else g.buffer += (g.flags.includes("earlierFoe") ? 4 : 2) + u;
       break;
     case "biopsy":
-      if (f) corrupt(g, f, (g.strain >= 6 ? 3 : 1) + u);
+      if (f) corrupt(g, f, (g.strain >= 8 ? 3 : 1) + u);
       break;
     case "sutures":
-      g.buffer += 2 + u;
-      if (alive(g).some((a) => a.rot > 0)) g.strain = Math.max(0, g.strain - 1);
+      g.buffer += 3 + u;
+      if (alive(g).some((a) => a.rot > 0)) heal(g, 1);
       break;
     case "dividend": {
       const relayWasLive = !g.nodeFlags.includes("gateJam");
@@ -1459,7 +1715,7 @@ function cmd(
       if (f) f.fault += 2 + u;
       break;
     case "burst":
-      hit(g, f, 1 + u);
+      hit(g, f, 1);
       hit(g, f, 2 + u);
       break;
     case "spore":
@@ -1468,7 +1724,7 @@ function cmd(
     case "culture": {
       const dirty = !!f && f.rot > 0;
       hit(g, f, 1 + u);
-      if (dirty) g.strain = Math.max(0, g.strain - 1);
+      if (dirty) heal(g, 1);
       break;
     }
     case "discharge": {
@@ -1511,7 +1767,7 @@ function cmd(
       hit(g, f, 2 + u, true);
       break;
     case "graft":
-      g.strain = Math.max(0, g.strain - 2 - u);
+      heal(g, 3 + u);
       addTrace(g, 1);
       break;
     case "relaykey":
@@ -1540,9 +1796,12 @@ function cleared(g: Game) {
 function endDrivers(g: Game) {
   for (const d of [...g.drivers]) {
     if (d.id === "respire" && g.strain > 0) {
-      g.strain--;
+      heal(g, 1);
       driverFired(g, d, "recovery", -1);
     }
+    // A copy pays once per contributing cycle, even on multiple masked reports.
+    if (usesCharges(d.id) && !g.driverEffects?.some(p => p.uid === d.uid))
+      continue;
     expire(g, d, 1);
   }
 }
@@ -1597,7 +1856,7 @@ export type CombatBeat = {
 export function execute(
   g: Game,
   beat?: (state: Game, event: CombatBeat) => void,
-  sampleFace?: () => number,
+  sampleFace?: (faces?: number) => number,
 ) {
   if (!beat) return resolveCycle(g, undefined, sampleFace);
   let gearCursor = 0,
@@ -1627,7 +1886,7 @@ export function execute(
 function resolveCycle(
   g: Game,
   beat?: (state: Game, event: CombatBeat) => void,
-  sampleFace?: () => number,
+  sampleFace?: (faces?: number) => number,
 ) {
   if (g.phase !== "fight") return false;
   g.last = [];
@@ -1670,7 +1929,7 @@ function resolveCycle(
         ...c,
         time: runtimeOf(d, c.up) + extra,
       };
-      gearFired(g, "socket", "runtime", extra);
+      gearFired(g, "socket", "runtime", extra, "play", c.id);
       g.installs++;
       g.drivers.push(run);
       driverStart(g, run);
@@ -1694,21 +1953,21 @@ function resolveCycle(
         }
       }
       if (c.id === "knightfork") {
-        open(g, c.up ? 2 : 1);
-        const forked = foe(g, queue[i - 1].target);
-        if (forked && forked.hp > 0) forked.fault += 2;
+        if (typeof queue[i - 1].target === "number") {
+          for (const target of alive(g)) target.fault += c.up ? 3 : 2;
+        } else open(g, c.up ? 2 : 1);
       }
       if (c.id === "ghostbeat") {
         const aimed = typeof queue[i - 1].target === "number";
-        if (aimed) for (const target of alive(g)) hit(g, target, c.up ? 3 : 2);
+        if (aimed) for (const target of alive(g)) hit(g, target, 2);
         else open(g, c.up ? 3 : 2);
       }
       if (c.id === "splice") {
         g.mask += c.up ? 2 : 1;
-        g.buffer += c.up ? 2 : 1;
+        g.buffer += c.up ? 3 : 2;
       }
       if (c.id === "afterimage") {
-        g.buffer += c.up ? 3 : 2;
+        g.buffer += 2;
         open(g, c.up ? 2 : 1);
       }
       const beats = g.drivers.filter((d) => d.id === "backbeat");
@@ -1799,6 +2058,7 @@ function resolveCycle(
       if (watch.report) {
         const blocked = Math.min(g.mask, watch.strength);
         g.mask -= blocked;
+        totals(g).traceBlocked += blocked;
         addTrace(g, watch.strength - blocked);
       } else hurt(g, watch.strength);
       label =
@@ -1838,15 +2098,12 @@ function resolveCycle(
     pay(g, g.lastPay);
     for (const id of ["bandage", "biolink"]) {
       if (!has(g, id) || !g.strain) continue;
-      g.strain--;
+      heal(g, 1);
       gearFired(g, id, "recovery", -1, "clear");
     }
-    if (node(g).bonus === "rest") g.strain = Math.max(0, g.strain - 2);
+    if (node(g).bonus === "rest") heal(g, 2);
     g.phase = g.depth === NODES.length - 1 ? "won" : "clear";
-    g.ending =
-      g.phase === "won"
-        ? "Registry committed. The independent ferry schedule is public again. The pilots’ identifiers stay private."
-        : "";
+    g.ending = g.phase === "won" ? endingScene(g)[1] : "";
     log(
       g,
       g.gate <= 0 ? "Gate opened." : "All Daemons offline. Gate released.",
@@ -1884,7 +2141,7 @@ function resolveCycle(
     });
   return true;
 }
-export function preview(g: Game, sampleFace?: () => number) {
+export function preview(g: Game, sampleFace?: (faces?: number) => number) {
   const out: Game = structuredClone(g);
   execute(out, undefined, sampleFace);
   return out;
@@ -1919,12 +2176,17 @@ export function serviceOffers(g: Game, depth: number) {
     return [
       "benchPatch",
       ...(g.spent.length ? ["reboot"] : []),
+      ...(contactFor(g) ? ["contact"] : []),
       ...options,
     ].slice(0, 3);
   }
   return [];
 }
 export function serviceInfo(g: Game, depth: number, id: string) {
+  if (id==="contact") {
+    const path=contactFor(g)!;
+    return {name:path.contact,desc:"At the start of Root · "+support[path.backup],price:3,art:path.art,hardware:false};
+  }
   if (id.startsWith("gear-")) {
     const key = id.slice(5);
     const h = GEAR[key];
@@ -1959,10 +2221,11 @@ export function serviceReason(g: Game, id: string) {
     !g.services?.[g.depth]?.offers.includes(id)
   )
     return "Unavailable";
+  if (id==="contact" && (g.depth!==5 || !contactFor(g))) return "Unavailable";
   const info = serviceInfo(g, g.depth, id);
   if (g.cash < info.price) return "Need ₠" + info.price;
   if (info.hardware) return has(g, info.art) ? "Already fitted" : "";
-  if (id === "scrub" && !g.trace) return "No partial Trace";
+  if (id === "scrub" && !g.trace) return "No Trace";
   return eventReason(g, id);
 }
 export function takeService(g: Game, id: string, uid?: number) {
@@ -1973,7 +2236,11 @@ export function takeService(g: Game, id: string, uid?: number) {
   else {
     if (serviceReason(g, id)) return false;
     const info = serviceInfo(g, g.depth, id);
-    if (info.hardware) fitHardware(g, info.art);
+    if (id==="contact") {
+      g.backup=contactFor(g)!.backup;
+      g.cash-=info.price;
+      g.history.push(info.name+" · "+support[g.backup]);
+    } else if (info.hardware) fitHardware(g, info.art);
     else {
       if (!resolveEvent(g, id, info.name, uid)) return false;
       if (["scout", "quiet", "buffer"].includes(id)) g.cash -= info.price;
@@ -2111,7 +2378,11 @@ export function applyEvent(g: Game, op: string, uid?: number) {
     eventReason(g, op)
   )
     return false;
-  return resolveEvent(g, op, ev.choices.find((c) => c.op === op)!.title, uid);
+  const job = g.eventId===classJob(g.runner,g.seed).id && g.eventId===g.events[1];
+  if (!job && !SHARED_EVENTS.includes(ev)) return false;
+  const accepted=resolveEvent(g, op, ev.choices.find((c) => c.op === op)!.title, uid);
+  if (accepted && job && op!=="leave") g.jobChoice=op;
+  return accepted;
 }
 function resolveEvent(g: Game, op: string, desc: string, uid?: number) {
   switch (op) {
@@ -2146,7 +2417,7 @@ function resolveEvent(g: Game, op: string, desc: string, uid?: number) {
       break;
     case "clinic":
       g.cash -= 4;
-      g.strain = Math.max(0, g.strain - 4);
+      heal(g, 4);
       break;
     case "mapping":
       g.cash -= 3;
@@ -2158,7 +2429,7 @@ function resolveEvent(g: Game, op: string, desc: string, uid?: number) {
       g.nextNodeEffect = op;
       break;
     case "heal3":
-      g.strain = Math.max(0, g.strain - 3);
+      heal(g, 3);
       break;
     case "clearPing":
       hurt(g, 3, false);
@@ -2180,7 +2451,7 @@ function resolveEvent(g: Game, op: string, desc: string, uid?: number) {
       g.trace = Math.max(0, g.trace - 2);
       break;
     case "heal2trace":
-      g.strain = Math.max(0, g.strain - 2);
+      heal(g, 2);
       addTrace(g, 2);
       break;
     case "patchStrain": {

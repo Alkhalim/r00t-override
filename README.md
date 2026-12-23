@@ -1,18 +1,18 @@
 # R00T Override
 
-A solo DrossFront deckbuilder inside Meridian’s Neural Mesh. The port authority has flagged the independent ferry schedule for deletion. Connect a program to the registry, resolve its six security layers and restore the public record while keeping the pilots’ identities private.
+A solo DrossFront deckbuilder inside Meridian’s Neural Mesh. Breach six security layers to free Tower Nine from debt, restore pirate radio, rescue a marked squad or stop an implant shutdown. Your class determines the job. Destroying Root and opening the Exit Gate lead to different endings.
 
 ## Play
 
 Open **index.html** in a modern desktop or mobile browser. Keep it alongside **game.js**, **styles.css**, and the **art** directory. This checkout includes the compiled game and its artwork. The game runs offline and saves runs and unlocks in this browser. The hosted game and a local file have separate browser saves.
 
-Choose a runner and fit the offered equipment. John Runner briefs you on the ferry job as you choose your first partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. Select the forecast to inspect individual instructions in execution order. It shows linked Commands, resource changes, offline targets and unused slots. Clear the gate or disable every Daemon to resolve a layer.
+Choose a runner and fit the offered equipment. John Runner briefs you on your class mission as you choose your first partition. Each cycle, draw five and queue up to three execution slots. Click a hand card to append it, or drag it to a queue strip or its receiving socket. Drop on a filled slot to insert before it. On touch, start from the card art or title. If the card needs a target, the panel reserves its position until you select a target or cancel. Overload opens a fourth slot at a Strain cost. Select the forecast to inspect individual instructions in execution order. It shows linked Commands, resource changes, offline targets and unused slots. Clear the gate or disable every Daemon to resolve a layer.
 
 The map has nine stops. Six are combat layers. The relay after Ingress offers free support, the merchant after Memory sells one module, and the workshop before Root offers paid services. Each shows three seeded offers. Take one or pass. Offers lock when you arrive and survive a reload. The merchant replaces the hardware shop in the following library.
 
 Each of the first five battles earns a routine library. Choose among one class signature and two shared cards. Install your pick or trade in a starter to keep your program lean. If an event has put you ahead of the acquisition target, you can skip and preload an eligible card into the next hand. Before layers 3, 5 and 6, the patch compiler also offers a free upgrade with a before-and-after comparison for up to three eligible cards. It sells one extra patch for 6 e-cash. The library keeps track of the copies actually in your program and offers catch-up picks if you cut one. Entering Root requires at least five acquired copies and three upgraded copies. A card can count toward both totals. Hardware is available throughout.
 
-A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. Drivers run immediately and carry their remaining Runtime across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
+A partition scan shows how much Strain and Trace its opening cycle would cause with an empty queue and your current rig. Drivers run immediately and carry their remaining Runtime or Charges across layers. Confirmed pings, partial Trace and Strain persist throughout the run.
 
 Select a port on the system map to inspect its Daemons, defenses and rewards. Connect to one available port in each layer. The Snapshot Vault in Replication and the Escrow Kernel in Consensus each offer an optional harder fight in place of a regular partition. Clear a vault to recover one of the two programs shown on its map entry, or leave both. Your regular draft and compiler still follow.
 
@@ -24,7 +24,9 @@ To move a program, drag its strip up or down, or drag the numbered header in you
 
 Hover or focus a queued card or strip to light its cable, linked programs and possible targets. Hover a Daemon or the gate to see which programs affect it. Stripes mark guaranteed changes, while dots mark changes that depend on a roll. Open **Forecast** for the breakdown by slot. On touchscreens, tap the artwork to queue a card and tap a keyword for its explanation.
 
-Each layer clear shows the outcome and contract pay. Continue when you’re ready for the named service, or pick an archive patch when offered. Open **Help** in the footer for timing, statuses, and controls. **Unlocks** records unlocks and recent runs. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
+After layer two, each new run offers one of two illustrated events for your class. Your choice has an immediate effect and introduces a contact. After the miniboss, John Runner reports what happened. The contact offers one of the three Workshop options for ₠3. It applies once, at the start of Root. Declining the event keeps the regular Workshop pool. The other event remains a random encounter from the shared pool.
+
+Each layer clear shows the outcome and contract pay. Continue when you’re ready for the named service, or pick an archive patch when offered. Open **Help** in the footer for timing, statuses, and controls. **Unlocks → Endings** replays discovered victories and deaths, including those from runs that have aged out of History. Winning unlocks the next security rank for that runner. Browser saves contain no account information and the game makes no analytics requests.
 
 ## Runner choices
 
@@ -33,11 +35,11 @@ A runner loses at the Strain limit or on the third confirmed ping. Trace per pin
 | Runner | Strain limit | Trace per ping | Starting hardware | A possible deck direction |
 | --- | ---: | ---: | --- | --- |
 | Corpo | 17 | 8 | Diplomatic Seal + 1 module of choice | Spend Mask on Settlement or save it for a report. Replay Proxy Revolver to advance its drum, or use Knight Fork’s Fault to prime the piercing shot immediately. |
-| Underground | 15 | 9 | 3 modules of choice | Start with Bad Sector. Queue it after an execution roll for another chance at 3 Buffer, or Replay it to collect the bonus again. Draft Loaded Cache to reroll the first minimum each cycle. |
-| Spec Ops | 21 | 6 | Breach Rig | The first two direct hits each cycle open 1 lock apiece. The second also grants 1 Mask. Twin Pulse can earn both payouts in one command. |
-| Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Apply Corruption to gain Mask. Spread it with Cross Culture or consume it with Harvest. |
+| Underground | 15 | 9 | 3 modules of choice | Start with Bad Sector. Queue it after an execution roll for another chance at 3 Buffer, or Replay it to collect the bonus again. Loaded Cache rerolls the first minimum each cycle and hits a random Daemon for the new roll. |
+| Spec Ops | 21 | 6 | Breach Rig | Each cycle the first direct hit grants 1 Buffer, the second opens 1 lock and the third grants 1 Mask. |
+| Biohacker | 19 | 7 | Somatic Link + 1 module of choice | Gain 1 Mask the first time you apply Corruption each cycle. Recover 1 Strain on layer clear. Harvest removes up to 2 Corruption (3 patched), healing 1 Strain and opening 1 lock per stack. |
 
-The roster contains 70 cards and 16 Daemon types. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 17 partitions and draws two additional interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
+The roster contains 86 cards and 16 Daemon types. Each class has 12 exclusive field cards and 3 exclusive rares. Shared cards comprise 5 basics, 18 field cards and 3 rares. The 12-card starter contains 3 distinct shared cards and 6 distinct class cards. One shared card and two class cards appear twice. Rares never start in the deck. A diamond marks rare programs. The layers are Ingress, Identity, Memory, Replication, Consensus and Root. A run selects six of 17 partitions and draws two additional interrupts from 13 events without replacement. Partition and event IDs are retained for save compatibility. Every class has a ten-card starting program, dedicated signature offers, and access to shared strategies. Selecting a library card shows its available pairings. Keeping it in the deck carries one eligible pairing to the next library, alongside two other offers. Once per run, a library can exchange its class signature for a named alternate for 3 e-cash. Both shared offers and your normal deck edit remain available.
 
 ## Publish on GitHub Pages
 
@@ -69,10 +71,19 @@ The optional browser regression tests are `node tools/patch-bay.browser.mjs`, `n
 
 ## Tune the game
 
+### Compare lock drafts
+
+The automated lock pilot favors the first usable copy of each combo piece. Underground keeps Repeat and Sideband alongside Unseal, Afterimage and Overprint. Corpo values Cutout and Repeat alongside its chess and escrow cards. Spec Ops keeps Twin Pulse and Repeat and still values additional lock effects. Biohacker retains its previous scoring for repeatable lock and healing cards. These preferences affect offers, replacements and patches. Combat and other draft policies are unchanged.
+
+Run `node tools/playtest.mjs --runner all --seed 91357 --seeds 48 --rank 0 --policy deliberate --pool fresh --tactic balanced --build breach --json`. Add `--legacy-draft` for the previous lock pilot. Repeat with 24 seeds starting at 48629 and 48 starting at 221701. Use `--fixed-route --paired-decisions` on both pilots to match routes and decision randomness. For a separate sample use 362711, 505279 and 708269 with the same batch sizes. The step is 1699. The build name specifies draft priorities. The balanced combat pilot can win through either exit.
+
+### Game files
+
 | File | What it controls |
 | --- | --- |
 | `src/content.ts` | Runner decks and limits, card text and values, exclusivity, Daemon descriptions |
 | `src/engine.ts` | Card effects, turn order, enemy actions, Trace, Strain, rewards, shops, and deck edits |
+| `src/jobs.ts` | Class events, John Runner reports and Workshop contacts |
 | `src/missions.ts` | Security layers, partitions, Daemon lineups, rewards and service interrupts |
 | `src/gear.ts` | Starting kits, hardware, registry milestones, skins, and security levels |
 | `src/progression.ts` | Profile unlocks, recent runs, and individual runner ranks |
@@ -104,7 +115,11 @@ The 144 fixed-route Underground gamble seeds starting at 6181 with full die prob
 
 ### Earlier card and route experiments
 
-Loaded Cache rerolls the first low roll each cycle. Bad Sector checks for any low roll so far this cycle, including its own original die. It gains 3 Buffer and deals 2 damage to each other Daemon if the check succeeds. Replay checks again. The bonus resets each cycle.
+Surge Limiter starts with **2 Charges**, or **3 when patched**. From the next cycle on, each Charge reduces an Overload from 2 Strain to 1. Surge Coil takes priority. If a Coil or another Limiter already reduced the cost, the unused copy keeps its Charges.
+
+Dead Air starts with **1 Charge**, or **2 when patched**. It removes 1 Trace per report fully blocked with Mask and spends one Charge at cycle end if it removed any Trace. Multiple reports can share one Charge. Partial blocks and reports blocked at zero Trace cost nothing.
+
+Loaded Cache starts with **1 Charge**, or **2 when patched**. It rerolls the first low execution roll each cycle and hits a random Daemon for the new value before the Command resolves. Only the copy that rerolled spends a Charge at cycle end, even if the new roll is also low. Unused Charges carry across layers. Runtime bonuses, costs and drains also affect Charges. The forecast weighs every possible target equally. Bad Sector checks for any low roll so far this cycle, including its own original die. It gains 3 Buffer and deals 2 damage to each other Daemon if the check succeeds. Replay checks again. The bonus resets each cycle.
 
 On 144 fixed routes starting at 6181 with `--runner underground --build gamble --policy deliberate --paired-decisions --fixed-route --exact-rolls`, the original charge system at `4dc7f9b` won 86 runs. Rerolls and Buffer alone won 82. The revised combo won 97. The faster midpoint pilot on 120 ordinary routes starting at 91357 went from 76 to 68 wins. Gamble results depend on how the pilot accounts for low rolls.
 
@@ -140,7 +155,7 @@ The damage pilot opened the Root gate in 73 of its 104 revised wins. It disabled
 
 On the second Perimeter sample at `b3bd588`, random and lock drafts shared ten wins. Random alone won three seeds and locks alone won two. The lock pilot ended 23 of its 24 runs without Phase Lock, the Driver that adds damage to each direct hit. Random decks kept it in 19 runs. Ten of the lock deck's twelve losses came from Strain. It cleared the Shell Root in three of nine visits. On five of the six Shell losses, the Black Pylon still held two locks at defeat.
 
-Pulse Guard now gives 5 Buffer (6 patched) if an earlier Command targeted the gate and opened a lock this cycle. Ghost Field hits a Daemon holding locks for 4 once the half-gate relay has tripped. Both use the ordinary queue forecast. The comparisons use identical starting seeds, the same Breach Rig and the same draft and combat policies across versions.
+Dense Packet gains 3 damage against Plating. Patched Reclaim hits for 4. Pulse Guard gives 6 Buffer (7 patched) if an earlier Command targeted the gate and opened a lock this cycle. Ghost Field now hits a Daemon holding locks for 2 once the half-gate relay has tripped. Patched Twin Pulse hits for 1 then 3. Both use the ordinary queue forecast. The comparisons use identical starting seeds, the same Breach Rig and the same draft and combat policies across versions.
 
 | Draft | First 48, before → after | Second 24, before → after | Fresh 48, before → after |
 | --- | ---: | ---: | ---: |
@@ -154,7 +169,7 @@ To reproduce, use the playtest command below with `--run-details`, builds `rando
 
 ### Spec Ops Breach Rig comparison
 
-The original Breach Rig opened two locks and granted one Mask on the first direct hit every cycle. In 48 Perimeter runs with random drafts it opened 1,569 locks and granted 835 Mask across 885 combat cycles. Moving only the Mask to the second hit still produced 35 wins. The revised rig opens one lock on each of the first two direct hits and grants its Mask on the second. Multi-hit commands and Replays count.
+The original Breach Rig opened two locks and granted one Mask on the first direct hit every cycle. In 48 Perimeter runs with random drafts it opened 1,569 locks and granted 835 Mask across 885 combat cycles. Moving only the Mask to the second hit still produced 35 wins. The three-hit rig grants 1 Buffer, opens 1 lock, then grants 1 Mask. Multi-hit commands and Replays count.
 
 | Draft decisions | Original rig | Rig disabled | Revised rig |
 | --- | ---: | ---: | ---: |
@@ -313,6 +328,55 @@ An earlier Perimeter sample used seeds starting at 731, 32 per class and policy,
 
 Run `node tools/playtest.mjs --seeds 32 --seed 731 --policy both --rank 0 --json` for the balance sample. Run `node tools/run.browser.mjs` for a complete browser run using the Playwright setup above. Optional environment variables include `RUNNER`, `RUN_SEED`, `PACE` (1x, 2x, instant), `STAGE=1` to try preloading at the fourth layer, and `RESULT` for a JSON record of queue actions and observed times.
 
+The cyan Exit Gate uses gold lock icons. When a card can target either a Daemon or the gate, both show the same gold corner brackets during selection and dragging.
+
+## Run debrief
+
+The debrief shows the runner, final layer, outcome, counters and unlock progress. Open **Unlocks → History** and expand a recent run to see its combat totals again. Damage dealt counts direct Integrity loss after defences and overkill. Corruption damage has its own counter. Earlier saves and run records are converted when loaded. Trace blocked records reports stopped by Mask. Strain blocked includes Buffer and Mask absorbed by attacks. Healing counts only recovered Strain. Reopening repaired locks counts toward locks opened. Older saves can only report totals recorded since the update.
+
+Each win has an illustrated epilogue based on the runner class and the final board verdict. Each class gets a different story for defeating all Root defenders and for opening the Exit Gate. An open gate takes precedence if both happen together. Earlier layers and drafting choices never override that final outcome. The debrief lets you replay the scene. Recent runs show the title and story for newly recorded wins. See the [victory art briefs](art/incidents/victory-prompts.md) and run `node tools/victories.browser.mjs` to check all eight endings.
+
+Each loss has a short illustrated scene before the debrief. Press **Esc** or **Skip** to go straight to results. Select the illustration to replay it. Instant playback and reduced motion skip the automatic scene and show the still on request. The [illustration briefs](art/incidents/prompts.md) document all 52 plates. Run `node tools/incidents.browser.mjs` to check the artwork and both defeat sequences.
+
+The ending depends on how the run finished. Each defeat pool contains fourteen shared incidents and three additional incidents per class. Roughly one in three endings comes from the class pool. The seed fixes the incident without consuming any combat rolls.
+
+## Music
+
+The score starts on the first interaction. Open **Help → Sound check** to see the track name and adjust music separately from effects and warning cues. The speaker mutes the whole game. A music setting of zero disables the score. Hiding the tab pauses it.
+
+The game streams 17 local recordings. The menu, map and services share [Worn Electric Piano](art/sound/worn-electric-piano.mp3), which resumes after a fight. [The Glowing Epilogue](art/sound/the-glowing-epilogue.mp3) plays once when you win. [The Last Reply](art/sound/the-last-reply.mp3) plays once on a Strain or triangulation defeat.
+
+Each miniboss in Replication and each Root boss has its own Suno instrumental. The music follows the enemies in the encounter and stays with the boss until you clear the layer, even if an escort survives. The two regular battle themes pick up where they left off during the same run.
+
+| Encounter | Battle theme | Length |
+| --- | --- | ---: |
+| Ingress and Identity | [Under Glass](art/sound/ingress.mp3) | 1:58 |
+| Memory and Consensus | [Quorum](art/sound/consensus.mp3) | 1:59 |
+| Arbiter | [Casting Vote](art/sound/arbiter.mp3) | 1:43 |
+| Undertow | [Below the Cut](art/sound/undertow.mp3) | 3:15 |
+| Pendulum | [Dead Centre](art/sound/pendulum.mp3) | 1:26 |
+| Votive | [Light a Candle](art/sound/votive.mp3) | 1:48 |
+| Clamp | [Pressure Seal](art/sound/clamp.mp3) | 1:19 |
+| Vise | [Ratchet Teeth](art/sound/vise.mp3) | 1:16 |
+| Purger | [Exchange Transfusion](art/sound/purger.mp3) | 1:36 |
+| Black Pylon | [Black Monolith](art/sound/pylon.mp3) | 2:03 |
+| Red Choir | [Litany in Red](art/sound/choir.mp3) | 1:34 |
+| Crown Index | [Throne of Mirrors](art/sound/crown.mp3) | 1:24 |
+| Glass Furnace | [White Heat](art/sound/furnace.mp3) | 3:20 |
+| Janus | [Both Faces](art/sound/janus.mp3) | 1:46 |
+
+The recordings are the original Suno takes, including **White Heat**. The player in `src/music.ts` adjusts the relative volumes at playback, crossfades between scenes and briefly lowers the music for critical alerts, unlocks and outcomes. Strain and trace warnings keep their separate volume control.
+
+Choose **Videos** on the runner selection screen or after a run. Each of the 16 named runners earns their own archive slot with a first win through either victory route. The game recovers wins from the stored run history and the current results screen. An old win without a character index belongs to the starting runner. After recovery, earned slots survive the 40-run history limit.
+
+Claire Moreau's **Kawaii Buy-Buy-Buy** is playable now. The other slots can be earned ahead of production. Add finished films to `src/video-archive.ts` by class and character index. Only the selected film loads. Closing it returns to the archive and resumes the score.
+
+The 1080p60 movie is `art/video/kawaii-buy-buy-buy.mp4`. The repository stores it in `tools/mv/film-parts` as 96 MiB byte ranges. Vite reconstructs the file and verifies its checksum before development or production builds. After a fresh checkout, `node tools/mv/movie.mjs` also prepares the file for offline playback without a build. Its source uses a beat map for the choreography in `tools/mv/edit.js` and separate syllable timings in `tools/mv/sync.js` for gestures, visor movement and on-screen words. The 3D production tools are separate from the playable build.
+
+To render the film, run `node tools/mv/render.cjs "Kawaii Buy-Buy-Buy.mp3" output.mp4` from the project root. Provide the original track and a new output path. Use Node 24, FFmpeg, Three.js 0.180.0, esbuild 0.28.2 and playwright-core 1.66.0. Set `BROWSER_PATH` to an Edge or Chromium executable with WebGL 2 and H.264 WebCodecs support. Set `MV_TMP` to a dedicated scratch directory on a drive with at least 3 GB free. The renderer writes `mimi.264` there and can reuse it with `MASTER_ONLY=1`. Set `STILLS=4.5,17,36.57,82.48` to check the composition without rendering the entire film. After reviewing a new render, run `node tools/mv/movie.mjs output.mp4` to update the parts and playback file. The earlier 2D animatic remains in `tools/credits.cjs`.
+
+Run `node tools/score.browser.mjs` with Playwright and a Chromium browser to check every encounter, the menu, services, endings and credits. Add `--mix` for peak and mono checks on all 17 recordings. The [earlier score review](SCORE-REVIEW.md) documents the retired procedural arrangements. The game no longer loads the orchestra sample bank.
+
 ## Artwork and audio
 
 Every runner has five Strain portraits. The healthy portrait changes at 25%, 50%, 75% and 90% of that class's limit. The live portrait follows damage and healing at the same moment as the Strain meter. Resuming a run selects the portrait from its saved Strain.
@@ -321,11 +385,11 @@ Each card illustration uses colored accents on the parts that carry its effects.
 
 The 16 Daemons in [the Mesh set](art/daemons/mesh) each have a distinct silhouette. Sentry reports through its pink visor and deals feedback through its red jaws. Black Pylon broadcasts from its eye, strikes from its conduits and repairs the gate through its keyhole. The projected action lights the matching component. During playback, a pulse starts on the artwork at the point recorded in `src/daemon-emitters.ts`. A queued jam or a change in available targets updates the preview.
 
-The [hardware set](art/gear/mesh) covers all 13 modules plus the program folder, patch disk and both gate states. Each of the 13 [service interrupts](art/events/mesh) has a distinct illustration. Opening the gate and disabling the last Daemon show different artwork on the results screen. The restored ferry and severed link mark the run endings.
+The [hardware set](art/gear/mesh) covers all 13 modules plus the program folder, patch disk and both gate states. Each of the 13 shared and eight class-specific [interrupts](art/events/mesh) has a distinct illustration. Opening the gate and disabling the last Daemon show different artwork on the results screen. The [ending gallery](art/incidents) includes eight class victories, 26 triangulation scenes and 26 Strain scenes.
 
 Equipped hardware stays in the battle header. When a module fires, its icon lights up and shows the actual bonus in the effect color. A dimmed icon means the module has spent its charge or missed its activation window for this layer. Hover or focus an icon to read its rules, or tap it to inspect the module in Rig. The result screen lists any hardware bonuses earned on clear.
 
-Installed Drivers occupy a violet strip above the queue. Each copy has its own Runtime counter, which turns amber on the last cycle. When a Driver fires, its artwork lights up and its trigger condition gives way to the actual result. Multiple hits add up for the queue. Hover, focus or tap a Driver to see its rules and distinguish the last queue from the next cycle's refill. A Driver that contributes before expiring keeps its final result marked **Spent** until the next queue. The layer result also shows contributions from the closing queue.
+Installed Drivers occupy a violet strip above the queue. Each copy displays its remaining Runtime or Charges. The counter turns amber at one. When a Driver fires, its artwork lights up and its trigger condition gives way to the actual result. Multiple hits add up for the queue. Hover, focus or tap a Driver to see its rules and distinguish the last queue from the next cycle's refill. A Driver that contributes before expiring keeps its final result marked **Spent** until the next queue. The layer result also shows contributions from the closing queue.
 
 While planning, **◆** and a solid border mark Drivers and hardware that will trigger. **◇** and a dashed border mark a chance to trigger. A number on the badge matches the queue position. Hover or focus a slot to highlight its equipment, or open **Forecast** to see each source, its timing, contribution and odds. A Driver that you queue for installation can appear with a **Queued** label if it will or might contribute this cycle. Reordering the queue updates these predictions without rolling dice or spending Runtime.
 
@@ -333,5 +397,11 @@ The Night Shift print treatment in `index.html` adds indigo shadows, diagonal ha
 
 The patch bay draws braided cables between measured sockets. Plugs stay seated while the flexible section settles after insertion or reordering. Double-slot programs have heavier cables. Reduced motion and Instant playback skip the settling animation.
 
-The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the five CC0 recordings behind 19 short cues and variants. Use **Help → Sound check** to audition cues and save an effects level. With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
+The [sprite generation briefs](art/briefs.txt) document the Night Shift artwork. The interface includes [Anton](https://github.com/google/fonts/tree/main/ofl/anton) under the [SIL Open Font License](art/fonts/OFL.txt). [Combat audio credits](art/audio/LICENSE.txt) document the original stereo cues and variants, reproducible with Python, NumPy and FFmpeg via `python tools/soundbank.py`. Use **Help → Sound check** to audition cues and save the effects level. The Strain glow follows both thumps of each heartbeat. A radar sweep passes over the Ping diamonds on each sonar cue. Reduced motion and Instant playback keep the warnings static. The separate **Heartbeat & radar** slider starts at 55% of that level. Set it to zero to disable danger warnings while keeping combat sounds.
+
+Selecting a card with multiple targets plays a soft focusing tick. Dropping it on a Daemon gives a descending click. The gate answers with a rising interval that returns when a lock opens. The last lock releases with a longer stereo chord. Execute powers up from left to right. Integrity hits crack, Strain lands in two thumps, Buffer rings and Mask fades down. Run `python tools/soundbank.py --combat-only` to rebuild those cues and Trace.
+
+During combat planning, the heartbeat starts at 60% Strain. A first Ping adds a quiet radar return. After a second Ping the radar repeats sooner as Trace rises. Both cues use the current HUD readings and stop during execution, in dialogs, in hidden tabs and between fights. Reminders fade out within 20 seconds of a planning turn. Run `node tools/warning-audio.browser.mjs` to check playback and `python tools/soundbank.py --warnings-only` to regenerate the two sounds.
+
+With reduced motion enabled, Daemon projections stay still. Assets ship with the game for offline play.
 

@@ -1,4 +1,4 @@
-import { CARDS } from "./content.ts";
+import { CARDS, driverUnits } from "./content.ts";
 import { EFFECTS, lightArt, programArt } from "./effect-art.ts";
 import type { Driver, DriverPulse, Game } from "./engine.ts";
 import { motionScale } from "./screen-flow.ts";
@@ -20,13 +20,13 @@ const hint: Record<string, string> = {
   plate: "Cycle start",
   quietoffice: "Cycle start",
   respire: "Cycle end",
-  backbeat: "First Operator",
-  loopdeck: "First Operator",
+  backbeat: "First linked Operator",
+  loopdeck: "First linked Operator",
   loadedcache: "First low roll",
   castlerook: "First lock",
   residue: "First hit",
-  rangefinder: "Direct hits",
-  limiter: "Overload",
+  rangefinder: "First hit per card",
+  limiter: "Full-cost Overload",
   deadair: "Masked reports",
 };
 
@@ -81,13 +81,13 @@ export function driverList(g: Game) {
   return list;
 }
 
-function timer(time: number) {
-  return time ? `<b>${time}</b> Runtime` : "Spent";
+function timer(time: number, id: string) {
+  return time ? `<b>${time}</b> ${driverUnits(id, time)}` : "Spent";
 }
 export function setRuntime(slot: HTMLElement, time: number) {
   slot.dataset.time = String(time);
   const counter = slot.querySelector(".driver-time")!;
-  counter.innerHTML = timer(time);
+  counter.innerHTML = timer(time, slot.dataset.driver!);
   const speed = motionScale();
   if (speed)
     counter.animate?.(
@@ -106,7 +106,7 @@ export function resident(
   return `<button type="button" class="resident" data-kind="Driver" ${installing ? 'data-install-plan data-a="planview"' : `data-a="driverview" data-v="${d.uid}" data-resident="${d.uid}"`} data-driver="${d.id}" data-time="${d.time}" data-last="${driverNote(pulses)}"${planAttrs(plan)}>
     ${programArt(d.id, d.up)}
     <span class="driver-copy"><strong>${name}</strong><span class="driver-value">${plan ? planValue(plan) : ink(latest(pulses)) || hint[d.id]}</span></span>
-    <span class="driver-time">${installing ? "Queued" : timer(d.time)}</span>${planBadge(plan)}</button>`;
+    <span class="driver-time">${installing ? "Queued" : timer(d.time, d.id)}</span>${planBadge(plan)}</button>`;
 }
 
 export function driverSummary(g: Game) {

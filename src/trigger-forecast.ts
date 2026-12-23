@@ -1,5 +1,5 @@
 import type { CombatBeat, DriverPulse, GearEffect, Game } from "./engine.ts";
-import { CARDS, FOES } from "./content.ts";
+import { CARDS, driverUnits, FOES, usesCharges } from "./content.ts";
 import { GEAR } from "./gear.ts";
 
 type Receipt = DriverPulse | GearEffect;
@@ -14,6 +14,7 @@ export type TriggerMoment = {
 export type TriggerPlan = {
   key: string;
   slots: number[];
+  charge?: boolean;
   name: string;
   chance: number;
   certain: boolean;
@@ -72,6 +73,7 @@ function timing(g: Game, at: string) {
   );
 }
 function unit(p: Receipt) {
+  if ("driverId" in p && p.driverId) return driverUnits(p.driverId, p.amount);
   if ("plating" in p && p.plating) return "enemy Plating";
   if ("foe" in p && p.foe !== undefined && p.effect === "buffer")
     return "enemy Buffer";
@@ -122,6 +124,7 @@ export function triggerPlans(
     string,
     {
       name: string;
+      charge: boolean;
       chance: number;
       paths: number;
       moments: Map<string, Moment>;
@@ -134,6 +137,7 @@ export function triggerPlans(
       const key = driver ? driverKey(p.uid) : gearKey(p.id);
       if (!totals.has(key))
         totals.set(key, {
+          charge: driver && usesCharges(p.id),
           name: driver
             ? CARDS[p.id].name + (p.up ? " +" : "")
             : GEAR[p.id].name,
@@ -199,6 +203,7 @@ export function triggerPlans(
     result[key] = {
       key,
       slots,
+      ...(item.charge ? { charge: true } : {}),
       name: item.name,
       chance: item.chance,
       certain: item.paths === branches.length,

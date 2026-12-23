@@ -1,5 +1,8 @@
 import { EFFECTS, type Effect } from "./effect-art.ts";
 
+import { recoil } from "./daemon-motion.ts";
+import type { CombatLight, Hit } from "./combat-light.ts";
+
 const ns = "http://www.w3.org/2000/svg";
 type Point = { x: number; y: number };
 function group(parent: Element, cls: string) {
@@ -17,7 +20,7 @@ function receiver(el: Element) {
         ? el.querySelector(".program-art")
         : el.querySelector(".live-value");
   const rect = (part ?? el).getBoundingClientRect();
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height };
 }
 
 export function transmit(
@@ -26,6 +29,8 @@ export function transmit(
   el: Element,
   effect: Effect | undefined,
   fast: boolean,
+  light?: CombatLight,
+  foil = false,
 ) {
   const dest = receiver(el),
     dx = dest.x - origin.x,
@@ -40,10 +45,15 @@ export function transmit(
   const oldArrival = layer.querySelector(".signal-arrival");
   if (oldArrival) layer.insertBefore(g, oldArrival);
   g.style.color = pigment;
-  g.innerHTML = `<path class="signal-line" ${effect ? 'data-effect="' + effect + '"' : ""} d="${route}" style="stroke:${pigment}"/><circle class="signal-terminal" cx="${origin.x}" cy="${origin.y}" r="2.8"/><path class="signal-comet" d="${route}" pathLength="100" style="--flight:${fast ? 120 : 240}ms"/>`;
+  g.style.setProperty("--flight", fast ? "120ms" : "240ms");
+  g.innerHTML = `<path class="signal-line" ${effect ? 'data-effect="' + effect + '"' : ""} d="${route}" style="stroke:${pigment}"/><path class="bus-glow" d="${route}"/><path class="bus-ticks" d="${route}"/><g transform="translate(${dest.x} ${dest.y})"><path class="bus-reticle" d="M-17 -8v-8h8 M9 -16h8v8 M17 8v8h-8 M-9 16h-8v-8"/></g><circle class="signal-terminal" cx="${origin.x}" cy="${origin.y}" r="2.8"/><path class="signal-comet" d="${route}" pathLength="100" style="--flight:${fast ? 120 : 240}ms"/>`;
+  if (light) {
+    light.send(g.querySelector<SVGPathElement>(".signal-line")!, pigment, foil);
+    return;
+  }
   const packet = group(g, "signal-packet");
   packet.innerHTML =
-    '<path fill="currentColor" d="M-15 0 -3 -2 5 0 -3 2Z"/><path fill="#fff4e8" d="m-4 0 3-1.6L2 0l-3 1.6Z"/>';
+    '<path stroke="currentColor" fill="none" stroke-width="2" d="M-24 -4l5 4-5 4 M-18 -4l5 4-5 4"/><path fill="currentColor" d="M-15 0 -3 -2 5 0 -3 2Z"/><path fill="#fff4e8" d="m-4 0 3-1.6L2 0l-3 1.6Z"/>';
   const move = document.createElementNS(ns, "animateMotion");
   move.setAttribute("path", route);
   move.setAttribute("rotate", "auto");
@@ -230,15 +240,43 @@ function glyph(effect: Effect, spent: boolean) {
   }
 }
 
+// A narrow spectral sweep with offset glints. Keep the centre clear for
+// the effect glyph, particularly on the small numeric resource readouts.
+function shimmer(layer: Element, dest: ReturnType<typeof receiver>, fast: boolean) {
+  const halo = group(layer,"foil-arrival");
+  const w = Math.min(144, Math.max(34,dest.width*.88));
+  const h = Math.min(130, Math.max(24,dest.height*.8));
+  halo.setAttribute("transform",`translate(${dest.x} ${dest.y})`);
+  halo.style.setProperty("--shine-time", fast ? "205ms" : "410ms");
+  halo.innerHTML = `<g transform="scale(${w/100} ${h/100})">
+    <path class="prism-sweep" fill="url(#bay-prism)" d="M-25 34L4 -39 15 -42 -15 39ZM-9 30L15 -34 18 -34 -6 30Z"/>
+  </g>`;
+  const stars = [
+    [-.36,.16,"#ff9bdf",.04],[-.16,-.28,"#fff499",.16],
+    [.28,.24,"#a4fff2",.26],[.41,-.22,"#94c1ff",.36]
+  ] as const;
+  for (const [x,y,tint,delay] of stars) {
+    const star = group(halo,"prism-glint");
+    star.setAttribute("transform",`translate(${x*w} ${y*h}) scale(${Math.min(1,w/90+.22)})`);
+    star.style.color=tint;
+    star.style.setProperty("--spark-lag",String(delay));
+    star.innerHTML='<path fill="currentColor" d="M-11 0Q-1.6 -1.6 0 -15Q1.6 -1.6 11 0Q1.6 1.6 0 15Q-1.6 1.6 -11 0"/><circle r="2" fill="#fff"/>';
+  }
+}
+
 export function impact(
   layer: Element,
   el: Element,
   effect: Effect,
   label: string,
   fast: boolean,
+  foil = false,
+  light?: CombatLight,
+  hit?: Hit,
 ) {
-  const { x, y } = receiver(el),
+  const dest = receiver(el), { x, y } = dest,
     groupEl = group(layer, "signal-arrival");
+  if (foil) shimmer(layer, dest, fast);
   groupEl.setAttribute("data-response", effect);
   groupEl.setAttribute(
     "transform",
@@ -246,18 +284,9 @@ export function impact(
   );
   groupEl.style.color = EFFECTS[effect].color;
   groupEl.style.setProperty("--response", fast ? "240ms" : "480ms");
-  groupEl.innerHTML = glyph(effect, label.startsWith("−") || label === "Spent");
-  if (effect === "damage" && el.matches(".foe")) {
-    el
-      .querySelector(".daemon-display")
-      ?.animate(
-        [
-          { transform: "translate(0)" },
-          { transform: "translate(3px,-1px)", offset: 0.2 },
-          { transform: "translate(-1px,0)", offset: 0.62 },
-          { transform: "translate(0)" },
-        ],
-        { duration: fast ? 110 : 220, easing: "ease-out" },
-      );
-  }
+  const spent = label.startsWith("−") || label === "Spent";
+  groupEl.innerHTML = glyph(effect, spent);
+  light?.burst(dest, el, effect, spent, hit);
+  if (hit) recoil(el,hit.amount);
+  else if (label === "Hit blocked") recoil(el,0,true);
 }

@@ -45,7 +45,7 @@ export function switchScreen(app: HTMLElement, destination: string, paint: () =>
   const swap = () => {
     paint();
     window.scrollTo(0, 0);
-    if (scale) app.querySelector(".mission")?.classList.add("screen-arrival");
+    if (scale) app.querySelector(".mission, .debrief")?.classList.add("screen-arrival");
   };
   const doc = document as Document & {
     startViewTransition?: (update: () => void) => {

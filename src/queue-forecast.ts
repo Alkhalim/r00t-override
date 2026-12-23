@@ -1,6 +1,6 @@
-import { daemonPlan, inactivePlan, type DaemonPlan } from "./daemon-intent.ts";
-import { CARDS, CARD_ROLLS, FOES } from "./content.ts";
-import { card, execute, runnerLimits } from "./engine.ts";
+import { daemonPlan, intentTargets, inactivePlan, type DaemonPlan } from "./daemon-intent.ts";
+import { CARDS, CARD_ROLLS, chainsAfter, driverUnits } from "./content.ts";
+import { card, daemonLabel, execute, runnerLimits, enqueue, validTargets } from "./engine.ts";
 import type { Game, RollReceipt } from "./engine.ts";
 import {
   collectTriggers,
@@ -104,10 +104,13 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
     const was = before.foes.find((v) => v.uid === f.uid);
     if (!was) continue;
     const start = list.length;
-    const label = FOES[f.id].name;
+    const label = daemonLabel(after.foes, f);
     for (const k of foeStats) {
       const diff = f[k] - was[k];
-      if (diff)
+      if (k === "hp" && diff < 0) list.push(label + " " + -diff + " damage");
+      else if (k === "fault" && diff < 0)
+        list.push(label + " consumed " + -diff + " Fault");
+      else if (diff)
         list.push(
           label + " " + names[k] + " " + signed(k === "mute" ? -diff : diff),
         );
@@ -120,9 +123,9 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
   for (const d of after.drivers) {
     const old = before.drivers.find((v) => v.uid === d.uid);
     if (!old)
-      list.push(CARDS[d.id].name + " installed · " + d.time + " Runtime");
+      list.push(CARDS[d.id].name + " installed · " + d.time + " " + driverUnits(d.id, d.time));
     else if (d.time !== old.time)
-      list.push(CARDS[d.id].name + " Runtime " + signed(d.time - old.time));
+      list.push(CARDS[d.id].name + " " + driverUnits(d.id, d.time - old.time) + " " + signed(d.time - old.time));
   }
   for (const d of before.drivers)
     if (!after.drivers.some((v) => v.uid === d.uid))
@@ -130,20 +133,19 @@ function changes(before: BoardState, after: BoardState, traceLimit: number) {
   if (list.length !== beforeDrivers) destinations.add("self");
   return { changes: list, destinations: Array.from(destinations) };
 }
-function simulate(g: Game, sampleFace: () => number) {
+function simulate(g: Game, sampleFace: (faces?: number) => number) {
   const final = structuredClone(g);
   const events: TriggerEvent[] = [];
   let watchFired = false;
   let before = snapshot(g);
   const daemons: Record<number, DaemonPlan> = {};
+  const targets: Record<number, {certain:string[]; possible:string[]}> = {};
   const frames: (SlotFrame | undefined)[] = [];
   const steps = g.queue.map((q, i): CardOutcome => {
     const d = CARDS[card(g, q.uid).id];
     const previous = i > 0 ? g.queue[i - 1] : undefined;
     const predecessor =
-      d.kind === "Operator" &&
-      previous &&
-      CARDS[card(g, previous.uid).id].kind === "Command"
+      previous && chainsAfter(d,CARDS[card(g, previous.uid).id])
         ? previous.uid
         : undefined;
     return {
@@ -163,12 +165,14 @@ function simulate(g: Game, sampleFace: () => number) {
       const after = snapshot(state);
       if (beat.kind === "enemy" && beat.move) {
         const actor = before.foes.find((f) => f.uid === beat.uid)!;
-        daemons[actor.uid] = daemonPlan(
+        const plan = daemonPlan(
           actor,
           beat.move,
           before,
           beat.label === "Suppressed",
         );
+        targets[actor.uid] = {certain:intentTargets(actor, beat.move, before, after, plan), possible:[]};
+        daemons[actor.uid] = plan;
       }
       if (beat.kind === "card") {
         const i = steps.findIndex((s) => s.uid === beat.uid),
@@ -214,26 +218,27 @@ function simulate(g: Game, sampleFace: () => number) {
           ? "Link lost before this slot"
           : "Layer cleared before this slot";
   if (g.queue.length) finishTriggers(events, final);
-  return { final, steps, daemons, frames, events, watchFired };
+  return { final, steps, daemons, targets, frames, events, watchFired };
 }
 
 // Used by both the player's forecast and the playtester. Only dice that
 // actually resolve contribute to the probability of a path.
-export function* rollBranches<T>(resolve: (draw: () => number) => T) {
+export function* rollBranches<T>(resolve: (draw: (faces?: number) => number) => T) {
   const pending: number[][] = [[]];
   while (pending.length) {
     const path = pending.pop()!;
     let at = 0;
-    const result = resolve(() => {
+    let probability = 1;
+    const result = resolve((faces = 3) => {
+      probability /= faces;
       if (at === path.length) {
-        pending.push([...path, 1], [...path, 2]);
+        for (let i = 1; i < faces; i++) pending.push([...path, i]);
         path.push(0);
       }
       return path[at++];
     });
-    // A branch that closes the gate early never pays the probability cost
-    // of later dice. Each actual die has three equally likely faces.
-    yield { result, probability: 3 ** -at };
+    // A reroll may have any number of living targets. Only reached choices count.
+    yield { result, probability };
   }
 }
 
@@ -250,11 +255,11 @@ export function queueForecast(g: Game) {
     if (branch.final.phase === "clear" || branch.final.phase === "won")
       odds.clear += probability;
   }
-  const { final, steps, daemons } = branches[0];
+  const { final, steps, daemons, targets } = branches[0];
   const possible = branches.map((b) => b.final);
   const triggers = triggerPlans(g, branches);
   if (branches.length === 1)
-    return { final, possible, steps, daemons, odds, triggers };
+    return { final, possible, steps, daemons, targets, odds, triggers };
 
   for (const [i, step] of steps.entries()) {
     const variants = branches.map((b) => b.steps[i]);
@@ -298,7 +303,15 @@ export function queueForecast(g: Game) {
       const reroll = chance((r) => !!r.reroll);
       const bonus = chance((r) => !!r.lowBonus);
       const splash = chance((r) => !!r.splash);
-      if (reroll) common.push(reroll + "% cache reroll");
+      if (reroll) {
+        common.push(reroll + "% cache reroll (−1 Charge)");
+        const hits = rolls.filter((roll) => roll.cacheHit);
+        if (hits.length) {
+          const targets = [...new Set(hits.map((roll) => roll.cacheHit!.name))];
+          const target = targets.length === 1 ? targets[0] : "one random Daemon (" + targets.join(", ") + ")";
+          common.push("Loaded Cache hits " + target + " for " + span(hits.map((r) => r.value)) + " damage on reroll");
+        }
+      }
       if (bonus) common.push(bonus + "% low-roll bonus");
       if (splash) common.push(splash + "% to hit each other Daemon");
     }
@@ -321,7 +334,7 @@ export function queueForecast(g: Game) {
       );
     for (const foe of g.foes)
       varying(
-        FOES[foe.id].name + " damage",
+        daemonLabel(g.foes, foe) + " damage",
         (f) =>
           (f.before.foes.find((a) => a.uid === foe.uid)?.hp ?? 0) -
           (f.after.foes.find((a) => a.uid === foe.uid)?.hp ?? 0),
@@ -342,6 +355,34 @@ export function queueForecast(g: Game) {
         alternatives: unique,
       };
     }
+    // Two branches can display the same intent while hitting different
+    // allies or different layers of the runner's defenses.
+    const options = branches.map(b => b.targets[f.uid]?.certain ?? []);
+    const union = [...new Set(options.flat())];
+    const certain = union.filter(a => options.every(option=>option.includes(a)));
+    targets[f.uid] = {certain, possible:union.filter(a=>!certain.includes(a))};
   }
-  return { final, possible, steps, daemons, odds, triggers };
+  return { final, possible, steps, daemons, targets, odds, triggers };
+}
+
+// Describe just this card. Simulate on a private queue so hovering never
+// commits a target, spends a roll or changes an existing command.
+export function dropPreview(g: Game, uid: number, position: number, aim?: string) {
+  const valid = validTargets(g, card(g,uid));
+  const target = aim==null && valid.length===1 ? valid[0] : valid.find(t=>String(t)===aim);
+  if(target===undefined) return "Choose target next";
+  const draft = {...g,queue:[...g.queue]};
+  if(!enqueue(draft,uid,target,position)) return "";
+  const {steps,odds}=queueForecast(draft);
+  const step=steps[position];
+  // An insertion can interrupt an existing Command → Operator pair.
+  const next=steps[position+1];
+  if(next && next.note==="Needs a preceding Command" && position>0 &&
+      CARDS[card(g,g.queue[position-1].uid).id].kind==="Command")
+    return "Breaks "+CARDS[card(g,next.uid).id].name+" link";
+  if(odds.loss>0) return Math.round(odds.loss*100)+"% link loss";
+  if(!step.reached) return step.note;
+  if(odds.clear>=.999999) return "Layer clear";
+  if(step.rollRange) return step.rollRange;
+  return step.changes.slice(0,2).join(" · ") || step.note;
 }

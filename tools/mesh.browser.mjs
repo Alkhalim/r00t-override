@@ -1,3 +1,4 @@
+import { jobs, classJob } from "../src/jobs.ts";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import {
@@ -17,7 +18,7 @@ import {
 import { CARDS, FOES } from "../src/content.ts";
 import { GEAR } from "../src/gear.ts";
 import { EVENT_ART, GEAR_ART } from "../src/mesh-art.ts";
-import { CARD_ART, CARD_EMITTERS } from "../src/card-emitters.ts";
+import { CARD_ART, CARD_EMITTERS, cardEmitterPath } from "../src/card-emitters.ts";
 import { DAEMON_ART, EMITTERS } from "../src/daemon-emitters.ts";
 import { EFFECTS, effectsOf } from "../src/effect-art.ts";
 const { chromium } = createRequire(import.meta.url)(
@@ -87,7 +88,7 @@ try {
     ...Object.keys(FOES).map((k) => DAEMON_ART + "/" + k),
     ...Object.entries(CARD_EMITTERS).flatMap(([id, drawing]) =>
       Object.keys(drawing.parts).map(
-        (key) => CARD_ART + "/emitters/" + id + "-" + key,
+        (key) => CARD_ART + "/" + cardEmitterPath(id, key),
       ),
     ),
     ...Object.entries(EMITTERS).flatMap(([id, regions]) =>
@@ -95,7 +96,7 @@ try {
         (key) => DAEMON_ART + "/emitters/" + id + "-" + key,
       ),
     ),
-    ...[...EVENTS.map((e) => e.id), "layer", "ferry", "alert"].map(
+    ...[...EVENTS.map((e) => e.id), "layer", "alert"].map(
       (id) => EVENT_ART + "/" + id,
     ),
     ...[...Object.keys(GEAR), "folder", "floppy", "gateopen", "lock"].map(
@@ -126,6 +127,13 @@ try {
     [],
   );
   await hit(p, "help");
+  const guide=p.locator(".family-manual");
+  await guide.locator("summary").click();
+  assert.equal(await guide.locator(".family-mark").count(),5);
+  await guide.locator("img").evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+  assert.ok(await guide.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(process.env.PREVIEW_DIR) await guide.screenshot({path:process.env.PREVIEW_DIR+"/manual.png"});
+  await guide.locator("summary").click();
   await p.locator(".effect-key summary").click();
   assert.ok(await p.locator('.effect-demo [data-lit="damage"]').count());
   for (const effect of Object.keys(EFFECTS)) {
@@ -158,6 +166,9 @@ try {
   await p.locator(".effect-key summary").click();
   await p.locator(".sound-check summary").click();
   await p.locator("#mix-volume").fill("31");
+  await p.locator("#warning-volume").fill("40");
+  await p.waitForTimeout(200);
+  await p.evaluate(()=>{window.heard.length=0});
   let count = 0;
   const keys = await p
     .locator("[data-a=audition]")
@@ -170,6 +181,7 @@ try {
     });
     const v = await p.evaluate(() => window.heard.at(-1));
     assert.ok(v.volume > 0 && v.volume <= 0.31);
+    if (["heartbeat", "radar"].includes(id)) assert.ok(Math.abs(v.volume - .31 * .4 * .92) < .001);
     assert.ok(v.duration > 0.06 && v.duration < 0.9);
     tested.add(v.file);
   }
@@ -188,7 +200,12 @@ try {
   );
   await hit(p, "help");
   assert.equal(await p.locator("#mix-volume").inputValue(), "31");
+  assert.equal(await p.locator("#warning-volume").inputValue(), "40");
   assert.equal(await p.locator("[data-a=audition]").first().isDisabled(), true);
+  // Seeded mid-run saves can cross multiple career milestones on the next action.
+  await p.addLocatorHandler(p.locator("dialog.decryption"),async dialog=>{
+    while (await dialog.isVisible()) await dialog.locator("button.primary").click();
+  });
   async function resume(g) {
     await p.evaluate(
       ([k, v]) => sessionStorage.setItem("next-run", JSON.stringify(v)),
@@ -233,22 +250,28 @@ try {
     await resume(g);
     const map = p.locator(".mesh-map");
     const sockets = map.locator(".mesh-node");
-    assert.equal(await sockets.count(), 22);
-    assert.equal(await map.locator(".service-port").count(), 9);
-    assert.equal(await map.locator(".mesh-node.visited").count(), 3);
+    assert.equal(await sockets.count(), 3);
+    assert.equal(await p.locator(".bus-stop").count(),9);
+    assert.equal(await p.locator(".bus-stop.support").count(),3);
+    assert.equal(await p.locator(".bus-stop.visited").count(),5);
+    assert.equal(await p.locator(".map-inspector").count(),1);
     assert.equal(await map.locator(".mesh-node.live").count(), 3);
     const saved = () =>
       p.evaluate((k) => JSON.parse(localStorage.getItem(k)), save);
     const untouched = await saved();
-    await hit(p, "inspectnode", "black-pylon");
+    await hit(p,"inspectnode","snapshot-vault");
+    await hit(p,"inspectstop","black-pylon");
+    assert.equal(await sockets.count(),1);
     assert.equal(await p.locator('[data-a="route"]').count(), 0);
     assert.deepEqual((await saved()).path, untouched.path);
     await p.setViewportSize({ width: 1320, height: 840 });
+    await hit(p,"inspectnode","snapshot-vault");
     const port = map.locator('[data-v="snapshot-vault"]');
+    assert.equal(await port.getAttribute("aria-pressed"),"true");
     await port.focus();
     await p.keyboard.press("ArrowLeft");
     assert.equal(await port.getAttribute("aria-pressed"), "false");
-    assert.equal(await p.locator(".route-comparison button").count(), 3);
+    assert.equal(await p.locator(".map-inspector .scan-line").count(),1);
     await p.keyboard.press("ArrowRight");
     assert.equal(await port.getAttribute("aria-pressed"), "true");
     assert.deepEqual((await saved()).path, untouched.path);
@@ -430,7 +453,10 @@ try {
     await p.setViewportSize({ width: 390, height: 840 });
   }
   for (const e of EVENTS) {
-    const g = createGame("corpo", 15);
+    const job=jobs.find(j=>j.id===e.id);
+    let seed=15;
+    while(job && seed<150 && classJob(job.runner,seed)!==job) seed++;
+    const g = createGame(job?.runner ?? "corpo",seed);
     g.phase = "event";
     g.eventId = e.id;
     g.depth = 1;
@@ -461,7 +487,7 @@ try {
   }
   assert.deepEqual(bad, []);
   console.log(
-    `Decoded sprites and emitter layers, resumed six layers and 13 interrupts, and verified mobile width, reduced motion, mute, saved volume and playback of all ${tested.size} audio files.`,
+    `Decoded sprites and emitter layers, resumed six layers and ${EVENTS.length} interrupts, and verified mobile width, reduced motion, mute, saved volume and playback of all ${tested.size} audio files.`,
   );
 } finally {
   await browser.close();

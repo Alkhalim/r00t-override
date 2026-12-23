@@ -5,8 +5,33 @@ type Drawing = {
   parts: Partial<Record<Effect, readonly [number, number]>>;
 };
 export const CARD_ART = "cards/mesh";
+// Reuse existing alpha masks when an effect changes.
+export function cardEmitterPath(id: string, key: string) {
+  return "emitters/" + id + "-" + emitterMask(id, key);
+}
+export function emitterMask(id: string, key: string) {
+  if (id === "chessblade" && key === "fault") return "locks";
+  if (id === "harvest" && key === "locks") return "damage";
+  return key;
+}
 // prettier-ignore
 export const CARD_EMITTERS: Record<string,Drawing>={
+  scratchpad: {"size":[480,290],"parts":{"damage":[240,136]}},
+  crossfade: {"size":[480,290],"parts":{"locks":[183,108],"mask":[306,171]}},
+  jackpot: {"size":[480,290],"parts":{"locks":[221,116]}},
+  dubplate: {"size":[480,290],"parts":{"damage":[201,144],"buffer":[354,95]}},
+  breachpin: {"size":[480,290],"parts":{"damage":[152,161],"fault":[347,143]}},
+  keyscope: {"size":[480,290],"parts":{"locks":[140,145]}},
+  baffle: {"size":[480,290],"parts":{"mask":[121,155],"buffer":[315,152]}},
+  relaytap: {"size":[480,290],"parts":{"locks":[137,134],"mask":[330,151]}},
+  nullvector: {"size":[480,290],"parts":{"damage":[182,145],"fault":[345,145]}},
+  deadbolt: {"size":[480,290],"parts":{"locks":[240,145],"buffer":[84,145],"mask":[394,145]}},
+  membrane: {"size":[480,290],"parts":{"buffer":[240,145],"mask":[240,55]}},
+  vector: {"size":[480,290],"parts":{"corruption":[220,145],"buffer":[357,146]}},
+  genehook: {"size":[480,290],"parts":{"locks":[236,151]}},
+  pulsekey: {"size":[480,290],"parts":{"locks":[143,145],"recovery":[335,135]}},
+  symbiont: {"size":[480,290],"parts":{"corruption":[137,145],"recovery":[343,145]}},
+  helix: {"size":[480,290],"parts":{"locks":[240,145]}},
   loadedcache: {"size":[478,248],"parts":{"replay":[86,122],"runtime":[414,119]}},
   badsector: {"size":[478,333],"parts":{"damage":[113,153],"buffer":[388,147]}},
   crack: {"size":[476,394],"parts":{"locks":[266,75],"damage":[261,246]}},
@@ -62,7 +87,7 @@ export const CARD_EMITTERS: Record<string,Drawing>={
   sideband: {"size":[478,314],"parts":{"damage":[140,171],"mask":[371,153]}},
   salvage: {"size":[478,299],"parts":{"damage":[142,194],"cash":[382,186]}},
   smoke: {"size":[478,275],"parts":{"mask":[187,136],"damage":[352,155]}},
-  harvest: {"size":[478,298],"parts":{"corruption":[272,105],"recovery":[100,218],"damage":[423,223]}},
+  harvest: {"size":[478,298],"parts":{"corruption":[272,105],"recovery":[100,218],"locks":[423,223]}},
   bloom: {"size":[478,320],"parts":{"corruption":[235,123]}},
   escrow: {"size":[478,311],"parts":{"locks":[85,174],"mask":[391,139]}},
   ghostbeat: {"size":[478,199],"parts":{"locks":[87,101],"damage":[358,98]}},
@@ -76,5 +101,5 @@ export const CARD_EMITTERS: Record<string,Drawing>={
   pawnadvance: {"size":[342,410],"parts":{"locks":[166,342],"mask":[242,66]}},
   knightfork: {"size":[365,410],"parts":{"locks":[102,356],"fault":[279,99]}},
   castlerook: {"size":[357,410],"parts":{"buffer":[186,177]}},
-  chessblade: {"size":[394,410],"parts":{"damage":[254,124],"locks":[115,320]}},
+  chessblade: {"size":[394,410],"parts":{"fault":[115,320],"damage":[254,124]}},
 };

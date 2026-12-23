@@ -21,7 +21,7 @@ export function planNote(p?: TriggerPlan) {
     ? "Will trigger"
     : "May trigger · " + triggerPercent(p.chance);
   return [
-    heading,
+    heading + (p.charge ? " · −1 Charge if triggered" : ""),
     ...p.moments.map(
       (m) =>
         m.label +

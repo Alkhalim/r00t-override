@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 // Repeatable balance checks. Requires Node 24+. Run from any directory:
 // node tools/playtest.mjs --seeds 20 --seed 731 --policy both
-import { CARDS, EXCLUSIVE, RUNNERS, DRAFT_PARTNERS } from "../src/content.ts";
+import { CARDS, CARD_ROLLS, EXCLUSIVE, RUNNERS, DRAFT_PARTNERS } from "../src/content.ts";
 import { effectsOf } from "../src/effect-art.ts";
 import { rollBranches } from "../src/queue-forecast.ts";
-import { EVENTS, NODES, ROOT_PROFILES, rootProfile } from "../src/missions.ts";
+import { EVENTS, NODES, MINI_BOSSES, FINAL_BOSSES, ROOT_PROFILES, rootProfile } from "../src/missions.ts";
 import { GEAR, LOADOUTS, MILESTONES } from "../src/gear.ts";
 import { equipmentPool, emptyProfile } from "../src/progression.ts";
 import {
@@ -53,16 +53,52 @@ function option(flag, fallback) {
   const index = args.indexOf(flag);
   return index < 0 ? fallback : args[index + 1];
 }
+const bossPair = option("--boss-pair", "first");
+const rosters = new Map([
+  ["first", ["arbiter", "pylon"]],
+  ["second", ["undertow", "choir"]],
+  ["third", ["pendulum", "crown"]],
+  ["fourth", ["votive", "furnace"]],
+  ["fifth", ["clamp", "janus"]],
+  ["sixth", ["vise", "pylon"]],
+  ["seventh", ["purger", "choir"]],
+]);
+if (!rosters.has(bossPair)) throw Error("Unknown --boss-pair. Use first through seventh.");
+const miniBoss = option("--mini-boss", rosters.get(bossPair)[0]);
+const finalBoss = option("--root-boss", rosters.get(bossPair)[1]);
+if (!MINI_BOSSES.includes(miniBoss) || !FINAL_BOSSES.includes(finalBoss))
+  throw Error("Unknown boss ID. Check MINI_BOSSES and FINAL_BOSSES in missions.ts");
 const seeds = Number(option("--seeds", 12));
 const initialSeed = Number(option("--seed", 731));
 const policy = option("--policy", "both");
 const runnerOption = option("--runner", "all");
 const buildPolicy = option("--build", "mixed");
+// Opt-in controls for the Corpo pressure study. Keep the historical pilot
+// available for paired comparisons, including on the other classes.
+const corpoDefense = option("--corpo-defense", "normal");
+if (!["normal", "brace", "both"].includes(corpoDefense))
+  throw Error("Use --corpo-defense normal|brace|both");
+const defenseStudy = g => g.runner === "corpo" && buildPolicy === "pressure";
+// Matched run experiments. Override only the first actual draft, keeping
+// its install/replace decision, replacement target and subsequent rewards.
+const firstDraft = option("--first-draft", "");
+const auditOnly = option("--audit-only", "").split(",").filter(Boolean);
+const customDeck = option("--starter-deck", "");
+if (customDeck) {
+  const ids = customDeck.split(",");
+  if (!RUNNERS[runnerOption] || ids.some(id => !CARDS[id] ||
+      (EXCLUSIVE[id] && EXCLUSIVE[id] !== runnerOption))) throw Error("Invalid starter");
+  RUNNERS[runnerOption].deck = ids;
+}
+const legacyDraft = args.includes("--legacy-draft");
 const rankOption = option("--rank", "0");
 const poolOption = option("--pool", "fresh");
 const shopOption = option("--shop", "mixed");
 const preferredGear = option("--prefer-gear", "");
 const tactic = option("--tactic", "balanced");
+const cachePlan = option("--cache-plan", "normal");
+if (!["normal", "hold", "pair", "root", "pair-root"].includes(cachePlan))
+  throw Error("Use --cache-plan normal|hold|pair|root|pair-root");
 const stops = option("--stops", "live");
 if (!["live", "standard", "replace", "extra", "limited"].includes(stops))
   throw Error("Use --stops live|standard|replace|extra|limited");
@@ -90,10 +126,10 @@ if (
   !["fresh", "all"].includes(poolOption) ||
   !["mixed", "closed"].includes(shopOption) ||
   (preferredGear && GEAR[preferredGear]?.slot !== "field") ||
-  !["balanced", "breach", "purge", "purge-only"].includes(tactic)
+  !["balanced", "breach", "purge", "root-purge", "purge-only"].includes(tactic)
 ) {
   throw Error(
-    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|purge-only [--prefer-gear <field ID>] [--fixed-route] [--main-route] [--exact-rolls] [--focused-draft] [--paired-decisions] [--run-details] [--no-overload] [--no-breach-rig] [--checkpoints] [--compare-final] [--json]",
+    "Use --seeds <positive integer> --seed <integer> --policy both|quick|deliberate|random|gate-first --runner all|corpo|underground|specops|biohacker --build mixed|random|scouted|draft|signature|patch|none|breach|pressure|gamble (Underground) --rank 0|1|2|all --pool fresh|all --shop mixed|closed --tactic balanced|breach|purge|root-purge|purge-only [--corpo-defense normal|brace|both] [--cache-plan normal|hold|pair|root|pair-root] [--prefer-gear <field ID>] [--fixed-route] [--main-route] [--exact-rolls] [--focused-draft] [--legacy-draft] [--paired-decisions] [--run-details] [--first-draft <field ID>] [--starter-deck <ids>] [--audit-cards --audit-only <ids>] [--no-overload] [--no-breach-rig] [--checkpoints] [--boss-pair first|second|third|fourth|fifth|sixth|seventh] [--mini-boss <id>] [--root-boss <id>] [--compare-final] [--json]",
   );
 }
 const runners = runnerOption === "all" ? Object.keys(RUNNERS) : [runnerOption];
@@ -126,8 +162,8 @@ function threat(g, f) {
     (g.pings * runnerLimits(g.runner).trace + g.trace) /
     (runnerLimits(g.runner).trace * 3);
   const strainRisk = g.strain / runnerLimits(g.runner).strain;
-  if (f.id === "pylon" || f.id === "warden")
-    return f.id === "pylon" ? 4.2 : 2.8;
+  if (FINAL_BOSSES.includes(f.id)) return 4.2;
+  if (f.id === "warden") return 2.8;
   if (m.kind === "trace")
     return 1.4 + (g.tags + m.n) * (0.18 + traceRisk * 0.6);
   if (m.kind === "hit")
@@ -152,7 +188,30 @@ const deckPreferences = {
     biohacker: ["caustic", "spore", "bloom", "mitosis", "biopsy"],
   },
 };
+// Combo decks need distinct pieces. Spec Ops also gets value from repeated
+// gate commands with Pulse Guard. Blood Key remains useful in multiples,
+// so Biohacker keeps its existing scoring.
+const breachSupport = {
+  underground: ["repeat", "sideband"],
+  corpo: ["cutout", "repeat"],
+  specops: ["burst", "repeat"],
+};
+export function breachFit(g, c, legacy = false) {
+  const core = deckPreferences.breach[g.runner].includes(c.id);
+  const support = breachSupport[g.runner];
+  if (legacy || !support)
+    return (core ? 4 : 0) + (effectsOf(c.id, c.up).includes("locks") ? 2 : 0);
+
+  // An offer has no uid. For patches and removals, exclude the card itself.
+  const first = !g.deck.some(
+    (x) => x.id === c.id && x.uid !== c.uid && !g.spent.includes(x.uid),
+  );
+  if (first && support.includes(c.id)) return 2;
+  const gate = g.runner === "specops" && effectsOf(c.id, c.up).includes("locks");
+  return (first && core ? 2 : 0) + Number(gate);
+}
 function deckFit(g, c) {
+  if (buildPolicy === "breach") return breachFit(g, c, legacyDraft);
   if (buildPolicy === "gamble") {
     if (c.id === "loadedcache")
       return g.deck.some((x) => x.id === c.id && !g.spent.includes(x.uid))
@@ -168,7 +227,7 @@ function deckFit(g, c) {
       (g.depth === NODES.length - 2 && g.phase === "edit"))
   ) {
     // All inputs are on the scouting panel or the player's own deck screen.
-    const profile = rootProfile(g.seed);
+    const profile = rootProfile(g.seed, g.finalBoss);
     const counters = ROOT_PROFILES[profile].answers;
     const ready = g.deck.filter((card) => !g.spent.includes(card.uid));
     const fits = ready.some(
@@ -182,23 +241,22 @@ function deckFit(g, c) {
       (profile === "shell"
         ? effect.includes("corruption") ||
           ["proxyrevolver", "slug"].includes(c.id)
+        : profile === "choir" ? effect.includes("buffer") || effect.includes("corruption")
         : effect.includes("mask") || c.id === "cutout");
     return (direct ? 3 : 0) + (fits ? 1.5 : 0);
   }
+  if (defenseStudy(g) && corpoDefense === "both" && ["brace", "indemnity"].includes(c.id))
+    return 6; // Match the synergy and direct-damage bonuses of a core attack.
   const plan = deckPreferences[buildPolicy];
   if (!plan) return 0;
   const effects = effectsOf(c.id, c.up);
   return (
     (plan[g.runner].includes(c.id) ? 4 : 0) +
-    (buildPolicy === "breach"
-      ? Number(effects.includes("locks"))
-      : Number(
-          effects.some((k) => ["damage", "corruption", "fault"].includes(k)),
-        )) *
-      2
+    Number(effects.some((k) => ["damage", "corruption", "fault"].includes(k))) * 2
   );
 }
 function cardValue(g, c) {
+  if (defenseStudy(g) && corpoDefense === "brace" && c.id === "brace") return 9;
   if (buildPolicy === "random") return 0;
   const def = CARDS[c.id];
   const base =
@@ -451,7 +509,18 @@ function edit(g, random, stats, kind) {
     g.offers.length
   )
     compareFinalOffers(g, kind, stats);
-  const { op, uid, id } = chooseEdit(g, random);
+  const choice = chooseEdit(g, random);
+  const { op, uid } = choice;
+  let id = choice.id;
+  if (firstDraft && id && !stats.firstDraftDone) {
+    if (CARDS[firstDraft]?.tier !== "field" ||
+        (EXCLUSIVE[firstDraft] && EXCLUSIVE[firstDraft] !== g.runner))
+      throw Error("Invalid first draft for " + g.runner);
+    if (!g.offers.includes(firstDraft))
+      g.offers[g.offers.indexOf(id)] = firstDraft;
+    id = firstDraft;
+    stats.firstDraftDone = true;
+  }
   if (!applyEdit(g, op, uid, id)) throw Error("Rejected edit " + op);
   bump(stats.edits, op);
   if (id) {
@@ -614,7 +683,7 @@ function routeDistance(g) {
       f.hp - Math.min(f.hp, f.rot) * 0.65 - Math.min(f.fault, 2) * 0.25,
     );
     all += hp;
-    if (f.id === "pylon" || f.id === "warden")
+    if (FINAL_BOSSES.includes(f.id) || f.id === "warden")
       blocking += Math.max(0, hp - Math.floor(f.max / 2));
   }
   // Completing either path releases the node. Assume roughly equivalent
@@ -624,7 +693,10 @@ function routeDistance(g) {
     closest = Math.min(attack, breach);
   if (tactic === "breach") return closest * 0.25 + breach * 0.75;
   if (tactic === "purge-only") return attack;
-  if (tactic === "purge") return closest * 0.25 + attack * 0.75;
+  // Keep the entire run (including the last draft) paired with balanced
+  // until the final encounter. Gate exits remain legal in both modes.
+  if (tactic === "purge" || (tactic === "root-purge" && g.depth === NODES.length - 1))
+    return closest * 0.25 + attack * 0.75;
   return closest;
 }
 function danger(g) {
@@ -718,6 +790,23 @@ function unforecastQueue(g, kind, random) {
   }
   return actions;
 }
+// Timing experiments score the same candidate queues using visible cards only.
+// The middle-roll pilot otherwise never sees the value of a Cache reroll.
+function cacheAdjustment(g, actions) {
+  if (cachePlan === "normal" || g.runner !== "underground") return 0;
+  const install = actions.findIndex(a => card(g, a.uid).id === "loadedcache");
+  if (install < 0) return 0;
+  const paired = actions.some((a, i) =>
+    i > install && CARD_ROLLS[card(g, a.uid).id]?.timing === "execute"
+  );
+  if (g.depth < NODES.length - 1) {
+    if (cachePlan === "hold" || (cachePlan.startsWith("pair") && !paired))
+      return -Infinity;
+  } else if (cachePlan.endsWith("root") && !g.drivers.some(d => d.id === "loadedcache")) {
+    return paired ? 1.5 : 0.65;
+  }
+  return 0;
+}
 function forecastQueue(g, kind, random) {
   const roster = alive(g);
   const hand = g.hand.map((uid) => card(g, uid));
@@ -752,6 +841,7 @@ function forecastQueue(g, kind, random) {
         preview(g, () => 1),
         actions,
       );
+    score += cacheAdjustment(g, actions);
     if (score > bestScore) {
       bestScore = score;
       best = actions;
@@ -845,7 +935,89 @@ function percentile(values, p) {
     Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))
   ];
 }
+// Count actual resolution beats, including replays. A hand roll or a card
+// that never resolved cannot give Loaded Cache a chance to trigger.
+export function cacheCycle(g, detail) {
+  if (!detail || g.runner !== "underground") return;
+  const copies = g.deck.filter(c => c.id === "loadedcache");
+  const ready = copies.filter(c => !g.spent.includes(c.uid));
+  const active = g.drivers.filter(d => d.id === "loadedcache");
+  detail.cache ??= [];
+  const row = detail.cache[g.depth] ??= {
+    copies: copies.length, available: ready.length, carried: active.length,
+    drew: false, installs: 0, cyclesActive: 0, cyclesWithRoll: 0,
+    rollsWhileActive: 0, rollsWithoutCache: 0, rerolls: 0, rollsByCard: {},
+  };
+  if (ready.some(c => g.hand.includes(c.uid))) row.drew = true;
+  let running = active.length > 0;
+  let countedActive = running;
+  if (running) row.cyclesActive++;
+  let rolled = false;
+  return (state, e) => {
+    if (e.kind !== "card") return;
+    if (card(state, e.uid).id === "loadedcache") {
+      row.installs++;
+      if (!countedActive) row.cyclesActive++;
+      countedActive = true;
+    }
+    for (const roll of e.rolls ?? []) {
+      if (!running) {
+        row.rollsWithoutCache++;
+        continue;
+      }
+      if (!rolled) row.cyclesWithRoll++;
+      rolled = true;
+      row.rollsWhileActive++;
+      bump(row.rollsByCard, roll.id);
+      if (roll.reroll) row.rerolls++;
+    }
+    running = state.drivers.some(d => d.id === "loadedcache");
+  };
+}
+function cacheSummary(details) {
+  const finals = details.map(r => r.cache?.[NODES.length - 1]).filter(Boolean);
+  return {
+    acquired: details.filter(r => r.cacheAcquired).length,
+    runsWithReroll: details.filter(r => r.rerolls).length,
+    totalRerolls: details.reduce((sum, r) => sum + r.rerolls, 0),
+    rootEntries: finals.length,
+    rootAvailable: finals.filter(c => c.available).length,
+    rootPassed: finals.filter(c => c.drew && !c.cyclesActive).length,
+    rootActive: finals.filter(c => c.cyclesActive).length,
+    rootRolled: finals.filter(c => c.cyclesWithRoll).length,
+    rootTriggered: finals.filter(c => c.rerolls).length,
+    rootRerolls: finals.reduce((sum, c) => sum + c.rerolls, 0),
+  };
+}
+// One row per installation, including a new row after a reboot. A Driver
+// that hits multiple targets still contributed in just one active cycle.
+function trackDrivers(g, detail) {
+  if (!detail) return;
+  const installs = detail.driverInstalls ??= [];
+  const active = new Map(installs.filter(d => !d.spent).map(d => [d.uid, d]));
+  const fired = new Set((g.driverEffects ?? []).filter(p => p.stage !== "play").map(p => p.uid));
+  return {
+    beat(state, e) {
+      if (e.kind !== "card") return;
+      const c = card(state, e.uid);
+      if (CARDS[c.id].kind !== "Driver") return;
+      const row = { ...c, cycles: 0, fired: 0, spent: false };
+      installs.push(row);
+      active.set(c.uid, row);
+    },
+    finish() {
+      for (const p of g.driverEffects ?? []) if (p.stage === "play") fired.add(p.uid);
+      for (const row of active.values()) {
+        row.cycles++;
+        if (fired.has(row.uid)) row.fired++;
+        row.spent = !g.drivers.some(d => d.uid === row.uid);
+      }
+    },
+  };
+}
 function recordCycle(g, stats, layer, detail) {
+  const drivers = trackDrivers(g, detail);
+  const trackCache = cacheCycle(g, detail);
   stats.breachRig.cycles++;
   const integrity = new Map(g.foes.map((f) => [f.uid, f.hp]));
   const totalTrace = () => g.pings * runnerLimits(g.runner).trace + g.trace;
@@ -853,11 +1025,32 @@ function recordCycle(g, stats, layer, detail) {
     lastStrain = g.strain,
     lastBuffer = g.buffer,
     lastMask = g.mask;
+  const mini = g.depth === 3 && detail?.miniEntry;
+  if (mini) mini.cycles++;
   execute(g, (state, e) => {
+    trackCache?.(state, e);
+    drivers?.beat(state, e);
+    if (mini) {
+      const damage = Math.max(0, state.strain - lastStrain);
+      if (e.kind === "enemy" && e.uid === state.foes[0].uid) {
+        if (e.label === "Suppressed") mini.jams++;
+        else {
+          mini.actions++;
+          mini.spentTrace += e.move.clearTrace ?? 0;
+          mini.buffer += Math.max(0,lastBuffer-state.buffer);
+          mini.mask += Math.max(0,lastMask-state.mask);
+          mini.damage += damage;
+          mini.reports += Math.max(0,totalTrace()-lastTrace);
+        }
+      } else if (e.kind === "enemy") mini.escorts += damage;
+      else if (e.kind === "watchdog") mini.watch += damage;
+      else mini.other += damage;
+    }
     for (const pulse of e.gearPulses ?? []) {
       if (pulse.id !== "breachrig") continue;
       if (pulse.effect === "locks") stats.breachRig.locks -= pulse.amount;
       if (pulse.effect === "mask") stats.breachRig.mask += pulse.amount;
+      if (pulse.effect === "buffer") stats.breachRig.buffer += pulse.amount;
     }
     if (detail) {
       if (e.kind === "card" && card(g, e.uid).id === "loadedcache")
@@ -905,6 +1098,7 @@ function recordCycle(g, stats, layer, detail) {
     lastMask = g.mask;
     lastBuffer = g.buffer;
   });
+  drivers?.finish();
 }
 // Swap one opening hand slot on cloned boards. Each candidate gets the
 // same decision stream and draw pile, including the unmodified control.
@@ -912,7 +1106,8 @@ function compareCards(g, kind, stats) {
   const index = g.seed % g.hand.length;
   const uid = g.hand[index];
   const pool = Object.values(CARDS).filter(
-    (c) => !EXCLUSIVE[c.id] || EXCLUSIVE[c.id] === g.runner,
+    (c) => (!EXCLUSIVE[c.id] || EXCLUSIVE[c.id] === g.runner) &&
+      (!auditOnly.length || auditOnly.includes(c.id)),
   );
   const results = (stats.cardAudit ??= {});
   const group = (results[g.depth + 1] ??= {});
@@ -954,7 +1149,7 @@ function compareCards(g, kind, stats) {
 }
 function runBatch(runner, kind, rank) {
   const stats = {
-    breachRig: { cycles: 0, locks: 0, mask: 0 },
+    breachRig: { cycles: 0, locks: 0, mask: 0, buffer: 0 },
     edits: emptyCounts(),
     events: emptyCounts(),
     uses: emptyCounts(),
@@ -998,7 +1193,10 @@ function runBatch(runner, kind, rank) {
     const seed = (initialSeed + i * 1699) >>> 0,
       g = createGame(runner, seed),
       pilot = die((seed ^ 0x9e3779b9) >>> 0);
+    if (firstDraft) stats.firstDraftDone = false;
     const starter = chooseRig(g, rank, die(seed ^ 0x3f0aa237), stats);
+    g.miniBoss = miniBoss;
+    g.finalBoss = finalBoss;
     const detail = args.includes("--run-details")
       ? {
           seed,
@@ -1097,6 +1295,14 @@ function runBatch(runner, kind, rank) {
           b.minNew = Math.min(b.minNew ?? Infinity, c.acquired);
           b.minPatched = Math.min(b.minPatched ?? Infinity, c.upgraded);
         }
+        if (detail && g.cycle === 1 && [3,5].includes(g.depth)) {
+          detail[g.depth === 3 ? "miniEntry" : "rootEntry"] = {
+            ...(g.depth === 3 ? {route:g.nodeId, cycles:0, actions:0, jams:0, spentTrace:0,
+              buffer:0, mask:0, damage:0, reports:0, escorts:0, watch:0, other:0} : {}),
+            boss:g.foes[0].id, strain:g.strain, trace:g.trace, pings:g.pings, turn:g.turns,
+            gate:g.gate, gear:[...g.gear], deck:g.deck.map(c=>c.id+(c.up?"+":""))
+          };
+        }
         const lethalPass =
           args.includes("--audit") && preview(g).phase === "lost";
         plan(g, kind, random, stats);
@@ -1133,11 +1339,15 @@ function runBatch(runner, kind, rank) {
     if (detail)
       details.push({
         ...detail,
+        earned: g.earned,
+        spent: g.earned - g.cash,
+        patches: g.deck.filter(c => c.up).length,
         chargedHits: detail.splashHits, // Legacy JSON field for earlier reports.
         won: g.phase === "won",
         turns: g.turns,
         route: [...g.path],
         depth: g.depth + 1,
+        strain:g.strain, trace:g.trace, pings:g.pings,
         root: g.activeRoot,
         gate: g.gate,
         gateMax: g.gateMax,
@@ -1174,6 +1384,7 @@ function runBatch(runner, kind, rank) {
     policy: kind,
     runs: seeds,
     ...(args.includes("--run-details") ? { details } : {}),
+    ...(runner === "underground" && details.length ? { cacheSummary: cacheSummary(details) } : {}),
     wins: wins.length,
     winPct: Math.round((wins.length / seeds) * 100),
     traceDeaths,
@@ -1190,6 +1401,8 @@ function runBatch(runner, kind, rank) {
     averageKills: +(kills / seeds).toFixed(1),
     gateClears: gateWins.length,
     daemonClears: attackWins.length,
+    rootGateWins: gateWins.filter(depth => depth === NODES.length - 1).length,
+    rootDaemonWins: attackWins.filter(depth => depth === NODES.length - 1).length,
     ...stats,
   };
 }
@@ -1208,10 +1421,14 @@ if (
           initialSeed,
           seedStep: 1699,
           buildPolicy,
+          corpoDefense,
+          bossPair, miniBoss, finalBoss,
+          legacyDraft,
           stops,
           poolOption,
           shopOption,
           tactic,
+          cachePlan,
           noOverload: args.includes("--no-overload"),
           noBreachRig: args.includes("--no-breach-rig"),
           rows,
@@ -1236,6 +1453,8 @@ if (
           winTurnsP90,
           gateClears,
           daemonClears,
+          rootGateWins,
+          rootDaemonWins,
         }) => ({
           rank,
           runner,
@@ -1249,6 +1468,8 @@ if (
           winTurnsP90,
           gateClears,
           daemonClears,
+          rootGateWins,
+          rootDaemonWins,
         }),
       ),
     );
